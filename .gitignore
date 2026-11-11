@@ -1,0 +1,29 @@
+# GSD State Files
+.gsd/ARCHITECTURE.md
+.gsd/DECISIONS.md
+.gsd/JOURNAL.md
+.gsd/ROADMAP.md
+.gsd/SPEC.md
+.gsd/STACK.md
+.gsd/STATE.md
+.gsd/TODO.md
+
+# Dependencies & build
+node_modules/
+dist/
+build/
+*.log
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS generated
+Thumbs.db
+.DS_Store
+
+# Tool caches & runtimes
+.playwright/
+.playwright-cli/
+.taste-skill/

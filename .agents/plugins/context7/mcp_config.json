@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "context7-mcp",
+      "args": [
+        "--transport",
+        "stdio"
+      ]
+    },
+    "context7-remote": {
+      "url": "https://mcp.context7.com/mcp"
+    }
+  }
+}
