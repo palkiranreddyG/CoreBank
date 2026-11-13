@@ -43,6 +43,9 @@ server:
 
 corebank:
   business-zone: Asia/Kolkata
+  limits:
+    max-transaction: ${MAX_TRANSACTION_LIMIT:200000.00}
+    daily-withdrawal: ${DAILY_WITHDRAWAL_LIMIT:100000.00}
 
 security:
   jwt:

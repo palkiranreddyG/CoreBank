@@ -137,6 +137,44 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(envelope);
     }
 
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrencyFailure(org.springframework.dao.ConcurrencyFailureException ex) {
+        log.warn("Concurrency conflict captured: correlationId={}", getCorrelationId(), ex);
+        ErrorResponse envelope = new ErrorResponse(
+            "CONCURRENCY_CONFLICT",
+            HttpStatus.CONFLICT.value(),
+            "The requested account or resource is temporarily locked by another transaction. Please retry your request.",
+            getCorrelationId()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(envelope);
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<ErrorResponse> handleDataAccessException(org.springframework.dao.DataAccessException ex) {
+        Throwable root = ex.getMostSpecificCause();
+        if (root instanceof java.sql.SQLException sqlEx) {
+            String state = sqlEx.getSQLState();
+            if ("40P01".equals(state) || "55P03".equals(state)) {
+                log.warn("Database lock/deadlock captured: state={}, correlationId={}", state, getCorrelationId());
+                ErrorResponse envelope = new ErrorResponse(
+                    "CONCURRENCY_CONFLICT",
+                    HttpStatus.CONFLICT.value(),
+                    "The transaction timed out waiting for a resource lock. Please retry your request.",
+                    getCorrelationId()
+                );
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(envelope);
+            }
+        }
+        log.error("Database access error captured: correlationId={}", getCorrelationId(), ex);
+        ErrorResponse envelope = new ErrorResponse(
+            "DATABASE_ERROR",
+            HttpStatus.INTERNAL_SERVER_ERROR.value(),
+            "A database error occurred. Please contact system support.",
+            getCorrelationId()
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(envelope);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
         log.error("Unhandled exception captured by GlobalExceptionHandler: correlationId={}", getCorrelationId(), ex);
