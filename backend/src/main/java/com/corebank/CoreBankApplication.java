@@ -3,6 +3,7 @@ package com.corebank;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.TimeZone;
 
@@ -10,6 +11,7 @@ import java.util.TimeZone;
  * Main Spring Boot entry point for CoreBank.
  */
 @SpringBootApplication
+@EnableScheduling
 public class CoreBankApplication {
 
     @PostConstruct

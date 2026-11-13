@@ -47,6 +47,8 @@ corebank:
     max-transaction: ${MAX_TRANSACTION_LIMIT:200000.00}
     daily-withdrawal: ${DAILY_WITHDRAWAL_LIMIT:100000.00}
     daily-transfer: ${DAILY_TRANSFER_LIMIT:100000.00}
+  interest:
+    enabled: ${INTEREST_ENABLED:true}
 
 security:
   jwt:
