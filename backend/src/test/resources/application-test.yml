@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:corebank_test}
+    username: ${DB_USER:corebank_app}
+    password: ${DB_PASSWORD}
+  flyway:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:corebank_test}
+    user: ${DB_OWNER_USER:corebank_owner}
+    password: ${DB_OWNER_PASSWORD}

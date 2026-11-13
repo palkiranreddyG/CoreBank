@@ -29,8 +29,11 @@ $env:MAVEN_OPTS = "-Xmx768m"
 
 Set-Location (Join-Path $WorkspaceRoot "backend")
 Write-Host "Executing backend tests against PostgreSQL corebank_test..."
+$prevEAP = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 & .\mvnw.cmd test
 $exitCode = $LASTEXITCODE
+$ErrorActionPreference = $prevEAP
 
 if ($exitCode -eq 0) {
     Write-Host "All backend tests passed successfully against corebank_test."
