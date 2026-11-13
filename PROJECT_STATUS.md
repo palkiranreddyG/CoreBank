@@ -14,7 +14,7 @@
 | **M0** | **Foundation** | Repo skeleton, Postgres roles/DBs, Spring Boot 3.4, Angular standalone, M0 tests, Docs | **VERIFIED** | 2026-11-13 |
 | **M1a**| **Core Schema** | Core schema: roles, users, user_roles, customers, accounts, refresh_tokens, audit_logs (V1) | **VERIFIED** | 2026-11-13 |
 | **M1b**| **Ledger Schema**| Double-entry ledger: transactions, ledger_entries, idempotency, interest config & accruals (V2) | **VERIFIED** | 2026-11-13 |
-| **M2** | Identity & Security | Stateless JWT, RBAC, refresh tokens, password hashing | Not Started | — |
+| **M2** | **Identity & Security** | Stateless JWT, RBAC, refresh token rotation, lockout, rate limiting, audit logging | **VERIFIED** | 2026-11-13 |
 | **M3** | Account Management | Bank accounts, status lifecycle (ACTIVE, FROZEN, CLOSED), limits | Not Started | — |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
 | **M4** | Immutable Ledger | Double-entry journal entries, balanced debit/credit legs, snapshots | Not Started | — |
@@ -102,11 +102,21 @@
   - `SchemaLedgerIT` (10 tests) executed against native PostgreSQL `corebank_test` verifying balanced commits, unbalanced rejections, single entry rejections, amount mismatch rejections, trigger immutability, uniqueness constraints, positive amount constraints, and runtime DELETE denial.
   - Full backend test suite (`scripts/test-backend.ps1`) executed: 28 tests passing (6 M0 + 12 M1a + 10 M1b). Zero failures, zero errors.
 
+### 4.4 Module M2 â€” Identity and Security (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Registration: `POST /api/v1/auth/register` with BCrypt (strength 12), password policy (min 10 chars, upper/lower/digit), 18+ age validation, atomic user + customer creation.
+  - Login: `POST /api/v1/auth/login` returning 15-min HS256 JWT and issuing 7-day HttpOnly, SameSite=Strict refresh cookie.
+  - Refresh Token Rotation: `POST /api/v1/auth/refresh` rotating token on each use; SHA-256 hash storage; family revocation upon reuse detection.
+  - Logout: `POST /api/v1/auth/logout` invalidating token family and clearing cookie.
+  - Protection: Account lockout after 5 consecutive failures for 15 minutes; IP rate limiting (10 req/min); standard error envelope (401/403/429); admin bootstrap runner.
+- **Automated Verification:**
+  - `AuthSecurityIT` (18 tests) passing; full backend suite (`scripts/test-backend.ps1`) passing: 46 total tests across M0, M1a, M1b, and M2.
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0 foundation components, M1a core schema, and M1b ledger schema migrations and tests pass with 100% success.
+*None.* All M0, M1a, M1b, and M2 components, migrations, and integration tests pass with 100% success.
 
 ---
 

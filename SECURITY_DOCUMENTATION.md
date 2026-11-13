@@ -64,3 +64,28 @@ CoreBank enforces relational defense-in-depth:
 - Bound to SLF4J `MDC` for correlation across all application logs.
 - Cleared in a `finally` block to prevent thread pool contamination.
 
+
+---
+
+## 6. Identity & Token Lifecycle (Module M2)
+
+### 6.1 JWT Access Tokens
+- **Algorithm:** HMAC-SHA256 (HS256) using JWT_SECRET (minimum 32 bytes / 256 bits, validated at startup).
+- **Lifespan:** 15 minutes (900 seconds).
+- **Claims:** sub (User ID), email, oles (e.g. CUSTOMER, ADMIN), jti (unique UUID), iat, and exp.
+- **Validation:** Stateless verification in JwtAuthenticationFilter. Extracts user and checks active, unlocked account status.
+
+### 6.2 Refresh Token Rotation & Family Revocation
+- **Storage:** Stored exclusively as SHA-256 hashes in efresh_tokens. Cleartext tokens are never persisted in the database.
+- **Cookie Security:** Delivered as HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure (in production).
+- **Rotation:** Every /api/v1/auth/refresh request issues a new refresh token and invalidates the previous one (evoked_at = now(), eplaced_by = <new_id>).
+- **Reuse Detection:** If an already-revoked refresh token is re-presented, CoreBank detects token theft, immediately revokes all tokens sharing the same amily_id, and logs a TOKEN_REUSE_DETECTED audit event.
+
+### 6.3 Account Lockout Policy
+- **Threshold:** 5 consecutive failed login attempts locks the user account for 15 minutes (users.locked_until = now() + interval '15 minutes').
+- **Reset:** Successful authentication resets ailed_login_count to 0 and clears locked_until.
+- **Timing Attack Mitigation:** Authentication verifies password hash against a dummy BCrypt hash when an unknown email is supplied, preventing username enumeration through response latency analysis.
+
+### 6.4 Rate Limiting
+- **Policy:** In-memory sliding window limiter restricting requests to 10 requests per minute per client IP address on authentication pathways.
+- **Response:** HTTP 429 Too Many Requests with standard error envelope code RATE_LIMIT_EXCEEDED.

@@ -105,3 +105,67 @@ When an unauthenticated or unauthorized client attempts to access a protected or
 }
 ```
 
+
+---
+
+## 4. Authentication Endpoints (Module M2)
+
+### 4.1 Register Customer
+- **URL:** /api/v1/auth/register
+- **Method:** POST
+- **Authentication:** Public
+- **Request Body:**
+  `json
+  {
+    "email": "customer@example.com",
+    "password": "Password123!",
+    "fullName": "Jane Doe",
+    "phone": "9876543210",
+    "dateOfBirth": "1995-05-15",
+    "address": "123 Financial Way"
+  }
+  `
+- **Responses:**
+  - 201 Created: User and customer profile created.
+  - 400 Bad Request: Validation failure (underage, weak password).
+  - 409 Conflict: Email or phone already registered (RESOURCE_ALREADY_EXISTS).
+
+### 4.2 Login
+- **URL:** /api/v1/auth/login
+- **Method:** POST
+- **Authentication:** Public
+- **Request Body:**
+  `json
+  {
+    "email": "customer@example.com",
+    "password": "Password123!"
+  }
+  `
+- **Responses:**
+  - 200 OK: Returns { "accessToken": "...", "expiresIn": 900, "user": { ... } } and sets HttpOnly efreshToken cookie.
+  - 401 Unauthorized: Generic error on invalid credentials or locked account.
+
+### 4.3 Refresh Token Rotation
+- **URL:** /api/v1/auth/refresh
+- **Method:** POST
+- **Authentication:** Public (requires efreshToken cookie)
+- **Headers:** Origin must match allowed origins.
+- **Responses:**
+  - 200 OK: Returns new access token and issues rotated efreshToken cookie.
+  - 401 Unauthorized: Expired, missing, or revoked token. If reuse is detected, all tokens in the family are revoked.
+
+### 4.4 Logout
+- **URL:** /api/v1/auth/logout
+- **Method:** POST
+- **Authentication:** Public
+- **Responses:**
+  - 200 OK: Revokes active refresh token family and clears the cookie (Max-Age=0).
+
+### 4.5 Admin Health Ping
+- **URL:** /api/v1/admin/ping
+- **Method:** GET
+- **Authentication:** Required (ROLE_ADMIN authority via Bearer JWT)
+- **Responses:**
+  - 200 OK: { "status": "ok", "role": "admin" }
+  - 401 Unauthorized: Missing or invalid Bearer token.
+  - 403 Forbidden: Authenticated user lacks ADMIN role.

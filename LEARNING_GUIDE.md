@@ -114,3 +114,13 @@ A common junior developer mistake is relying solely on application-level validat
 
 Module M1b establishes the core double-entry accounting schema (`V2__ledger_schema.sql`). In core banking, money cannot be created or deleted; every transaction header (`transactions`) requires at least two balanced debit and credit entries (`ledger_entries`) where total debits equal total credits and match the transaction amount. Both tables are protected by PostgreSQL triggers that reject any `UPDATE` or `DELETE` attempt at the database engine level, ensuring an append-only historical audit trail. Idempotency tracking (`idempotency_records`) and interest rate configuration/accrual tables (`interest_configurations`, `interest_accruals`) guarantee safe retry semantics and deterministic periodic interest calculation.
 
+
+---
+
+## 5. Module M2 — Identity, Authentication & Security Architecture
+
+Module M2 introduces production-grade, stateless security to CoreBank:
+1. **Stateless Access Tokens (JWT):** Short-lived (15 minutes) HS256 tokens carry user ID, email, and roles, avoiding database roundtrips on standard queries while remaining cryptographically verified.
+2. **Refresh Token Rotation & Reuse Detection:** 7-day refresh tokens are stored exclusively as SHA-256 hashes. Each refresh cycle issues a new token and revokes the previous one. If an already-revoked refresh token is replayed (indicating credential compromise), the entire token family is immediately revoked and audited.
+3. **Password Protection & Timing Attack Mitigation:** Passwords are hashed using BCrypt (strength 12). During login failures with non-existent accounts, dummy password comparison equalizes response latency to prevent user enumeration.
+4. **Brute-Force & Denial-of-Service Defense:** Accounts lock automatically for 15 minutes after 5 consecutive failed login attempts. In-memory sliding-window IP rate limiting restricts rapid abuse (10 requests/minute per client IP).

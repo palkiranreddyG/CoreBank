@@ -186,3 +186,11 @@ This document records the foundational architectural decisions, rationale, conte
   4. *Mercury DESIGN.md:* Unified fintech design tokens (colors, typography, cards, pill buttons) ensuring cohesive aesthetic polish.
 - **Rationale:** Provides autonomous engineering rigor, automated verification, and beautiful design compliance without manual overhead.
 
+---
+
+## ADR-016: JWT Library Selection — jjwt 0.12.6
+
+- **Status:** Accepted
+- **Decision:** Use **jjwt (0.12.6)** (`jjwt-api`, `jjwt-impl`, `jjwt-jackson`) for stateless HS256 JWT access token creation and parsing.
+- **Rationale:** Chosen for its lightweight footprint, fluent API, active maintenance, and absence of transitive dependency bloat compared to Nimbus / `spring-security-oauth2-resource-server` for a pure HS256 stateless architecture.
+
