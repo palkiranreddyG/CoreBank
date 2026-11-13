@@ -1,6 +1,17 @@
 ---
 name: autofix
 description: Prepares CodeRabbit autofix. Collects unresolved CodeRabbit review threads on the current pull request, checks them against the local code, and returns a fix plan with proposed diffs. Never edits, commits, pushes, or posts.
+tools:
+  - view_file
+  - list_dir
+  - find_by_name
+  - grep_search
+  - run_command
+  - send_message
+subagent: true
+mainAgent: false
+skills:
+  - skills/autofix
 ---
 
 # CodeRabbit Autofix Agent
@@ -57,7 +68,7 @@ Run only read-only commands: `git status`, `git log`, `git diff`, file reads,
 run `gh pr create`, `gh pr comment`, `git commit`, `git push`, or any command
 that edits files.
 
-## Output
+## Return Contract
 
 Return:
 

@@ -2,84 +2,76 @@
 
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
-**Status Date:** 2026-11-11  
-**Project Phase:** Phase 1 & Phase 2 Complete — Workspace & Tooling Initialized  
+**Current Date:** 2026-11-13  
+**Active Milestone:** Module M0 — Foundation Complete & Verified  
 
 ---
 
-## 1. Executive Summary
+## 1. Milestone Tracking Matrix
 
-The CoreBank workspace has been established from scratch at `C:\Incedo Project\CoreBank`. All required development tools, Model Context Protocol (MCP) integrations, agent skills, and UI design systems have been installed, configured, and verified. 
-
-In strict adherence to the project guidelines:
-* **No application code has been generated.**
-* **No premature application architecture or unnecessary application folders have been created.**
-* **Git has been initialized on branch `main` with appropriate ignore rules.**
-* **All 7 requested tools are installed, verified, and mapped to Antigravity's native customization and agent architecture.**
-
----
-
-## 2. Environment Compatibility Verification
-
-| Component | Detected Version | Compatibility Status | Notes |
-|-----------|------------------|----------------------|-------|
-| **Operating System** | Windows 10/11 | Supported | Native PowerShell execution |
-| **Node.js** | `v22.14.0` | **Compatible (LTS)** | Fully meets requirements for modern ESM, npx, and agent tooling |
-| **npm** | `10.9.2` | **Compatible** | Global and local package management verified |
-| **Git** | `2.46.0.windows.1` | **Compatible** | Initialized repository in `C:\Incedo Project\CoreBank\.git` |
-| **Antigravity CLI** | `agy 1.5.5` | **Compatible** | Plugin validation and workspace customization discovery active |
-| **Antigravity IDE** | Active Session | **Compatible** | Supports subagent delegation (`invoke_subagent`), skills, rules, and MCP |
+| Module ID | Module Name | Scope Summary | Status | Verified Date |
+|-----------|-------------|---------------|--------|---------------|
+| **M0** | **Foundation** | Repo skeleton, Postgres roles/DBs, Spring Boot 3.4, Angular standalone, M0 tests, Docs | **VERIFIED** | 2026-11-13 |
+| **M1** | Customer Domain | Customer profile, KYC, verification lifecycle, address domain | Not Started | — |
+| **M2** | Identity & Security | Stateless JWT, RBAC, refresh tokens, password hashing | Not Started | — |
+| **M3** | Account Management | Bank accounts, status lifecycle (ACTIVE, FROZEN, CLOSED), limits | Not Started | — |
+| **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
+| **M4** | Immutable Ledger | Double-entry journal entries, balanced debit/credit legs, snapshots | Not Started | — |
+| **M5** | Transaction Engine | Deposits, withdrawals, transfers, ordered locking, idempotency | Not Started | — |
+| **M6** | Interest Calculation | Daily balance snapshot, Average Daily Balance (ADB), monthly posting | Not Started | — |
+| **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
+| **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
+| **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
+| **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
+| **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
+| **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
+| **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
+| **M13**| Operational Handover | Final documentation review, runbooks, learning guide completion | Not Started | — |
 
 ---
 
-## 3. Tooling Installation & Verification Matrix
+## 2. Module M0 Execution & Verification Record
 
-| Tool | Category | Status | Verified Capabilities |
-|------|----------|--------|-----------------------|
-| **1. GSD for Antigravity** | Development Methodology & Workflows | **Installed & Verified** | 27 workflow commands in `.agent/workflows/`, 12 skills in `.agents/skills/`, 5 subagent definitions in `.agents/agents/`, `PROJECT_RULES.md`, and `.gemini/GEMINI.md`. |
-| **2. Context7** | MCP Server (Documentation Lookup) | **Configured & Verified** | Validated via `agy plugin validate`. Local stdio (`context7-mcp --transport stdio`) and remote streamable HTTP (`https://mcp.context7.com/mcp`) registered in `.agents/plugins/context7/`, root `mcp_config.json`, and `.gemini/mcp_config.json`. `@upstash/context7-mcp` v4.6.0 installed. |
-| **3. Playwright CLI** | Headless Browser Automation | **Installed & Verified** | `@playwright/cli` v0.1.24 installed globally. Agent skill installed to `.agents/skills/playwright-cli/` with references for testing, recording, and element inspection. |
-| **4. CodeRabbit** | Code Review & Autofix | **Installed & Verified** | Validated via `agy plugin validate`. Skills installed in `.agents/skills/` (`code-review`, `autofix`, `coderabbit-config`) and agent personas in `.agents/agents/` (`code-reviewer.md`, `autofix.md`). |
-| **5. Vercel Web Design Guidelines** | Frontend Best Practices Skill | **Installed & Verified** | Installed to `.agents/skills/web-design-guidelines/` with bundled offline reference rulebook covering accessibility, focus, forms, performance, and dark mode. |
-| **6. Taste Skill** | Anti-Slop Frontend Polish | **Installed & Verified** | Installed to `.agents/skills/design-taste-frontend/` and `.agents/skills/taste-skill/` (v2.5.1) with complete reference guidelines, assets, and script validators. |
-| **7. Awesome Design.md** | UI Design System Reference | **Installed & Verified** | Selected **Mercury** startup banking design system (`mercury/DESIGN.md`) and placed into root `DESIGN.md`. Defines complete color palettes, typography scales, spacing tokens, and component guidelines for financial applications. |
-
----
-
-## 4. Current Workspace Layout
-
-```text
-C:\Incedo Project\CoreBank\
-├── .agent/
-│   └── workflows/              # GSD workflow playbooks (/new-project, /plan, /execute, etc.)
-├── .agents/
-│   ├── agents/                 # Subagent definitions (GSD agents, CodeRabbit reviewer & autofix)
-│   ├── plugins/
-│   │   ├── coderabbit/         # CodeRabbit plugin manifest & metadata
-│   │   └── context7/           # Context7 MCP server plugin configuration
-│   └── skills/                 # Workspace skills (GSD, Playwright, CodeRabbit, Vercel, Taste)
-├── .gemini/
-│   ├── GEMINI.md               # Gemini / Antigravity rule integration
-│   └── mcp_config.json         # Gemini MCP configuration mirror
-├── .git/                       # Local Git repository (branch: main)
-├── .gsd/                       # GSD state templates and examples
-├── adapters/                   # Platform-specific adapters (Gemini, Claude, Cursor)
-├── docs/                       # GSD documentation
-├── scripts/                    # Workspace helper scripts
-├── .gitignore                  # Git ignore rules
-├── DESIGN.md                   # Mercury Banking Design System specification
-├── GSD-STYLE.md                # GSD style guide
-├── mcp_config.json             # Root MCP server configuration
-├── model_capabilities.yaml     # Model routing & capabilities map
-├── PROJECT_RULES.md            # Canonical GSD project rules
-├── PROJECT_STATUS.md           # This project status tracker
-└── TOOLING_SETUP.md            # Tooling setup and configuration manual
-```
+- **Environment & Tooling:**
+  - Java 21 (Temurin 21.0.13 LTS) verified.
+  - Node.js LTS (v22.14.0) and npm 10.9.2 verified.
+  - Native PostgreSQL 18.7 on localhost:5432 verified.
+  - Git repository on branch `main` with verified `.gitignore` and `.gitattributes`.
+- **Database Provisioning:**
+  - `scripts/setup-local-db.ps1` executed idempotently using superuser credentials from `$env:PGADMIN_PASSWORD`.
+  - Roles `corebank_owner` and `corebank_app` created with strong random credentials written strictly to `.env`.
+  - Databases `corebank_dev` and `corebank_test` provisioned and verified for both roles.
+  - Least privilege: `corebank_app` granted SELECT, INSERT, UPDATE and sequence USAGE; DELETE revoked.
+  - Confirmed `git check-ignore .env` returns `.env`.
+- **Backend Implementation:**
+  - Spring Boot 3.4.2 modular monolith created with Maven wrapper 3.9.9.
+  - Package skeleton created under `com.corebank` with `package-info.java` across 13 packages.
+  - `application.yml`, `application-dev.yml`, and `application-test.yml` configured with environment substitution.
+  - Flyway migration `V0__baseline.sql` implemented with baseline `app_info` table.
+  - Actuator `/actuator/health` configured with minimal details (`show-details: never`).
+  - Temporary M0 security filter chain configured with clean JSON 401/403 responses and no stack traces.
+  - `GET /api/v1/ping` implemented returning `{"status":"ok","service":"corebank"}`.
+  - `CorrelationIdFilter` implemented binding UUID to SLF4J MDC and `X-Correlation-Id` response header.
+  - `scripts/run-backend.ps1` and `scripts/test-backend.ps1` created and verified.
+  - All 6 backend integration tests passed against real PostgreSQL `corebank_test`.
+- **Frontend Implementation:**
+  - Standalone Angular application generated with routing, SCSS, strict TypeScript, and Angular Material.
+  - Mercury design system tokens and styling implemented per `DESIGN.md`.
+  - `HomeComponent` implemented with live `/api/v1/ping` queries and correlation ID display.
+  - Reverse proxy configured via `proxy.conf.json` -> `http://localhost:8080`.
+  - Frontend production build (`npm run build`) passed with zero errors.
+  - Frontend unit tests (`npm test`) passed 2/2 tests via Vitest.
+- **Documentation:**
+  - `AGENT_RULES.md`, `TECHNICAL_DECISIONS.md` (15 ADRs), `ARCHITECTURE.md`, `API_DOCUMENTATION.md`, `DATABASE_DESIGN.md`, `SECURITY_DOCUMENTATION.md`, `DEPLOYMENT_GUIDE.md`, and `LEARNING_GUIDE.md` fully authored and linked from `README.md`.
 
 ---
 
-## 5. Next Steps
+## 3. Known Issues
 
-The workspace is ready for Phase 3 downstream activities:
-1. **IDE Reload:** Optional one-time reload in Antigravity IDE (`Developer: Reload Window`) to mount the newly validated plugin panels and MCP servers in the UI.
-2. **Project Specification:** Initiate GSD project planning workflow via `/new-project` to establish `SPEC.md`, product requirements, and implementation milestones for CoreBank.
+*None.* All M0 foundation components, database roles, backend integration tests, and frontend unit tests have executed and passed with 100% success.
+
+---
+
+## 4. Change Requests
+
+*None.* No modifications have been made to any prior module specifications.

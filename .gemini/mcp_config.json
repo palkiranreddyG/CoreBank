@@ -6,9 +6,6 @@
         "--transport",
         "stdio"
       ]
-    },
-    "context7-remote": {
-      "url": "https://mcp.context7.com/mcp"
     }
   }
 }

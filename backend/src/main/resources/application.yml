@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: corebank-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:corebank_dev}
+    username: ${DB_USER:corebank_app}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:corebank_dev}
+    user: ${DB_OWNER_USER:corebank_owner}
+    password: ${DB_OWNER_PASSWORD}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+corebank:
+  business-zone: Asia/Kolkata
+

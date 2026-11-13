@@ -1,0 +1,79 @@
+# CoreBank — Developer Learning Guide
+
+Welcome to the CoreBank Learning Guide! This guide explains core banking concepts, architectural decisions, and step-by-step code implementations in simple, accessible language.
+
+---
+
+## 1. What Makes Core Banking Systems Different?
+
+In standard web applications, an occasional glitch, approximate number, or eventual consistency is acceptable. In a **core banking system**, it is catastrophic:
+
+1. **Zero Rounding Tolerance:** You can never use floating-point numbers (`float` or `double`) to represent money. IEEE 754 floating point arithmetic introduces binary representation errors (e.g. `0.1 + 0.2 = 0.30000000000000004`). In banking, every single cent or paisa must balance to the exact decimal using `BigDecimal` and `NUMERIC(19, 2)`.
+2. **Double-Entry Bookkeeping:** Money cannot simply be created or destroyed. Every transaction must have at least one debit leg and one credit leg, and the total debits must equal total credits (`Σ Debits == Σ Credits`).
+3. **Immutable History:** Banks do not `UPDATE` or `DELETE` historical transactions. If an error is made, a compensating transaction (reversal or correction) is entered.
+4. **Concurrency & Deadlock Prevention:** If Alice sends money to Bob while Bob sends money to Alice at the exact same millisecond, an un-ordered locking system will deadlock the database. Banking systems enforce strict deterministic locking orders.
+5. **Least-Privilege Security:** The application's database account should not even have permission to delete audit logs or drop tables, even if compromised by an SQL injection attack.
+
+---
+
+## 2. Module M0 — Foundation Breakdown
+
+### 2.1 Purpose of Module M0
+
+Module M0 establishes the bedrock foundation upon which all subsequent banking domains are constructed:
+- Validates the local host environment and tooling (Java 21, Node LTS, PostgreSQL).
+- Creates the git repository and directory hierarchy.
+- Provisions a hardened PostgreSQL database with two distinct roles: `corebank_owner` (for DDL/Flyway migrations) and `corebank_app` (for least-privilege runtime queries).
+- Bootstraps the Spring Boot 3.4 backend with correlation tracing, health checks, baseline Flyway migration, and clean security boundaries.
+- Bootstraps the Angular standalone frontend with Mercury fintech design tokens and proxy communication.
+
+### 2.2 End-to-End Flow
+
+```text
+[Browser / User]
+       │
+       ▼ (1. GET http://localhost:4200/api/v1/ping)
+[Angular Dev Server Proxy]
+       │
+       ▼ (2. Proxy forwards to http://localhost:8080/api/v1/ping)
+[CorrelationIdFilter]
+       │  Generates or captures X-Correlation-Id UUID
+       │  Binds UUID to SLF4J MDC logger context
+       │  Attaches X-Correlation-Id to HTTP Response
+       ▼
+[SecurityFilterChain]
+       │  Permits /api/v1/ping, /actuator/health, /v3/api-docs
+       │  Denies all other unauthenticated requests with clean JSON (no stack trace)
+       ▼
+[PingController]
+       │  Returns {"status":"ok","service":"corebank"}
+       ▼
+[Angular HomeComponent]
+       Renders live status badge, service name, and correlation ID pill
+```
+
+### 2.3 Key Classes and Responsibilities
+
+- **`CoreBankApplication.java`:** Spring Boot entry point. In `@PostConstruct`, enforces JVM default timezone `UTC` so timestamps across database queries and logs are consistent.
+- **`CorrelationIdFilter.java`:** A `OncePerRequestFilter` with highest precedence. Ensures every incoming request receives a trace ID in logs and HTTP response headers.
+- **`PingController.java` & `PingResponse.java`:** REST controller and Java record exposing `GET /api/v1/ping`.
+- **`SecurityConfig.java`:** Temporary M0 security filter chain. Clearly marked for replacement in Module M2. Provides customized `AuthenticationEntryPoint` and `AccessDeniedHandler` that return clean JSON error envelopes instead of HTML error pages or stack traces.
+- **`HomeComponent` (Frontend):** Standalone Angular component styled per Mercury `DESIGN.md`. Uses Angular signals (`pingData`, `correlationId`, `loading`, `error`) and Angular Material to display the gateway status.
+
+### 2.4 Database Interactions & Privilege Enforcement
+
+During Module M0:
+1. `scripts/setup-local-db.ps1` creates databases `corebank_dev` and `corebank_test` owned by `corebank_owner`.
+2. Flyway connects as `corebank_owner` and applies `V0__baseline.sql`, creating the `app_info` table.
+3. The application connects as `corebank_app`. Because default privileges grant SELECT, INSERT, UPDATE but revoke DELETE, the application can read and insert data, but an attempt to execute `DELETE FROM app_info` immediately triggers a PostgreSQL permission denied error:
+   ```text
+   PSQLException: ERROR: permission denied for table app_info
+   ```
+   This exact behavior is verified by our automated integration test `appRoleCannotDeleteFromAppInfo`.
+
+### 2.5 Key Decisions Explained
+
+- **Why No Lombok?** Java 21 records provide native immutability and clean syntax without external compiler bytecode manipulation plugins.
+- **Why No Testcontainers Locally?** Testcontainers requires Docker Desktop running locally, consuming 3 GB+ RAM and heavy CPU. On an 8 GB RAM i3 computer, testing against a real local database (`corebank_test`) provides 100% PostgreSQL dialect accuracy with zero container overhead.
+- **Why Mercury Design Tokens?** Consistent, professional fintech UI design (ink violet night palette, confident indigo pill, subtle cards) ensures the application looks like a modern financial product.
+

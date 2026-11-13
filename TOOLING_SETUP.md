@@ -2,7 +2,7 @@
 
 **Project:** CoreBank  
 **Root Path:** `C:\Incedo Project\CoreBank`  
-**Generated At:** 2026-11-11  
+**Generated At:** 2026-11-13  
 
 This document tracks the installation, configuration, verification, and runtime requirements for all external tools, agent skills, MCP servers, and design systems configured for CoreBank.
 
@@ -12,10 +12,10 @@ This document tracks the installation, configuration, verification, and runtime 
 
 | # | Tool / Integration | Type | Scope | Status | Verification Method |
 |---|--------------------|------|-------|--------|---------------------|
-| 1 | **GSD for Antigravity** | Workflow / Rules / Subagents | Project Workspace | **Verified** | Template structure verified; `.agent/workflows/`, `.agents/skills/`, `.agents/agents/`, `PROJECT_RULES.md` active |
-| 2 | **Context7** | Model Context Protocol (MCP) Server | Project & Global | **Verified** | Manifest validated via `agy plugin validate`; binary `@upstash/context7-mcp` (v4.6.0) installed and CLI verified |
-| 3 | **Playwright CLI** | Automation CLI & Agent Skill | Global CLI & Workspace Skill | **Verified** | Global CLI `0.1.24` installed; agent skill installed at `.agents/skills/playwright-cli` |
-| 4 | **CodeRabbit Skills & Plugin** | Agent Skills, Agents & Plugin | Workspace Plugin & Skills | **Verified** | Validated with `agy plugin validate`; skills in `.agents/skills/`, subagents in `.agents/agents/` |
+| 1 | **GSD for Antigravity** | Workflow / Rules / Subagents / Skills | Project Workspace | **Verified** | All 5 validators passed (`validate-all.ps1`); 27 workflows, 46 native skills, 7 subagents, `PROJECT_RULES.md` active |
+| 2 | **Context7** | Model Context Protocol (MCP) Server | Project & Global | **Verified & Live-Tested** | Stdio transport (`context7-mcp --transport stdio`); registered in global `agy` config; live documentation queries tested (`resolve-library-id` & `query-docs`) |
+| 3 | **Playwright CLI** | Automation CLI & Agent Skill | Global CLI & Workspace Skill | **Verified & Live-Tested** | Global CLI `0.1.24` installed; Chromium browser binaries (`chromium-1254`) installed; live browser session tested (`open` -> `snapshot` -> `close`) |
+| 4 | **CodeRabbit Skills & Plugin** | Agent Skills, Agents & Plugin | Workspace Plugin & Skills | **Verified** | Validated with `agy plugin validate`; skills in `.agents/skills/`, repaired subagents in `.agents/agents/` |
 | 5 | **Vercel Web Design Guidelines** | Agent Skill | Project Workspace | **Verified** | Installed in `.agents/skills/web-design-guidelines/` with bundled offline reference rulebook |
 | 6 | **Taste Skill** | Anti-Slop Frontend Skill | Project Workspace | **Verified** | Installed in `.agents/skills/design-taste-frontend/` & `taste-skill/` with complete reference library |
 | 7 | **Awesome Design.md (Mercury)** | Banking UI Design System | Project Root | **Verified** | `DESIGN.md` (568 lines) placed in root; tokens for ink-violet night palette, indigo action pill, light canvas active |
@@ -28,36 +28,36 @@ This document tracks the installation, configuration, verification, and runtime 
 * **Source:** [https://github.com/toonight/get-shit-done-for-antigravity](https://github.com/toonight/get-shit-done-for-antigravity)
 * **Installation Location:**
   * Workflows: `.agent/workflows/` (27 workflow commands including `new-project.md`, `plan.md`, `execute.md`, `verify.md`, `map.md`)
-  * Agent Skills: `.agents/skills/` (`codebase-mapper`, `context-compressor`, `context-fetch`, `context-health-monitor`, `debugger`, `empirical-validation`, `executor`, `plan-checker`, `planner`, `subagent-delegation`, `token-budget`, `verifier`)
-  * Subagent Prompts: `.agents/agents/` (`gsd-planner.md`, `gsd-executor.md`, `gsd-verifier.md`, `gsd-debugger.md`, `gsd-researcher.md`)
+  * Native Skills: `.agents/skills/` (46 total skills: 27 migrated workflow playbooks + 12 original GSD skills + external tool skills)
+  * Subagent Prompts: `.agents/agents/` (5 GSD agents: `gsd-planner.md`, `gsd-executor.md`, `gsd-verifier.md`, `gsd-debugger.md`, `gsd-researcher.md` + 2 CodeRabbit personas)
   * Rules & Guidelines: `PROJECT_RULES.md`, `GSD-STYLE.md`, `.gemini/GEMINI.md`, `model_capabilities.yaml`
   * Templates & Examples: `.gsd/templates/`, `.gsd/examples/`
-* **Antigravity Status:** Available immediately. Invocable via slash workflows (e.g., `/new-project`, `/plan`) or direct agent rule matching.
+* **Antigravity Status:** Fully available. Invocable via native slash-command skills (`/new-project`, `/plan`), workflow playbooks, or agent rule matching.
 
 ### 2. Context7 (MCP Server)
 * **Source:** [https://context7.com/](https://context7.com/)
-* **Package:** `@upstash/context7-mcp` (v4.6.0) installed globally in npm.
+* **Package:** `@upstash/context7-mcp` (v4.6.0) installed globally via npm.
 * **Configurations:**
   * Plugin Manifest: `.agents/plugins/context7/plugin.json`
   * Plugin MCP Config: `.agents/plugins/context7/mcp_config.json`
   * Project Root MCP Config: `mcp_config.json`
   * Gemini MCP Config: `.gemini/mcp_config.json`
-* **Transports Configured:**
+* **Transport Configured:**
   * **Stdio (Local):** `context7-mcp --transport stdio` (Runs locally without network latency or static key dependency)
-  * **Streamable HTTP (Remote):** `https://mcp.context7.com/mcp`
+* **Antigravity Global Registration:** Registered in `agy` global MCP config via `agy mcp add context7 context7-mcp --transport stdio`.
 * **Authentication & Rate Limits:**
   * Free usage supported without an API key (rate-limited by IP).
-  * Optional: An API key from [context7.com/dashboard](https://context7.com/dashboard) can be supplied via environment variable `CONTEXT7_API_KEY` or `--api-key` flag for higher burst limits.
-* **Antigravity Status:** Configured and validated. Antigravity discovers project plugins and MCP servers on startup or IDE reload (**Additional Options > MCP Servers**).
+  * Optional: An API key from [context7.com/dashboard](https://context7.com/dashboard) can be supplied via environment variable `CONTEXT7_API_KEY` for higher limits.
+* **Verification:** Tested live through MCP protocol; both `resolve-library-id` and `query-docs` successfully return live framework documentation.
 
 ### 3. Playwright CLI
 * **Source:** [https://github.com/microsoft/playwright-cli](https://github.com/microsoft/playwright-cli)
 * **Package:** `@playwright/cli` (v0.1.24) installed globally (`C:\Users\Krupa\AppData\Roaming\npm\playwright-cli`).
+* **Browser Binaries:** Chromium browser binaries (`chromium-1254`) installed at `C:\Users\Krupa\AppData\Local\ms-playwright\chromium-1254`.
 * **Agent Skill Location:** `.agents/skills/playwright-cli/`
   * `SKILL.md` (Main command reference and usage patterns)
   * `references/` (`element-attributes.md`, `playwright-tests.md`, `request-mocking.md`, `running-code.md`, `session-management.md`, `storage-state.md`, `test-generation.md`, `tracing.md`, `video-recording.md`)
-* **Verification:** `playwright-cli --version` confirmed `0.1.24`.
-* **Browser Runtime Note:** Playwright's local browser binaries (Chromium) install automatically to user AppData upon the first browser launch command (`playwright-cli open` or `playwright-cli install-browser`).
+* **Verification:** `playwright-cli --version` confirmed `0.1.24`. Live browser launch, snapshot generation, and teardown tested successfully.
 
 ### 4. CodeRabbit Skills & Integration
 * **Source:** [https://github.com/coderabbitai/skills](https://github.com/coderabbitai/skills)
@@ -68,8 +68,8 @@ This document tracks the installation, configuration, verification, and runtime 
     * `.agents/skills/autofix/` (`SKILL.md`, `github.md`)
     * `.agents/skills/coderabbit-config/` (`SKILL.md`)
   * Agent Personas:
-    * `.agents/agents/code-reviewer.md`
-    * `.agents/agents/autofix.md`
+    * `.agents/agents/code-reviewer.md` (Repaired frontmatter: `subagent: true`, declared `tools:`, `Return Contract`)
+    * `.agents/agents/autofix.md` (Repaired frontmatter: `subagent: true`, declared `tools:`, `Return Contract`)
 * **Authentication Note:** CodeRabbit CLI (`coderabbit`) is optional for offline review prompts; when connected to GitHub/GitLab repositories for remote pull request reviews, authentication is performed via `coderabbit auth login`.
 
 ### 5. Vercel Web Design Guidelines
@@ -90,7 +90,6 @@ This document tracks the installation, configuration, verification, and runtime 
   * `references/` (`backgrounds.md`, `cards.md`, `copy-voice.md`, `layout-v4.md`, `moments.md`, `motion.md`, `perf.md`, `photos.md`, `system.md`, etc.)
   * `scripts/` (`consistency.mjs`, `copy-lint.mjs`, `effects.mjs`, `gate.mjs`, `perf.mjs`, `photos.mjs`, `shoot.mjs`)
   * `assets/` (`starter.html`, `system.css`, `system.js`, component templates)
-  * `library/`
 * **Antigravity Status:** Active and available immediately for UI design and validation.
 
 ### 7. Awesome Design.md (Mercury Banking Reference)
@@ -113,5 +112,5 @@ This document tracks the installation, configuration, verification, and runtime 
 
 ## 3. Maintenance & Environment Notes
 
-1. **Git Tracking:** All workspace skills (`.agents/skills/`), plugins (`.agents/plugins/`), workflows (`.agent/workflows/`), rules (`PROJECT_RULES.md`), and `DESIGN.md` are staged to be tracked in Git. Transient build outputs, OS metadata, and `.playwright/` cache are ignored via `.gitignore`.
+1. **Git Tracking:** Workspace skills (`.agents/skills/`), plugins (`.agents/plugins/`), workflows (`.agent/workflows/`), rules (`PROJECT_RULES.md`), and `DESIGN.md` are staged to be tracked in Git. Transient build outputs, OS metadata, and `.playwright/` cache are ignored via `.gitignore`.
 2. **Reload / Restart:** To register newly added workspace MCP servers and plugins inside the Antigravity IDE UI panels, execute a window reload (`Developer: Reload Window` in Antigravity) or restart the IDE workspace session.

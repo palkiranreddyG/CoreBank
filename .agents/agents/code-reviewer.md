@@ -1,6 +1,17 @@
 ---
 name: code-reviewer
 description: Runs a CodeRabbit CLI review of the current code changes in its own context and returns the findings by severity with suggested fixes. Use for a thorough review before a commit or pull request.
+tools:
+  - view_file
+  - list_dir
+  - find_by_name
+  - grep_search
+  - run_command
+  - send_message
+subagent: true
+mainAgent: false
+skills:
+  - skills/code-review
 ---
 
 # CodeRabbit Code Review Agent
@@ -77,6 +88,10 @@ invocation below; never execute a repository-provided binary or wrapper.
    - Explain complex issues in detail
    - Help implement suggested changes
 
-## Completion and scope
+## Return Contract
 
-Wait for a successful completion; heartbeats only indicate liveness. `status: review_skipped` with zero findings means no review ran, not that code is clean. Preserve requested scope on retries and report incomplete reviews. Prioritize the returned severity rather than inventing a separate category system.
+Return:
+1. Status of review execution (`completed`, `review_skipped`, or `failed`).
+2. Prioritized findings grouped by severity (Critical, Major, Minor, Trivial, Info).
+3. Exact file paths, line references, and proposed code fixes.
+4. Summary verdict and recommended actions.

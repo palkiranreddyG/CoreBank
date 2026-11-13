@@ -1,0 +1,70 @@
+<main class="cb-page-container">
+  <header class="cb-header">
+    <div class="cb-brand-pill">
+      <span class="cb-brand-dot"></span>
+      <span class="cb-brand-text">CoreBank</span>
+    </div>
+    <span class="cb-module-tag">Module M0 — Foundation</span>
+  </header>
+
+  <section class="cb-hero">
+    <h1 class="cb-hero-title">Banking Platform Foundation</h1>
+    <p class="cb-hero-lead">
+      Production modular monolith initialized with Java 21, Spring Boot 3.4, native PostgreSQL, and Angular.
+    </p>
+  </section>
+
+  <section class="cb-status-card" aria-labelledby="status-heading">
+    <div class="cb-card-header">
+      <h2 id="status-heading" class="cb-card-title">Backend Gateway Status</h2>
+      <button
+        mat-flat-button
+        class="cb-action-pill"
+        (click)="checkHealth()"
+        [disabled]="loading()"
+        aria-label="Refresh ping verification"
+      >
+        <span *ngIf="!loading()">Refresh Ping</span>
+        <span *ngIf="loading()">Checking...</span>
+      </button>
+    </div>
+
+    <div class="cb-card-body">
+      <div *ngIf="loading()" class="cb-state-box">
+        <mat-spinner diameter="32"></mat-spinner>
+        <span class="cb-state-label">Querying /api/v1/ping endpoint...</span>
+      </div>
+
+      <div *ngIf="error()" class="cb-state-box cb-error-box" role="alert">
+        <div class="cb-error-indicator">!</div>
+        <div>
+          <strong class="cb-error-title">Backend Connection Error</strong>
+          <p class="cb-error-desc">{{ error() }}</p>
+        </div>
+      </div>
+
+      <div *ngIf="!loading() && pingData() as data" class="cb-ping-results">
+        <div class="cb-metric-row">
+          <div class="cb-metric-item">
+            <span class="cb-metric-label">Service Name</span>
+            <span class="cb-metric-value" data-testid="service-name">{{ data.service }}</span>
+          </div>
+
+          <div class="cb-metric-item">
+            <span class="cb-metric-label">Gateway Status</span>
+            <span class="cb-status-badge" data-testid="status-badge">
+              <span class="cb-status-dot"></span>
+              {{ data.status }}
+            </span>
+          </div>
+        </div>
+
+        <div class="cb-meta-row" *ngIf="correlationId()">
+          <span class="cb-meta-label">Correlation Trace ID:</span>
+          <code class="cb-meta-code" data-testid="correlation-id">{{ correlationId() }}</code>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
