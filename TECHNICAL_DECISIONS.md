@@ -194,3 +194,11 @@ This document records the foundational architectural decisions, rationale, conte
 - **Decision:** Use **jjwt (0.12.6)** (`jjwt-api`, `jjwt-impl`, `jjwt-jackson`) for stateless HS256 JWT access token creation and parsing.
 - **Rationale:** Chosen for its lightweight footprint, fluent API, active maintenance, and absence of transitive dependency bloat compared to Nimbus / `spring-security-oauth2-resource-server` for a pure HS256 stateless architecture.
 
+---
+
+## ADR-017: Deterministic Ascending Account Row Locking
+
+- **Status:** Accepted
+- **Decision:** Acquire row-level locks on accounts using `SELECT ... FOR UPDATE` in strict ascending ID order (`min(id1, id2)` then `max(id1, id2)`) with a 5-second `lock_timeout` to eliminate deadlock cycles across concurrent transactions.
+
+

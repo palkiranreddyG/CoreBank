@@ -256,3 +256,53 @@ When an unauthenticated or unauthorized client attempts to access a protected or
   - 400 Bad Request: Reason missing or shorter than 5 characters.
   - 403 Forbidden: Caller lacks ADMIN role.
   - 422 Unprocessable Entity: Invalid transition, non-zero balance on close, or attempting to modify a SYSTEM account.
+
+---
+
+## 6. Deposits, Withdrawals & Idempotency (Module M4a)
+
+### 6.1 Cash Deposit
+- **URL:** /api/v1/accounts/{id}/deposits
+- **Method:** POST
+- **Authentication:** Bearer JWT required (customer must own account)
+- **Headers:** Idempotency-Key: <UUID> (Required)
+- **Request Body:**
+  `json
+  {
+    "amount": 1500.00,
+    "description": "Cash deposit"
+  }
+  `
+- **Responses:**
+  - 201 Created: Returns { "transactionId": 1, "reference": "TXN-20261113-ABC1234567", "type": "DEPOSIT", "amount": 1500.00, "balanceAfter": 1500.00, "createdAt": "..." }
+  - 200 OK: Idempotent replay of previously completed request, accompanied by Idempotent-Replay: true response header.
+  - 400 Bad Request: Missing/malformed Idempotency-Key or invalid amount (zero, negative, >2 decimals, >200,000.00 limit).
+  - 404 Not Found: Account does not exist, belongs to another customer, or is a system account.
+  - 409 Conflict: Concurrent request in progress for this key.
+  - 422 Unprocessable Entity: Account inactive (ACCOUNT_INACTIVE) or key reused with different body (IDEMPOTENCY_KEY_REUSED).
+
+### 6.2 Cash Withdrawal
+- **URL:** /api/v1/accounts/{id}/withdrawals
+- **Method:** POST
+- **Authentication:** Bearer JWT required (customer must own account)
+- **Headers:** Idempotency-Key: <UUID> (Required)
+- **Request Body:**
+  `json
+  {
+    "amount": 500.00,
+    "description": "ATM cash withdrawal"
+  }
+  `
+- **Responses:**
+  - 201 Created: Transaction executed, balance deducted, double-entry ledger posted.
+  - 200 OK: Idempotent replay with Idempotent-Replay: true header.
+  - 400 Bad Request: Invalid amount or missing idempotency key.
+  - 404 Not Found: Account not found or unauthorized.
+  - 409 Conflict: Concurrent in-progress request.
+  - 422 Unprocessable Entity: Insufficient funds (INSUFFICIENT_FUNDS), daily limit of 100,000.00 exceeded (DAILY_WITHDRAWAL_LIMIT_EXCEEDED), account inactive, or key parameter mismatch.
+
+### 6.3 Idempotency Lifecycle
+- Every mutating ledger operation requires a client-generated UUID in Idempotency-Key.
+- Hashes method + path + normalized body using SHA-256.
+- Cached responses expire after 24 hours.
+- Failed operations (e.g. insufficient funds) roll back the uncommitted transaction including the idempotency record, allowing clean retries with the same key.

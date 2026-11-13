@@ -17,7 +17,8 @@
 | **M2** | **Identity & Security** | Stateless JWT, RBAC, refresh token rotation, lockout, rate limiting, audit logging | **VERIFIED** | 2026-11-13 |
 | **M3a**| **Customer & Accounts** | Customer profile, account opening, Luhn 12-digit numbering, lifecycle state machine (M3b not needed) | **VERIFIED** | 2026-11-13 |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
-| **M4** | Immutable Ledger | Double-entry journal entries, balanced debit/credit legs, snapshots | Not Started | — |
+| **M4a**| **Deposit & Withdrawal** | Double-entry cash deposits & withdrawals, ascending row locking, idempotency | **VERIFIED** | 2026-11-13 |
+| **M4b**| Account Transfers | Customer-to-customer transfers, ordered row-locking, double-entry posting | In Progress | — |
 | **M5** | Transaction Engine | Deposits, withdrawals, transfers, ordered locking, idempotency | Not Started | — |
 | **M6** | Interest Calculation | Daily balance snapshot, Average Daily Balance (ADB), monthly posting | Not Started | — |
 | **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
@@ -124,11 +125,23 @@
   - `AccountStatusTest` (9 tests) and `AccountIT` (12 tests) passing.
   - Full backend test suite (`scripts/test-backend.ps1`): 67 tests passing (6 M0 + 12 M1a + 10 M1b + 18 M2 + 21 M3a). Zero failures, zero errors.
 
+### 4.6 Module M4a — Deposit and Withdrawal Engine (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Money Value Object: scale 2, RoundingMode.HALF_EVEN, rejection of null/negative/zero/>2 decimals/exceeding max limit (200,000.00).
+  - Cash Deposits & Withdrawals: simulated cash endpoints (`POST /api/v1/accounts/{id}/deposits` and `/withdrawals`) interacting with system `CASH_CLEARING` account `000000000001`.
+  - Double-Entry Posting: balanced journal entries matching transaction amounts, deferred trigger balance verification, balance_after calculation.
+  - Concurrency & Deadlock Freedom: deterministic ascending ID row locking with 5-second `lock_timeout`; Post-lock status and limit validation.
+  - Idempotency Engine: SHA-256 request hashing, replay detection with `Idempotent-Replay: true` header (HTTP 200), rejection on hash mismatch (422), rollback on business failures allowing clean retry.
+  - Daily Limit: enforcement of 100,000.00 daily withdrawal limit per business day (Asia/Kolkata).
+- **Automated Verification:**
+  - `MoneyTest` (7 tests) and `LedgerIT` (12 tests) passing.
+  - Full backend test suite (`scripts/test-backend.ps1`): 86 tests passing. Zero failures, zero errors.
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0, M1a, M1b, M2, and M3a components, migrations, and integration tests pass with 100% success.
+*None.* All M0, M1a, M1b, M2, M3a, and M4a components, migrations, and integration tests pass with 100% success.
 
 ---
 

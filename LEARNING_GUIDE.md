@@ -134,3 +134,13 @@ Module M3a introduces customer profile management and core account domain servic
 1. **Luhn Algorithm Check Digits:** Account numbers are constructed as 11 sequence digits (ccount_number_seq restarted at 10000000001 via Flyway V3) plus a 12th Luhn check digit. This guarantees that typos or single-digit transposition errors are immediately caught before querying the database.
 2. **Account Lifecycle State Machine:** Account transitions follow strict finite state rules (ACTIVE <-> FROZEN -> CLOSED). Closure is terminal and mathematically impossible if balance != 0. Pessimistic row locking (SELECT ... FOR UPDATE) prevents concurrent race conditions during status mutations.
 3. **Information Disclosure Prevention:** Endpoints return 404 Not Found (never 403 Forbidden) when customer A attempts to inspect customer B's account ID, preventing malicious account ID enumeration. Furthermore, account numbers are masked (********1234) for non-owner contexts.
+
+
+---
+
+## 7. Module M4a — Deposit and Withdrawal Engine
+
+Module M4a implements high-integrity financial operations backed by PostgreSQL:
+1. **Deterministic Ascending Row-Locking:** When two accounts are modified in a transaction (e.g. customer account and CASH_CLEARING), locking rows in arbitrary order causes cyclic wait deadlocks under high concurrency. CoreBank always locks min(acc1.id, acc2.id) before max(acc1.id, acc2.id), establishing a global total ordering that makes deadlocks mathematically impossible.
+2. **Validation After Locking:** Validating account status or balance before acquiring a row lock introduces Time-of-Check to Time-of-Use (TOCTOU) race conditions. By locking rows first (SELECT ... FOR UPDATE), the transaction reads the canonical, unchangeable balance and status, guaranteeing that concurrent withdrawals cannot overdraw an account.
+3. **Idempotency Flow & Failure Rollback:** Every financial write requires a unique Idempotency-Key UUID. The transaction inserts an IN_PROGRESS idempotency record with a SHA-256 hash of the method, path, and normalized body. If a business-rule failure occurs (e.g. insufficient funds), the transaction rolls back the entire write—including the idempotency row—enabling the client to retry with the same key after addressing the root cause. Replaying an already-completed key immediately returns the stored response (HTTP 200) with header Idempotent-Replay: true.
