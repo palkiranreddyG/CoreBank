@@ -306,3 +306,78 @@ When an unauthenticated or unauthorized client attempts to access a protected or
 - Hashes method + path + normalized body using SHA-256.
 - Cached responses expire after 24 hours.
 - Failed operations (e.g. insufficient funds) roll back the uncommitted transaction including the idempotency record, allowing clean retries with the same key.
+
+---
+
+## 7. Account Transfers (Module M4b)
+
+### 7.1 Customer-to-Customer Transfer
+- **URL:** `/api/v1/transfers`
+- **Method:** `POST`
+- **Authentication:** Bearer JWT required (customer must own source account)
+- **Headers:** `Idempotency-Key: <UUID>` (Required)
+- **Request Body:**
+  ```json
+  {
+    "fromAccountId": 10,
+    "toAccountNumber": "100000000024",
+    "amount": 2500.00,
+    "description": "Monthly rent payment"
+  }
+  ```
+- **Responses:**
+  - 201 Created: `{ "transactionId": 12, "reference": "TXN-20261113-ABC1234567", "type": "TRANSFER", "amount": 2500.00, "fromAccountId": 10, "toMaskedAccount": "****0024", "balanceAfter": 7500.00, "createdAt": "..." }`
+  - 200 OK: Idempotent replay of previously completed transfer (`Idempotent-Replay: true`).
+  - 400 Bad Request: Missing/malformed idempotency key or invalid amount.
+  - 404 Not Found: Source or destination account not found, or source account belongs to another customer.
+  - 409 Conflict: Concurrent request in progress for idempotency key.
+  - 422 Unprocessable Entity: Self-transfer rejection (`TRANSFER_TO_SELF`), insufficient funds (`INSUFFICIENT_FUNDS`), daily transfer limit exceeded (`DAILY_TRANSFER_LIMIT_EXCEEDED`), or account not active (`ACCOUNT_INACTIVE`).
+
+---
+
+## 8. Transaction History, Statements & Reconciliation (Module M5)
+
+### 8.1 Transaction History
+- **URL:** `/api/v1/accounts/{id}/transactions`
+- **Method:** `GET`
+- **Authentication:** Bearer JWT required (customer must own account; returns 404 otherwise)
+- **Query Parameters:**
+  - `page`: Page index (default: 0)
+  - `size`: Page size, max 100 (default: 20)
+  - `sort`: `desc` (default) or `asc` (sorted by `posted_at`, ties broken by `entry_id`)
+  - `from`: Start date filter (`YYYY-MM-DD`, Asia/Kolkata timezone)
+  - `to`: End date filter (`YYYY-MM-DD`, inclusive)
+  - `type`: Optional transaction type filter (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`, `INTEREST`)
+- **Responses:**
+  - 200 OK: Paginated response with items containing `transactionId`, `reference`, `type`, `direction` (`DEBIT`/`CREDIT`), `amount`, `balanceAfter`, `description`, `counterparty` (masked to last 4 digits, e.g. `********0024`), and `postedAt`, alongside `page`, `size`, `totalElements`, and `totalPages`.
+  - 404 Not Found: Account not found or caller is not owner.
+
+### 8.2 Mini-Statement
+- **URL:** `/api/v1/accounts/{id}/mini-statement`
+- **Method:** `GET`
+- **Authentication:** Bearer JWT required (customer must own account; returns 404 otherwise)
+- **Responses:**
+  - 200 OK: Array of last 10 posted ledger entries in descending order with the same item shape as transaction history.
+  - 404 Not Found: Account not found or caller is not owner.
+
+### 8.3 Account Statement
+- **URL:** `/api/v1/accounts/{id}/statement`
+- **Method:** `GET`
+- **Authentication:** Bearer JWT required (customer must own account; returns 404 otherwise)
+- **Query Parameters:**
+  - `from`: Start date (`YYYY-MM-DD`, required for periodic statement)
+  - `to`: End date (`YYYY-MM-DD`, required, max range 366 days)
+  - `page`: Optional pagination page index
+  - `size`: Optional pagination page size (max 100)
+- **Responses:**
+  - 200 OK: `{ "account": { "accountNumber": "********1234", "type": "SAVINGS" }, "from": "...", "to": "...", "openingBalance": 1000.00, "closingBalance": 1300.00, "totalDebits": 200.00, "totalCredits": 500.00, "entries": [{ "lineNumber": 1, "postedAt": "...", "reference": "...", "description": "...", "debit": 200.00, "credit": 0.00, "runningBalance": 800.00 }] }`
+  - 400 Bad Request: Date range exceeds 366 days, or `from` date after `to` date.
+  - 404 Not Found: Account not found or caller is not owner.
+
+### 8.4 Administrative Reconciliation
+- **URL:** `/api/v1/admin/reconciliation`
+- **Method:** `GET`
+- **Authentication:** Bearer JWT required with `ROLE_ADMIN` authority (returns 403 Forbidden for customers, 401 for unauthenticated)
+- **Responses:**
+  - 200 OK: `{ "status": "OK" | "MISMATCH", "accountsChecked": 91, "transactionsChecked": 255, "mismatches": [...] }`
+  - 403 Forbidden: Caller lacks admin role.

@@ -227,3 +227,59 @@ CoreBank enforces a 12-digit numeric account number scheme complying with ^[0-9]
 2. **Check Digit Calculation (1 digit):** A Luhn check digit is computed over the 11-digit payload. The calculation doubles digits at odd positions from right in the payload (positions 2, 4, 6... in the 12-digit string), sums the digits, and computes (10 - (sum % 10)) % 10.
 3. **Validation & Integrity:** Full 12-digit account numbers validate against the standard Luhn algorithm (sum % 10 == 0), preventing clerical errors and invalid inputs.
 4. **Privacy Masking:** Non-owner account number representations mask the leading 8 digits (e.g. ********1234), protecting customer financial identity while displaying the full 12 digits to the authenticated account owner.
+
+---
+
+## 8. Statement Running-Balance Window SQL & Index Optimization (Module M5)
+
+### 8.1 The Running-Balance Window Query
+
+CoreBank computes running balances on the fly using standard SQL window functions over immutable ledger entries:
+
+```sql
+WITH account_history AS (
+    SELECT
+        le.entry_id,
+        le.account_id,
+        le.transaction_id,
+        le.direction,
+        le.amount,
+        le.posted_at,
+        t.reference,
+        t.description,
+        SUM(CASE le.direction WHEN 'CREDIT' THEN le.amount ELSE -le.amount END) OVER (
+            PARTITION BY le.account_id
+            ORDER BY le.posted_at, le.entry_id
+        ) AS running_balance,
+        ROW_NUMBER() OVER (
+            PARTITION BY le.account_id
+            ORDER BY le.posted_at, le.entry_id
+        ) AS line_number
+    FROM ledger_entries le
+    JOIN transactions t ON t.id = le.transaction_id
+    WHERE le.account_id = ?
+)
+SELECT *
+FROM account_history
+WHERE posted_at >= ? AND posted_at < ?
+ORDER BY posted_at ASC, entry_id ASC;
+```
+
+### 8.2 Why Filtering Happens After the Window
+
+In SQL, window functions (`SUM(...) OVER (...)`) execute as part of the `SELECT` phase, after the `WHERE` clause of the same query block has filtered rows. If date filtering (`WHERE posted_at >= ?`) or pagination (`LIMIT / OFFSET`) were applied in the same block as the window function:
+1. **Broken Cumulative Total:** Any prior credits or debits before the `from` date would be excluded from the window partition, resetting the initial running balance to start at the first entry of the filtered range rather than the account's historical balance.
+2. **Broken Pagination:** Requesting page 2 (`OFFSET 20`) would calculate running balances starting only from the 21st entry.
+
+By computing the window over the account's **entire history** inside the Common Table Expression (CTE `account_history`) and subsequently filtering by date and applying pagination in the outer query, the running balance accurately and immutably reflects the true account balance at each transaction timestamp regardless of date filters or page slices.
+
+### 8.3 Migration V4 Index Optimization
+
+EXPLAIN execution analysis on `ledger_entries` demonstrated that sorting by `(posted_at, entry_id)` required an explicit in-memory `Sort` node. Flyway migration `V4__statement_index.sql` adds a composite B-tree index:
+
+```sql
+CREATE INDEX idx_ledger_entries_account_posted_entry 
+ON ledger_entries (account_id, posted_at, entry_id);
+```
+
+This index matches the exact partitioning and ordering keys of the window function (`PARTITION BY account_id ORDER BY posted_at, entry_id`), enabling PostgreSQL's query planner to perform a direct index scan and eliminate the `Sort` node entirely (reducing execution cost from 16.61 to 0.55 in plan benchmarks).

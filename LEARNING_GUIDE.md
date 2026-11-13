@@ -144,3 +144,24 @@ Module M4a implements high-integrity financial operations backed by PostgreSQL:
 1. **Deterministic Ascending Row-Locking:** When two accounts are modified in a transaction (e.g. customer account and CASH_CLEARING), locking rows in arbitrary order causes cyclic wait deadlocks under high concurrency. CoreBank always locks min(acc1.id, acc2.id) before max(acc1.id, acc2.id), establishing a global total ordering that makes deadlocks mathematically impossible.
 2. **Validation After Locking:** Validating account status or balance before acquiring a row lock introduces Time-of-Check to Time-of-Use (TOCTOU) race conditions. By locking rows first (SELECT ... FOR UPDATE), the transaction reads the canonical, unchangeable balance and status, guaranteeing that concurrent withdrawals cannot overdraw an account.
 3. **Idempotency Flow & Failure Rollback:** Every financial write requires a unique Idempotency-Key UUID. The transaction inserts an IN_PROGRESS idempotency record with a SHA-256 hash of the method, path, and normalized body. If a business-rule failure occurs (e.g. insufficient funds), the transaction rolls back the entire write—including the idempotency row—enabling the client to retry with the same key after addressing the root cause. Replaying an already-completed key immediately returns the stored response (HTTP 200) with header Idempotent-Replay: true.
+
+---
+
+## 8. Module M4b — Account Transfers & Concurrency Invariants
+
+Module M4b expands double-entry ledger operations to customer-to-customer fund transfers:
+1. **Transfer Lifecycle:** A transfer moves funds from a source account to a destination account identified by account number. Within a single `@Transactional` boundary, the engine verifies ownership, confirms both accounts are `ACTIVE`, checks that source balance covers the transfer amount, posts double-entry legs (debit sender, credit recipient), updates both account balances, and returns the response with destination account privacy masking (`****1234`).
+2. **Deterministic Ordered Locking:** Unlike cash deposits (which always involve system account `000000000001`), peer-to-peer transfers involve arbitrary pairs of accounts. If Account 10 transfers to Account 20 while Account 20 transfers to Account 10 concurrently, acquiring locks in request order (`10->20` vs `20->10`) creates a classic cyclic wait deadlock. CoreBank enforces ascending ID row locking: `SELECT ... FOR UPDATE` is strictly executed in `min(id1, id2)` order followed by `max(id1, id2)`. This global total ordering guarantees that transactions always acquire locks in the same sequence, making deadlocks mathematically impossible.
+3. **Automated Concurrency Invariant Testing:** Financial systems must verify invariants under randomized concurrent load. `LedgerInvariantIT` executes 100+ random concurrent operations (deposits, withdrawals, transfers) across multiple accounts and verifies that: (a) for every account, recorded balance equals `SUM(CREDIT) - SUM(DEBIT)`; (b) no customer account ever drops below zero; (c) for every transaction, total debits equal total credits.
+
+---
+
+## 9. Module M5 — Window Functions & Financial Reconciliation
+
+Module M5 introduces historical transaction querying, statement generation, and system-wide audit reconciliation:
+1. **Window Functions for Statements:** In SQL, `SUM(...) OVER (PARTITION BY ... ORDER BY ...)` computes cumulative running totals. A critical architectural requirement in banking statements is that running balances must not be broken by date range filters or pagination. If date filtering (`WHERE posted_at >= ?`) occurred before the window calculation, previous transactions would be excluded, resetting the running balance to start at the first filtered entry. CoreBank computes the window function across the account's **entire history** in an inner query (CTE) and then filters by date and applies `LIMIT / OFFSET` in the outer query, ensuring that pagination on page 2 never resets the running balance.
+2. **Composite Single-Pass Reconciliation:** CoreBank implements an automated, read-only reconciliation routine (`GET /api/v1/admin/reconciliation`) for administrators. In a single composite SQL query utilizing Common Table Expressions, it inspects three fundamental financial invariants simultaneously:
+   - **Account Integrity:** For every account in the system (customer and system accounts), `accounts.balance == SUM(CREDIT) - SUM(DEBIT)`.
+   - **Transaction Integrity:** For every transaction, `SUM(DEBIT) == SUM(CREDIT) == transactions.amount`.
+   - **Conservation of Money:** The global sum of all account balances in the entire bank equals zero (`SUM(balance) == 0`).
+   Any deviation is surfaced as a mismatch and recorded in `audit_logs` for compliance inspection.

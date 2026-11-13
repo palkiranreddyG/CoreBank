@@ -18,8 +18,8 @@
 | **M3a**| **Customer & Accounts** | Customer profile, account opening, Luhn 12-digit numbering, lifecycle state machine (M3b not needed) | **VERIFIED** | 2026-11-13 |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
 | **M4a**| **Deposit & Withdrawal** | Double-entry cash deposits & withdrawals, ascending row locking, idempotency | **VERIFIED** | 2026-11-13 |
-| **M4b**| Account Transfers | Customer-to-customer transfers, ordered row-locking, double-entry posting | In Progress | — |
-| **M5** | Transaction Engine | Deposits, withdrawals, transfers, ordered locking, idempotency | Not Started | — |
+| **M4b**| **Account Transfers** | Customer-to-customer transfers, ordered row-locking, double-entry posting | **VERIFIED** | 2026-11-13 |
+| **M5** | **History, Statements & Reconciliation** | Transaction history, mini-statement, running-balance statements, admin reconciliation | **VERIFIED** | 2026-11-13 |
 | **M6** | Interest Calculation | Daily balance snapshot, Average Daily Balance (ADB), monthly posting | Not Started | — |
 | **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
 | **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
@@ -137,11 +137,33 @@
   - `MoneyTest` (7 tests) and `LedgerIT` (12 tests) passing.
   - Full backend test suite (`scripts/test-backend.ps1`): 86 tests passing. Zero failures, zero errors.
 
+### 4.7 Module M4b — Account Transfers (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Fund Transfers: `POST /api/v1/transfers` enabling customer-to-customer account transfers.
+  - Double-Entry Journal Posting: Debit sender account, credit recipient account, verify total debits == total credits == transaction amount.
+  - Ascending Row-Locking: Prevents deadlocks under bidirectional concurrent transfers (e.g. A->B and B->A concurrently) by locking `min(acc1, acc2)` then `max(acc1, acc2)`.
+  - Daily Transfer Limit: 100,000.00 daily transfer limit enforced per business day (Asia/Kolkata).
+  - Validation: Self-transfer rejection (422), active account validation (422), sufficient balance validation (422), non-existent/other customer source account rejection (404).
+  - Privacy Masking: Response returns destination account masked to last 4 digits (`****1234`).
+- **Automated Verification:**
+  - `TransferIT` (18 tests) and `LedgerInvariantIT` (2 tests) passing. Total test count: 106 tests passing.
+
+### 4.8 Module M5 — History, Statements & Reconciliation (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Transaction History: `GET /api/v1/accounts/{id}/transactions` with pagination (max 100, default 20), sort asc/desc (ties by entry_id), date filters (Asia/Kolkata business days, inclusive), type filter (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`, `INTEREST`), caller account ownership (404), counterparty masking (last 4 digits only).
+  - Mini-Statement: `GET /api/v1/accounts/{id}/mini-statement` returning the 10 most recent ledger entries.
+  - Double-Entry Account Statement: `GET /api/v1/accounts/{id}/statement?from&to` with required date range (max 366 days), opening/closing balance, period debits/credits, line numbers via `ROW_NUMBER()`, and window-computed running balances (`SUM(...) OVER (PARTITION BY account_id ORDER BY posted_at, entry_id)`) calculated over whole history before outer filtering, supporting pagination without resetting balances.
+  - Migration V4: Composite index `idx_ledger_entries_account_posted_entry` on `(account_id, posted_at, entry_id)` eliminating query plan sort nodes.
+  - Administrative Reconciliation: `GET /api/v1/admin/reconciliation` (ROLE_ADMIN only, 403 for customers) verifying in one single read-only SQL pass that: (a) `accounts.balance == SUM(CREDIT)-SUM(DEBIT)` for every account, (b) every transaction is balanced and equals its amount, (c) global sum of account balances == 0. Full audit event recorded.
+- **Automated Verification:**
+  - `StatementIT` (8 tests) and `ReconciliationIT` (4 tests) passing.
+  - Full regression test suite: 118 total tests passing (106 baseline + 12 M5). Zero failures, zero errors.
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0, M1a, M1b, M2, M3a, and M4a components, migrations, and integration tests pass with 100% success.
+*None.* All M0 through M5 components, migrations, and integration tests pass with 100% success.
 
 ---
 
