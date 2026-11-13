@@ -116,7 +116,7 @@ For each milestone/module:
 4. **Verify & Remediate:** Build and run tests. If an issue occurs, diagnose and fix it. If 4 consecutive attempts on the same root cause fail, stop and report the blocker succinctly.
 5. **Full Regression:** Run end-to-end regression tests against real PostgreSQL (`corebank_test`). Start servers, exercise real endpoints/UI, verify headers, and shut down servers.
 6. **Documentation & Learning Guide:** Update `PROJECT_STATUS.md` (mark verified), `TECHNICAL_DECISIONS.md` (add ADRs if needed), and append the module section to `LEARNING_GUIDE.md` (explaining concepts in clear, beginner-accessible language).
-7. **Commit & Tag:** Create a clean local git commit (e.g. `M<ID>: <description>`) and create a local tag `module-<ID>-verified`. Never push to remote.
+7. **Commit & Tag (Commits Rule):** Follow Conventional Commits `type(scope): imperative summary` (allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`; allowed scopes: `auth`, `accounts`, `ledger`, `statements`, `interest`, `admin`, `db`, `ui`, `infra`, `docs`). Do not include module IDs in commit messages. Tags stay `module-<ID>-verified`. Split into 2-3 logical commits when areas differ. Never push to remote.
 8. **Never Autostart Next Module:** Stop and await user instruction after completing the current module.
 
 ---

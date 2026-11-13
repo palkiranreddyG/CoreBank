@@ -97,7 +97,109 @@ ON CONFLICT (id) DO NOTHING;
 
 ---
 
-## 4. Migration Guidelines
+## 4. Core Schema: `V1__core_schema.sql` (Module M1a)
+
+The core schema provisions the foundational identity, customer profiles, bank accounts, session tokens, and audit logging tables.
+
+### 4.1 Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    roles {
+        smallint id PK
+        varchar name UK
+    }
+    users {
+        bigint id PK
+        varchar email UK
+        varchar password_hash
+        varchar status
+        int failed_login_count
+        timestamptz locked_until
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    user_roles {
+        bigint user_id PK,FK
+        smallint role_id PK,FK
+    }
+    customers {
+        bigint id PK
+        bigint user_id UK,FK
+        varchar full_name
+        varchar phone UK
+        date date_of_birth
+        varchar address
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    accounts {
+        bigint id PK
+        varchar account_number UK
+        bigint customer_id FK
+        varchar kind
+        varchar type
+        varchar status
+        char currency
+        numeric balance
+        bigint version
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz last_transaction_at
+        timestamptz closed_at
+    }
+    refresh_tokens {
+        bigint id PK
+        bigint user_id FK
+        uuid family_id
+        char token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+        bigint replaced_by
+        timestamptz created_at
+    }
+    audit_logs {
+        bigint id PK
+        bigint actor_user_id FK
+        varchar action
+        varchar entity_type
+        varchar entity_id
+        jsonb details
+        varchar correlation_id
+        timestamptz created_at
+    }
+
+    users ||--o{ user_roles : "assigned"
+    roles ||--o{ user_roles : "grants"
+    users ||--o| customers : "has profile"
+    customers ||--o{ accounts : "owns"
+    users ||--o{ refresh_tokens : "issued"
+    users ||--o{ audit_logs : "records"
+```
+
+### 4.2 Tables & Integrity Constraints
+
+| Table | Key Constraints & Invariants |
+|-------|------------------------------|
+| `roles` | PK `id` (`smallint`), UK `name` (`varchar(20)`). Seeded with `CUSTOMER` (1) and `ADMIN` (2). |
+| `users` | PK `id` (`identity`), `CHECK (email = lower(email))`, UNIQUE index on `lower(email)`, `status IN ('ACTIVE','LOCKED','DISABLED')`, `failed_login_count >= 0`. |
+| `user_roles` | Composite PK `(user_id, role_id)` referencing `users(id)` and `roles(id)`. |
+| `customers` | PK `id` (`identity`), UK `user_id` FK to `users(id)`, UK `phone`, `CHECK (date_of_birth <= CURRENT_DATE)`, `status IN ('ACTIVE','SUSPENDED','CLOSED')`. Note: onboarding is simulated KYC. |
+| `accounts` | PK `id` (`identity`), UK `account_number` (`CHECK ~ '^[0-9]{12}$'`), sequence `account_number_seq` (start 100000000001). `currency = 'INR'`. `kind IN ('CUSTOMER','SYSTEM')`. `type IN ('SAVINGS','CURRENT','CASH_CLEARING','INTEREST_EXPENSE')`. `status IN ('ACTIVE','FROZEN','CLOSED')`. Balance invariant: `kind = 'SYSTEM' OR balance >= 0`. Retail account invariant: `kind != 'CUSTOMER' OR (customer_id IS NOT NULL AND type IN ('SAVINGS','CURRENT'))`. System account invariant: `kind != 'SYSTEM' OR (customer_id IS NULL AND type IN ('CASH_CLEARING','INTEREST_EXPENSE'))`. Lifecycle invariant: `status != 'CLOSED' OR closed_at IS NOT NULL`. Seeded system accounts: `000000000001` (CASH_CLEARING), `000000000002` (INTEREST_EXPENSE). Partial index on active savings accounts for interest calculation. |
+| `refresh_tokens` | PK `id` (`identity`), FK `user_id`, UK `token_hash` (`char(64)`), `family_id` (`uuid`). Indexes on `user_id` and `family_id`. |
+| `audit_logs` | PK `id` (`identity`), FK `actor_user_id` to `users(id)`. Append-only table: enforced by `trg_audit_logs_no_update_delete` trigger raising an exception on any UPDATE or DELETE. Indexes on `created_at` and `(entity_type, entity_id)`. |
+
+### 4.3 Runtime Privileges (`corebank_app`)
+
+- `roles`: `SELECT` only.
+- `users`, `user_roles`, `customers`, `accounts`, `refresh_tokens`: `SELECT`, `INSERT`, `UPDATE` (no `DELETE`).
+- `audit_logs`: `SELECT`, `INSERT` only (no `UPDATE`, no `DELETE`).
+- Sequences: `USAGE`, `SELECT` on `account_number_seq` and all identity sequences.
+
+---
+
+## 5. Migration Guidelines
 
 1. **Forward-Only:** All database modifications must be performed through sequentially numbered Flyway migrations (`V1__...sql`, `V2__...sql`).
 2. **Never Edit Verified Migrations:** Once a migration has been applied and tagged in a milestone, its SQL file is immutable.

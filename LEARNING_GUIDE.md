@@ -77,3 +77,34 @@ During Module M0:
 - **Why No Testcontainers Locally?** Testcontainers requires Docker Desktop running locally, consuming 3 GB+ RAM and heavy CPU. On an 8 GB RAM i3 computer, testing against a real local database (`corebank_test`) provides 100% PostgreSQL dialect accuracy with zero container overhead.
 - **Why Mercury Design Tokens?** Consistent, professional fintech UI design (ink violet night palette, confident indigo pill, subtle cards) ensures the application looks like a modern financial product.
 
+---
+
+## 3. Module M1a — Core Database Schema Breakdown
+
+### 3.1 Purpose of Module M1a
+
+Before writing business logic, controllers, or JPA entities, a banking platform needs a rock-solid data model. Module M1a provisions the core relational schema (`V1__core_schema.sql`) for:
+- **Identity & Roles:** User credentials, account lockouts, RBAC roles (`CUSTOMER`, `ADMIN`).
+- **Customer Profiles:** Real names, phone numbers, date of birth, addresses (onboarding is simulated KYC).
+- **Bank Accounts:** 12-digit account numbers, customer vs system kinds, savings/current types, status lifecycles, and balances.
+- **Session Security:** Refresh token rotation family tracking and hashed tokens.
+- **Audit Logging:** An append-only historical audit trail enforced by database triggers.
+
+### 3.2 Tables at a Glance
+
+1. `roles`: Static authority lookup (`CUSTOMER`, `ADMIN`).
+2. `users`: Authentication credentials and login security state (`failed_login_count`, `locked_until`).
+3. `user_roles`: Many-to-many relationship linking users to roles.
+4. `customers`: Retail customer demographic details tied 1-to-1 with a user.
+5. `accounts`: Retail customer accounts (`SAVINGS`, `CURRENT`) and internal bank system accounts (`CASH_CLEARING`, `INTEREST_EXPENSE`).
+6. `refresh_tokens`: Refresh token families for secure JWT rotation.
+7. `audit_logs`: Tamper-proof event logs recording every critical user action.
+
+### 3.3 Why Constraints Must Live in the Database
+
+A common junior developer mistake is relying solely on application-level validation (e.g. Java Bean Validation or service `if` statements). In financial engineering, this is dangerous:
+1. **Concurrency Races:** Two concurrent withdrawals might both pass application validation checks before either commits, resulting in a negative customer balance. A database `CHECK (kind = 'SYSTEM' OR balance >= 0)` makes overdrawing mathematically impossible at the disk level.
+2. **Defense-in-Depth:** If an application bug, flawed migration script, or administrative SQL tool attempts to insert an invalid account number or duplicate phone, the database engine forcefully rejects the write.
+3. **Database-Level Immutability:** Audit records must never be rewritten or erased. An application role might be tricked by SQL injection, but a PostgreSQL `BEFORE UPDATE OR DELETE` trigger aborts the transaction before any mutation occurs.
+4. **Least-Privilege Isolation:** The application user `corebank_app` is explicitly denied `DELETE` privileges across all tables and restricted to `SELECT, INSERT` on `audit_logs`, keeping the database safe by design.
+

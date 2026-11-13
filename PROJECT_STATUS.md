@@ -3,7 +3,7 @@
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
 **Current Date:** 2026-11-13  
-**Active Milestone:** Module M0 — Foundation Complete & Verified  
+**Active Milestone:** Module M1a — Core Schema Verified (M1b Pending)  
 
 ---
 
@@ -12,7 +12,8 @@
 | Module ID | Module Name | Scope Summary | Status | Verified Date |
 |-----------|-------------|---------------|--------|---------------|
 | **M0** | **Foundation** | Repo skeleton, Postgres roles/DBs, Spring Boot 3.4, Angular standalone, M0 tests, Docs | **VERIFIED** | 2026-11-13 |
-| **M1** | Customer Domain | Customer profile, KYC, verification lifecycle, address domain | Not Started | — |
+| **M1a**| **Core Schema** | Core schema: roles, users, user_roles, customers, accounts, refresh_tokens, audit_logs (V1) | **VERIFIED** | 2026-11-13 |
+| **M1b**| Customer Domain | Customer profile, KYC, verification lifecycle, address domain APIs & entities | Pending | — |
 | **M2** | Identity & Security | Stateless JWT, RBAC, refresh tokens, password hashing | Not Started | — |
 | **M3** | Account Management | Bank accounts, status lifecycle (ACTIVE, FROZEN, CLOSED), limits | Not Started | — |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
@@ -66,12 +67,33 @@
 
 ---
 
-## 3. Known Issues
+## 3. Module M1a Execution & Verification Record
 
-*None.* All M0 foundation components, database roles, backend integration tests, and frontend unit tests have executed and passed with 100% success.
+- **Core Migration (`V1__core_schema.sql`):**
+  - PostgreSQL 18 compatible schema applied via Flyway as `corebank_owner`.
+  - Roles table created and seeded with `CUSTOMER` (1) and `ADMIN` (2).
+  - Users table created with lowercased email check constraint, case-insensitive unique index on `lower(email)`, status check constraint, failed login count check constraint.
+  - User-roles junction table created with composite primary key `(user_id, role_id)`.
+  - Customers table created referencing users with unique phone constraint, DOB check constraint (`date_of_birth <= CURRENT_DATE`), and status check.
+  - Account number sequence `account_number_seq` provisioned starting at `100000000001`.
+  - Accounts table created with 12-digit account number regex check, INR currency constraint, balance >= 0 check for customer accounts, retail vs system kind type constraints, closed_at non-null constraint on closed status, partial index on active savings accounts, and customer_id index.
+  - Seeded two system accounts: `000000000001` (`CASH_CLEARING`) and `000000000002` (`INTEREST_EXPENSE`).
+  - Refresh tokens table created with family ID and unique token hash index.
+  - Audit logs table created with immutability trigger (`audit_logs_immutable`) blocking UPDATE and DELETE.
+  - Runtime permissions granted to `corebank_app`: SELECT/INSERT/UPDATE on users, user_roles, customers, accounts, refresh_tokens; SELECT only on roles; SELECT/INSERT only on audit_logs; USAGE/SELECT on sequences.
+- **Automated Verification:**
+  - `SchemaCoreIT` (12 tests) executed against native PostgreSQL `corebank_test` validating all tables, constraints, seeded data, triggers, and least-privilege permissions.
+  - Full backend test suite (`scripts/test-backend.ps1`) executed: 18 tests passing (6 M0 foundation tests + 12 M1a core schema tests). Zero failures, zero errors.
+  - Test database state cleanly isolated and verified.
 
 ---
 
-## 4. Change Requests
+## 4. Known Issues
+
+*None.* All M0 foundation components and M1a core schema migrations and tests pass with 100% success.
+
+---
+
+## 5. Change Requests
 
 *None.* No modifications have been made to any prior module specifications.
