@@ -381,3 +381,71 @@ When an unauthenticated or unauthorized client attempts to access a protected or
 - **Responses:**
   - 200 OK: `{ "status": "OK" | "MISMATCH", "accountsChecked": 91, "transactionsChecked": 255, "mismatches": [...] }`
   - 403 Forbidden: Caller lacks admin role.
+
+---
+
+## 9. Interest Configuration & Monthly Job Endpoints (Module M6a)
+
+### 9.1 Trigger Monthly Interest Run
+- **Method / Path:** `POST /api/v1/admin/interest/run`
+- **Authentication:** Bearer JWT required with `ROLE_ADMIN` authority.
+- **Request Body:**
+  ```json
+  {
+    "month": "2024-05"
+  }
+  ```
+- **Rules:** Only past calendar months in `Asia/Kolkata` are allowed. Current or future months return HTTP 422 `INVALID_PERIOD`. Deterministic transaction reference `INT-<accountId>-<yyyyMM>`. Idempotent: repeated runs skip already credited accounts.
+- **Responses:**
+  - 200 OK:
+    ```json
+    {
+      "processed": 10,
+      "credited": 7,
+      "skipped": 3,
+      "failed": 0,
+      "totalInterest": 341.25
+    }
+    ```
+  - 422 Unprocessable Entity: Current or future month requested.
+  - 403 Forbidden: Caller lacks `ROLE_ADMIN`.
+
+### 9.2 List Interest Configurations
+- **Method / Path:** `GET /api/v1/admin/interest/config`
+- **Authentication:** Bearer JWT required with `ROLE_ADMIN` authority.
+- **Responses:**
+  - 200 OK:
+    ```json
+    [
+      {
+        "id": 2,
+        "annualRate": 5.5000,
+        "effectiveFrom": "2024-04-01",
+        "createdAt": "2024-03-15T10:00:00Z"
+      },
+      {
+        "id": 1,
+        "annualRate": 3.5000,
+        "effectiveFrom": "2020-01-01",
+        "createdAt": "2020-01-01T00:00:00Z"
+      }
+    ]
+    ```
+
+### 9.3 Create Interest Configuration
+- **Method / Path:** `POST /api/v1/admin/interest/config`
+- **Authentication:** Bearer JWT required with `ROLE_ADMIN` authority.
+- **Request Body:**
+  ```json
+  {
+    "annualRate": 4.5000,
+    "effectiveFrom": "2025-01-01"
+  }
+  ```
+- **Rules:** `annualRate` between 0 and 100. `effectiveFrom` must be today or in the future (past dates return 422 `INVALID_EFFECTIVE_DATE`). Duplicate effective date returns 422 `CONFIG_EXISTS`.
+- **Responses:**
+  - 201 Created: returns created configuration object with assigned ID.
+  - 422 Unprocessable Entity: Past effective date or duplicate effective date.
+  - 400 Bad Request: Missing or invalid rate/date format.
+  - 403 Forbidden: Caller lacks `ROLE_ADMIN`.
+

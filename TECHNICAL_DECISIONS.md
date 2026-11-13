@@ -201,4 +201,17 @@ This document records the foundational architectural decisions, rationale, conte
 - **Status:** Accepted
 - **Decision:** Acquire row-level locks on accounts using `SELECT ... FOR UPDATE` in strict ascending ID order (`min(id1, id2)` then `max(id1, id2)`) with a 5-second `lock_timeout` to eliminate deadlock cycles across concurrent transactions.
 
+---
+
+## ADR-018: Monthly Interest Convention & Single-Instance Scheduler
+
+- **Status:** Accepted
+- **Decision:**
+  1. Calculate interest on retail savings accounts using Average Daily Balance (ADB) over calendar months in business zone `Asia/Kolkata`.
+  2. End-of-day balances are derived from immutable `ledger_entries` (carried forward on quiescent days; days prior to mid-month account creation count as 0).
+  3. Daily interest accumulates at $\frac{\text{balance} \times \text{rate}}{36500}$ without per-day rounding; the monthly sum is rounded once to scale 2 using `HALF_EVEN`.
+  4. Each account is accrued and posted in its own isolated transaction (`REQUIRES_NEW`). Deterministic transaction references (`INT-<accountId>-<yyyyMM>`) and unique accrual constraints guarantee idempotency across duplicate runs.
+  5. Schedule runs via Spring `@Scheduled` (`0 0 2 1 * *`, zone `Asia/Kolkata`). Given a single primary instance deployment at this phase, ShedLock is deliberately omitted to minimize dependencies while ensuring operational simplicity.
+
+
 

@@ -20,7 +20,8 @@
 | **M4a**| **Deposit & Withdrawal** | Double-entry cash deposits & withdrawals, ascending row locking, idempotency | **VERIFIED** | 2026-11-13 |
 | **M4b**| **Account Transfers** | Customer-to-customer transfers, ordered row-locking, double-entry posting | **VERIFIED** | 2026-11-13 |
 | **M5** | **History, Statements & Reconciliation** | Transaction history, mini-statement, running-balance statements, admin reconciliation | **VERIFIED** | 2026-11-13 |
-| **M6** | Interest Calculation | Daily balance snapshot, Average Daily Balance (ADB), monthly posting | Not Started | — |
+| **M6a**| **Monthly Interest Job** | Average Daily Balance (ADB), rate resolution, scheduler cron, admin APIs | **VERIFIED** | 2026-11-13 |
+| **M6b**| Interest Edge & Tax | Multi-tier rates, TDS withholding, overdraft interest | Not Started | — |
 | **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
 | **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
 | **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
@@ -158,6 +159,22 @@
 - **Automated Verification:**
   - `StatementIT` (8 tests) and `ReconciliationIT` (4 tests) passing.
   - Full regression test suite: 118 total tests passing (106 baseline + 12 M5). Zero failures, zero errors.
+
+### 4.9 Module M6a — Monthly Interest Job (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Average Daily Balance (ADB) interest calculation engine adhering to Indian retail banking standard conventions in `Asia/Kolkata`.
+  - Carry-forward of daily closing balances from immutable ledger entries; days before mid-month account creation count as 0 balance.
+  - Daily interest formula $\frac{\text{balance} \times \text{rate}}{36500}$ accumulated with `MathContext.DECIMAL128` precision, rounded ONCE at month end using `HALF_EVEN` to 2 decimal places.
+  - Eligibility gating: SAVINGS, CUSTOMER kind, ACTIVE status, ADB > 0, Interest $\ge 0.01$; frozen, closed, current, and zero-balance accounts write `SKIPPED` accrual.
+  - Double-entry posting: DEBIT `INTEREST_EXPENSE` (`000000000002`), CREDIT savings account, deterministic reference `INT-<accountId>-<yyyyMM>`, transaction type `INTEREST`.
+  - Concurrency & isolation: Ascending row locks (`min`, `max`) with 5s timeout, per-account `REQUIRES_NEW` transactions, isolated failure tracking (`FAILED` accrual), and automated retry on subsequent runs.
+  - Scheduler: Spring `@Scheduled` cron on 1st at 02:00 `Asia/Kolkata` for previous month (`corebank.interest.enabled` property).
+  - Admin endpoints: `POST /api/v1/admin/interest/run` (past months only, 422 for current/future), `GET /api/v1/admin/interest/config`, `POST /api/v1/admin/interest/config` (audited, 403 for customers).
+  - Global financial reconciliation confirmed `OK` after interest runs.
+- **Automated Verification:**
+  - `InterestCalculatorTest` (5 tests) passing hand-computed ADB, mid-month opening, February leap/non-leap, and HALF_EVEN rounding edges.
+  - `InterestIT` (9 integration tests) passing against real PostgreSQL `corebank_test`.
+  - Full regression test suite: 132 total tests passing (118 baseline + 14 M6a). Zero failures, zero errors.
 
 ---
 

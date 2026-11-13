@@ -265,6 +265,36 @@ WHERE posted_at >= ? AND posted_at < ?
 ORDER BY posted_at ASC, entry_id ASC;
 ```
 
+---
+
+## 9. Monthly Interest Calculation & Accrual Engine (Module M6a)
+
+### 9.1 Interest Convention
+CoreBank implements standard Indian retail banking interest conventions:
+1. **Business Zone:** Evaluated over calendar months in business time zone `Asia/Kolkata`.
+2. **End-of-Day Balances:** Derived from immutable `ledger_entries`. For each calendar day $d \in [\text{period\_start}, \text{period\_end}]$, the end-of-day balance is the `balance_after` of the latest entry with $\text{posted\_at} \le d \text{ 23:59:59.999999+05:30}$. Days without ledger entries carry forward the preceding day's closing balance.
+3. **Mid-Month Account Opening:** Days prior to the account's `created_at` in `Asia/Kolkata` count as 0 balance.
+4. **Daily Interest Formula:**
+   $$\text{Daily Interest} = \frac{\text{Daily Balance} \times \text{Annual Rate}}{100 \times 365}$$
+   Daily interest is accumulated without intermediate rounding (using `MathContext.DECIMAL128`).
+5. **Monthly Rounding:** Sum of daily interest is rounded **ONCE** at the end of the month to 2 decimal places using `RoundingMode.HALF_EVEN`.
+6. **Average Daily Balance (ADB):**
+   $$\text{ADB} = \frac{\sum_{d=1}^{N} \text{Daily Balance}_d}{N}$$
+   rounded to scale 2 using `HALF_EVEN` ($N$ = days in month: 28, 29, 30, or 31).
+7. **Rate Resolution:** Sourced from `interest_configurations` where $\text{effective\_from} \le \text{period\_start}$ ordered by $\text{effective\_from DESC LIMIT 1}$, snapshotted in `interest_accruals.annual_rate`.
+
+### 9.2 Eligibility & Posting Ledger Lifecycle
+- **Eligibility:** Account must have `type = 'SAVINGS'`, `kind = 'CUSTOMER'`, and `status = 'ACTIVE'` at run time, with $\text{ADB} > 0$ and $\text{Monthly Interest} \ge 0.01$.
+- **Ineligible Accounts:** Frozen (`ACCOUNT_FROZEN`), closed (`ACCOUNT_CLOSED`), current (`NOT_SAVINGS_ACCOUNT`), and zero-balance accounts record a `SKIPPED` accrual row with 0 interest.
+- **Double-Entry Ledger Posting:**
+  - `DEBIT` system account `INTEREST_EXPENSE` (`000000000002`).
+  - `CREDIT` customer savings account.
+  - Transaction reference: deterministic `INT-<accountId>-<yyyyMM>`.
+  - Transaction type: `INTEREST`.
+- **Locking & Deadlock Prevention:** Ascending ID row-level lock (`min(id1, id2)` then `max(id1, id2)`) with a 5-second lock timeout. State validated after lock acquisition.
+- **Idempotency & Reconciliation:** Unique constraint on `(account_id, period_start)` prevents duplicate accruals. The global sum of all account balances remains exactly 0.
+
+
 ### 8.2 Why Filtering Happens After the Window
 
 In SQL, window functions (`SUM(...) OVER (...)`) execute as part of the `SELECT` phase, after the `WHERE` clause of the same query block has filtered rows. If date filtering (`WHERE posted_at >= ?`) or pagination (`LIMIT / OFFSET`) were applied in the same block as the window function:

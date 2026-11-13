@@ -165,3 +165,14 @@ Module M5 introduces historical transaction querying, statement generation, and 
    - **Transaction Integrity:** For every transaction, `SUM(DEBIT) == SUM(CREDIT) == transactions.amount`.
    - **Conservation of Money:** The global sum of all account balances in the entire bank equals zero (`SUM(balance) == 0`).
    Any deviation is surfaced as a mismatch and recorded in `audit_logs` for compliance inspection.
+
+---
+
+## 10. Module M6a — Monthly Average Daily Balance Interest Job
+
+Module M6a implements monthly interest calculation and automated double-entry credit posting:
+1. **Average Daily Balance (ADB) vs Minimum Balance:** Modern retail banking does not award interest on a single snapshot (e.g. month-end balance) because that incentivizes customers to deposit right before the snapshot date and withdraw immediately after. Instead, interest accrues on daily end-of-day balances over the calendar month in the local business zone (`Asia/Kolkata`). Days with no ledger entries carry forward the previous day's closing balance.
+2. **Preventing Premature Rounding:** Rounding each day's interest individually produces cumulative penny drift. In CoreBank, daily interest $\frac{\text{balance} \times \text{rate}}{36500}$ is accumulated at full precision (`MathContext.DECIMAL128`), and the monthly sum is rounded **ONCE** to 2 decimal places using bankers' rounding (`RoundingMode.HALF_EVEN`).
+3. **Transaction Isolation & Failure Resilience:** Every account is evaluated and posted in its own transaction (`Propagation.REQUIRES_NEW`). If one account fails (e.g. lock timeout), its failure is isolated and stored as a `FAILED` accrual in a separate transaction, while remaining accounts continue processing uninterrupted. The next run retries failed accruals without re-crediting already settled accounts.
+4. **Deterministic Reference & Double-Entry Leg:** Interest is credited via standard double-entry ledger entries: `DEBIT INTEREST_EXPENSE (000000000002)` and `CREDIT <savings_account>` with deterministic transaction reference `INT-<accountId>-<yyyyMM>`, preserving the global sum of balances at zero.
+
