@@ -186,7 +186,7 @@ erDiagram
 | `users` | PK `id` (`identity`), `CHECK (email = lower(email))`, UNIQUE index on `lower(email)`, `status IN ('ACTIVE','LOCKED','DISABLED')`, `failed_login_count >= 0`. |
 | `user_roles` | Composite PK `(user_id, role_id)` referencing `users(id)` and `roles(id)`. |
 | `customers` | PK `id` (`identity`), UK `user_id` FK to `users(id)`, UK `phone`, `CHECK (date_of_birth <= CURRENT_DATE)`, `status IN ('ACTIVE','SUSPENDED','CLOSED')`. Note: onboarding is simulated KYC. |
-| `accounts` | PK `id` (`identity`), UK `account_number` (`CHECK ~ '^[0-9]{12}$'`), sequence `account_number_seq` (start 100000000001). `currency = 'INR'`. `kind IN ('CUSTOMER','SYSTEM')`. `type IN ('SAVINGS','CURRENT','CASH_CLEARING','INTEREST_EXPENSE')`. `status IN ('ACTIVE','FROZEN','CLOSED')`. Balance invariant: `kind = 'SYSTEM' OR balance >= 0`. Retail account invariant: `kind != 'CUSTOMER' OR (customer_id IS NOT NULL AND type IN ('SAVINGS','CURRENT'))`. System account invariant: `kind != 'SYSTEM' OR (customer_id IS NULL AND type IN ('CASH_CLEARING','INTEREST_EXPENSE'))`. Lifecycle invariant: `status != 'CLOSED' OR closed_at IS NOT NULL`. Seeded system accounts: `000000000001` (CASH_CLEARING), `000000000002` (INTEREST_EXPENSE). Partial index on active savings accounts for interest calculation. |
+| `accounts` | PK `id` (`identity`), UK `account_number` (`CHECK ~ '^[0-9]{12}$'`), sequence `account_number_seq` (restarted at 10000000001 in V3). `currency = 'INR'`. `kind IN ('CUSTOMER','SYSTEM')`. `type IN ('SAVINGS','CURRENT','CASH_CLEARING','INTEREST_EXPENSE')`. `status IN ('ACTIVE','FROZEN','CLOSED')`. Balance invariant: `kind = 'SYSTEM' OR balance >= 0`. Retail account invariant: `kind != 'CUSTOMER' OR (customer_id IS NOT NULL AND type IN ('SAVINGS','CURRENT'))`. System account invariant: `kind != 'SYSTEM' OR (customer_id IS NULL AND type IN ('CASH_CLEARING','INTEREST_EXPENSE'))`. Lifecycle invariant: `status != 'CLOSED' OR closed_at IS NOT NULL`. Seeded system accounts: `000000000001` (CASH_CLEARING), `000000000002` (INTEREST_EXPENSE). Partial index on active savings accounts for interest calculation. |
 | `refresh_tokens` | PK `id` (`identity`), FK `user_id`, UK `token_hash` (`char(64)`), `family_id` (`uuid`). Indexes on `user_id` and `family_id`. |
 | `audit_logs` | PK `id` (`identity`), FK `actor_user_id` to `users(id)`. Append-only table: enforced by `trg_audit_logs_no_update_delete` trigger raising an exception on any UPDATE or DELETE. Indexes on `created_at` and `(entity_type, entity_id)`. |
 
@@ -217,3 +217,13 @@ erDiagram
 2. **Never Edit Verified Migrations:** Once a migration has been applied and tagged in a milestone, its SQL file is immutable.
 3. **Data Types:** Monetary values must use `NUMERIC(19, 2)`. Identifiers use `UUID` or `BIGSERIAL`. Timestamps use `TIMESTAMP WITH TIME ZONE` stored in UTC.
 
+
+---
+
+## 7. Account Number Scheme (Module M3a)
+
+CoreBank enforces a 12-digit numeric account number scheme complying with ^[0-9]{12}$:
+1. **Sequence Allocation (11 digits):** ccount_number_seq generates monotonic sequence numbers within the range [10000000001, 99999999999] (restarted via migration V3__account_number_seq_11_digits.sql).
+2. **Check Digit Calculation (1 digit):** A Luhn check digit is computed over the 11-digit payload. The calculation doubles digits at odd positions from right in the payload (positions 2, 4, 6... in the 12-digit string), sums the digits, and computes (10 - (sum % 10)) % 10.
+3. **Validation & Integrity:** Full 12-digit account numbers validate against the standard Luhn algorithm (sum % 10 == 0), preventing clerical errors and invalid inputs.
+4. **Privacy Masking:** Non-owner account number representations mask the leading 8 digits (e.g. ********1234), protecting customer financial identity while displaying the full 12 digits to the authenticated account owner.

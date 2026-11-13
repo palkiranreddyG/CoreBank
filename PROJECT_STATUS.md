@@ -15,7 +15,7 @@
 | **M1a**| **Core Schema** | Core schema: roles, users, user_roles, customers, accounts, refresh_tokens, audit_logs (V1) | **VERIFIED** | 2026-11-13 |
 | **M1b**| **Ledger Schema**| Double-entry ledger: transactions, ledger_entries, idempotency, interest config & accruals (V2) | **VERIFIED** | 2026-11-13 |
 | **M2** | **Identity & Security** | Stateless JWT, RBAC, refresh token rotation, lockout, rate limiting, audit logging | **VERIFIED** | 2026-11-13 |
-| **M3** | Account Management | Bank accounts, status lifecycle (ACTIVE, FROZEN, CLOSED), limits | Not Started | — |
+| **M3a**| **Customer & Accounts** | Customer profile, account opening, Luhn 12-digit numbering, lifecycle state machine (M3b not needed) | **VERIFIED** | 2026-11-13 |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
 | **M4** | Immutable Ledger | Double-entry journal entries, balanced debit/credit legs, snapshots | Not Started | — |
 | **M5** | Transaction Engine | Deposits, withdrawals, transfers, ordered locking, idempotency | Not Started | — |
@@ -112,11 +112,23 @@
 - **Automated Verification:**
   - `AuthSecurityIT` (18 tests) passing; full backend suite (`scripts/test-backend.ps1`) passing: 46 total tests across M0, M1a, M1b, and M2.
 
+### 4.5 Module M3a — Customer Profile and Accounts (Verified: 2026-11-13)
+- **Delivered Capabilities:**
+  - Profile Management: `GET /api/v1/customers/me` and `PUT /api/v1/customers/me` with phone uniqueness (409) and validation.
+  - Account Opening: `POST /api/v1/accounts` (SAVINGS/CURRENT) with 12-digit Luhn check digit algorithm (11 sequence digits + 1 check digit via V3 migration), max 5 non-closed accounts per customer, 0 starting balance, and active customer validation (422).
+  - Account Inquiries: `GET /api/v1/accounts` and `GET /api/v1/accounts/{id}` with strict owner isolation (404 if not owner, never 403; full account number for owner only).
+  - State Machine: `AccountStatus` domain state machine (ACTIVE->FROZEN, FROZEN->ACTIVE, ACTIVE->CLOSED, FROZEN->CLOSED; CLOSED terminal; 422 on invalid transition; zero-balance requirement on closure; pessimistic `SELECT ... FOR UPDATE`).
+  - Admin Operations: `POST /api/v1/admin/accounts/{id}/freeze`, `/unfreeze`, `/close` requiring min 5-character reason, auditing, and protecting `SYSTEM` accounts (422).
+  - Scope Note: M3b is not needed; all customer profile and account lifecycle capabilities verified.
+- **Automated Verification:**
+  - `AccountStatusTest` (9 tests) and `AccountIT` (12 tests) passing.
+  - Full backend test suite (`scripts/test-backend.ps1`): 67 tests passing (6 M0 + 12 M1a + 10 M1b + 18 M2 + 21 M3a). Zero failures, zero errors.
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0, M1a, M1b, and M2 components, migrations, and integration tests pass with 100% success.
+*None.* All M0, M1a, M1b, M2, and M3a components, migrations, and integration tests pass with 100% success.
 
 ---
 

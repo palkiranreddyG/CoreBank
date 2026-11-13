@@ -169,3 +169,90 @@ When an unauthenticated or unauthorized client attempts to access a protected or
   - 200 OK: { "status": "ok", "role": "admin" }
   - 401 Unauthorized: Missing or invalid Bearer token.
   - 403 Forbidden: Authenticated user lacks ADMIN role.
+
+---
+
+## 5. Customers & Accounts Endpoints (Module M3a)
+
+### 5.1 Customer Profile Inquiries
+- **URL:** /api/v1/customers/me
+- **Method:** GET
+- **Authentication:** Bearer JWT required (caller's customer profile)
+- **Response (200 OK):**
+  `json
+  {
+    "id": 1,
+    "userId": 1,
+    "fullName": "Jane Doe",
+    "phone": "9876543210",
+    "dateOfBirth": "1994-06-20",
+    "address": "100 MG Road, Bengaluru",
+    "status": "ACTIVE",
+    "createdAt": "2026-11-13T10:00:00Z",
+    "updatedAt": "2026-11-13T10:00:00Z"
+  }
+  `
+
+### 5.2 Update Customer Profile
+- **URL:** /api/v1/customers/me
+- **Method:** PUT
+- **Authentication:** Bearer JWT required
+- **Request Body:**
+  `json
+  {
+    "fullName": "Jane Doe Jr",
+    "phone": "9876543211",
+    "address": "200 Indiranagar, Bengaluru"
+  }
+  `
+- **Responses:**
+  - 200 OK: Profile successfully updated.
+  - 400 Bad Request: Validation failure on name, phone, or address.
+  - 409 Conflict: Phone number already registered to another customer (RESOURCE_ALREADY_EXISTS).
+
+### 5.3 Open Account
+- **URL:** /api/v1/accounts
+- **Method:** POST
+- **Authentication:** Bearer JWT required
+- **Request Body:**
+  `json
+  {
+    "type": "SAVINGS"
+  }
+  `
+- **Responses:**
+  - 201 Created: Returns newly opened account with 12-digit Luhn account number and 0.00 balance.
+  - 400 Bad Request: Invalid type (must be SAVINGS or CURRENT).
+  - 422 Unprocessable Entity: Maximum 5 non-closed accounts exceeded (ACCOUNT_LIMIT_EXCEEDED) or customer suspended/closed (CUSTOMER_NOT_ACTIVE).
+
+### 5.4 List Caller's Accounts
+- **URL:** /api/v1/accounts
+- **Method:** GET
+- **Authentication:** Bearer JWT required
+- **Response (200 OK):** List of accounts belonging to the authenticated customer.
+
+### 5.5 Get Account By ID
+- **URL:** /api/v1/accounts/{id}
+- **Method:** GET
+- **Authentication:** Bearer JWT required
+- **Responses:**
+  - 200 OK: Account details (unmasked account number for owner).
+  - 404 Not Found: Account does not exist or belongs to another customer (never returns 403).
+
+### 5.6 Admin Account Status Management
+- **Endpoints:**
+  - POST /api/v1/admin/accounts/{id}/freeze
+  - POST /api/v1/admin/accounts/{id}/unfreeze
+  - POST /api/v1/admin/accounts/{id}/close
+- **Authentication:** ROLE_ADMIN required
+- **Request Body:**
+  `json
+  {
+    "reason": "Audit hold per compliance team"
+  }
+  `
+- **Responses:**
+  - 200 OK: Account transitioned with updated status.
+  - 400 Bad Request: Reason missing or shorter than 5 characters.
+  - 403 Forbidden: Caller lacks ADMIN role.
+  - 422 Unprocessable Entity: Invalid transition, non-zero balance on close, or attempting to modify a SYSTEM account.

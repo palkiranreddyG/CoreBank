@@ -124,3 +124,13 @@ Module M2 introduces production-grade, stateless security to CoreBank:
 2. **Refresh Token Rotation & Reuse Detection:** 7-day refresh tokens are stored exclusively as SHA-256 hashes. Each refresh cycle issues a new token and revokes the previous one. If an already-revoked refresh token is replayed (indicating credential compromise), the entire token family is immediately revoked and audited.
 3. **Password Protection & Timing Attack Mitigation:** Passwords are hashed using BCrypt (strength 12). During login failures with non-existent accounts, dummy password comparison equalizes response latency to prevent user enumeration.
 4. **Brute-Force & Denial-of-Service Defense:** Accounts lock automatically for 15 minutes after 5 consecutive failed login attempts. In-memory sliding-window IP rate limiting restricts rapid abuse (10 requests/minute per client IP).
+
+
+---
+
+## 6. Module M3a — Customer Profiles, Luhn Numbering & Account Lifecycle
+
+Module M3a introduces customer profile management and core account domain services:
+1. **Luhn Algorithm Check Digits:** Account numbers are constructed as 11 sequence digits (ccount_number_seq restarted at 10000000001 via Flyway V3) plus a 12th Luhn check digit. This guarantees that typos or single-digit transposition errors are immediately caught before querying the database.
+2. **Account Lifecycle State Machine:** Account transitions follow strict finite state rules (ACTIVE <-> FROZEN -> CLOSED). Closure is terminal and mathematically impossible if balance != 0. Pessimistic row locking (SELECT ... FOR UPDATE) prevents concurrent race conditions during status mutations.
+3. **Information Disclosure Prevention:** Endpoints return 404 Not Found (never 403 Forbidden) when customer A attempts to inspect customer B's account ID, preventing malicious account ID enumeration. Furthermore, account numbers are masked (********1234) for non-owner contexts.
