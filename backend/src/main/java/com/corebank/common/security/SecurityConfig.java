@@ -1,48 +1,61 @@
 package com.corebank.common.security;
 
+import com.corebank.common.error.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
- * TEMPORARY M0 SECURITY CONFIGURATION:
- * This minimal security configuration is used exclusively for Module M0 bootstrap.
- * It permits /actuator/health, /api/v1/ping, and OpenAPI/Swagger documentation,
- * while denying unauthenticated access to all other paths with a clean JSON 401/403 error.
- *
- * NOTE: This configuration will be replaced entirely in Module M2 (Identity & Access
- * Management) with JWT validation, granular role-based access control (RBAC), and session policies.
+ * Production-ready stateless security configuration with JWT authentication,
+ * RBAC authorization, CORS validation, and rate limiting.
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final RateLimitFilter rateLimitFilter;
+    private final Environment environment;
+    private final String allowedOrigins;
 
-    @Value("${cors.allowed-origins:http://localhost:4200}")
-    private String allowedOrigins;
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            RateLimitFilter rateLimitFilter,
+            Environment environment,
+            @Value("${cors.allowed-origins:http://localhost:4200}") String allowedOrigins) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.rateLimitFilter = rateLimitFilter;
+        this.environment = environment;
+        this.allowedOrigins = allowedOrigins;
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        boolean isDev = environment.acceptsProfiles(Profiles.of("dev"));
+
         http
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -51,12 +64,19 @@ public class SecurityConfig {
                 .authenticationEntryPoint(customAuthenticationEntryPoint())
                 .accessDeniedHandler(customAccessDeniedHandler())
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers("/api/v1/ping").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .anyRequest().authenticated()
-            );
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll();
+                auth.requestMatchers("/api/v1/ping", "/actuator/health").permitAll();
+
+                if (isDev) {
+                    auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                }
+
+                auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
+                auth.anyRequest().authenticated();
+            })
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -80,7 +100,7 @@ public class SecurityConfig {
         return (request, response, authException) -> writeJsonError(
             response,
             HttpServletResponse.SC_UNAUTHORIZED,
-            "Unauthorized",
+            "UNAUTHORIZED",
             "Authentication required to access requested resource"
         );
     }
@@ -90,25 +110,27 @@ public class SecurityConfig {
         return (request, response, accessDeniedException) -> writeJsonError(
             response,
             HttpServletResponse.SC_FORBIDDEN,
-            "Forbidden",
+            "FORBIDDEN",
             "Access is denied for requested resource"
         );
     }
 
-    private void writeJsonError(HttpServletResponse response, int status, String error, String message)
+    private void writeJsonError(HttpServletResponse response, int status, String code, String message)
             throws IOException {
+        String correlationId = MDC.get("correlationId");
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = MDC.get("X-Correlation-Id");
+        }
+
+        ErrorResponse envelope = new ErrorResponse(
+            code,
+            status,
+            message,
+            correlationId != null ? correlationId : ""
+        );
+
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-
-        Map<String, Object> errorBody = new LinkedHashMap<>();
-        errorBody.put("status", status);
-        errorBody.put("error", error);
-        errorBody.put("message", message);
-
-        PrintWriter writer = response.getWriter();
-        writer.print(objectMapper.writeValueAsString(errorBody));
-        writer.flush();
+        response.getWriter().write(objectMapper.writeValueAsString(envelope));
     }
 }
-
