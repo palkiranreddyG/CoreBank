@@ -1,5 +1,6 @@
 package com.corebank;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,16 @@ class SchemaLedgerIT {
         acc2Id = jdbc.queryForObject(
             "SELECT id FROM accounts WHERE account_number = '999900000002'", Long.class
         );
+    }
+
+    @AfterAll
+    void cleanupBalances() {
+        if (ownerJdbc != null) {
+            ownerJdbc.update(
+                "UPDATE accounts a SET balance = (SELECT COALESCE(SUM(CASE direction WHEN 'CREDIT' THEN amount ELSE -amount END), 0) FROM ledger_entries WHERE account_id = a.id) WHERE id IN (?, ?)",
+                acc1Id, acc2Id
+            );
+        }
     }
 
     private String randomRef() {

@@ -406,17 +406,21 @@ class AccountIT {
             .get("id").asLong();
 
         // Update balance directly via test connection
-        jdbcTemplate.update("UPDATE accounts SET balance = 250.75 WHERE id = ?", accId);
+        try {
+            jdbcTemplate.update("UPDATE accounts SET balance = 250.75 WHERE id = ?", accId);
 
-        // Attempt close with non-zero balance
-        mockMvc.perform(post("/api/v1/admin/accounts/" + accId + "/close")
-                .header("Authorization", "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"reason":"Closing customer account"}
-                    """))
-            .andExpect(status().isUnprocessableEntity())
-            .andExpect(jsonPath("$.code").value("ACCOUNT_CLOSURE_NON_ZERO_BALANCE"));
+            // Attempt close with non-zero balance
+            mockMvc.perform(post("/api/v1/admin/accounts/" + accId + "/close")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"reason":"Closing customer account"}
+                        """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_CLOSURE_NON_ZERO_BALANCE"));
+        } finally {
+            jdbcTemplate.update("UPDATE accounts SET balance = 0.00 WHERE id = ?", accId);
+        }
     }
 
     @Test
