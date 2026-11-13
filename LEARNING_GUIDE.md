@@ -108,3 +108,9 @@ A common junior developer mistake is relying solely on application-level validat
 3. **Database-Level Immutability:** Audit records must never be rewritten or erased. An application role might be tricked by SQL injection, but a PostgreSQL `BEFORE UPDATE OR DELETE` trigger aborts the transaction before any mutation occurs.
 4. **Least-Privilege Isolation:** The application user `corebank_app` is explicitly denied `DELETE` privileges across all tables and restricted to `SELECT, INSERT` on `audit_logs`, keeping the database safe by design.
 
+---
+
+## 4. Module M1b — Immutable Ledger Schema
+
+Module M1b establishes the core double-entry accounting schema (`V2__ledger_schema.sql`). In core banking, money cannot be created or deleted; every transaction header (`transactions`) requires at least two balanced debit and credit entries (`ledger_entries`) where total debits equal total credits and match the transaction amount. Both tables are protected by PostgreSQL triggers that reject any `UPDATE` or `DELETE` attempt at the database engine level, ensuring an append-only historical audit trail. Idempotency tracking (`idempotency_records`) and interest rate configuration/accrual tables (`interest_configurations`, `interest_accruals`) guarantee safe retry semantics and deterministic periodic interest calculation.
+

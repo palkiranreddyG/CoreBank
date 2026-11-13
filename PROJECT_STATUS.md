@@ -3,7 +3,7 @@
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
 **Current Date:** 2026-11-13  
-**Active Milestone:** Module M1a — Core Schema Verified (M1b Pending)  
+**Active Milestone:** Module M1 — Schema Complete & Verified (M1a & M1b Verified)  
 
 ---
 
@@ -13,7 +13,7 @@
 |-----------|-------------|---------------|--------|---------------|
 | **M0** | **Foundation** | Repo skeleton, Postgres roles/DBs, Spring Boot 3.4, Angular standalone, M0 tests, Docs | **VERIFIED** | 2026-11-13 |
 | **M1a**| **Core Schema** | Core schema: roles, users, user_roles, customers, accounts, refresh_tokens, audit_logs (V1) | **VERIFIED** | 2026-11-13 |
-| **M1b**| Customer Domain | Customer profile, KYC, verification lifecycle, address domain APIs & entities | Pending | — |
+| **M1b**| **Ledger Schema**| Double-entry ledger: transactions, ledger_entries, idempotency, interest config & accruals (V2) | **VERIFIED** | 2026-11-13 |
 | **M2** | Identity & Security | Stateless JWT, RBAC, refresh tokens, password hashing | Not Started | — |
 | **M3** | Account Management | Bank accounts, status lifecycle (ACTIVE, FROZEN, CLOSED), limits | Not Started | — |
 | **M3.5**| AWS Cloud Smoke Deploy | EC2 + RDS + S3/CloudFront early infrastructure validation | Not Started | — |
@@ -88,12 +88,28 @@
 
 ---
 
-## 4. Known Issues
+## 4. Module M1b Execution & Verification Record
 
-*None.* All M0 foundation components and M1a core schema migrations and tests pass with 100% success.
+- **Ledger Migration (`V2__ledger_schema.sql`):**
+  - PostgreSQL 18 compatible ledger schema applied via Flyway as `corebank_owner`.
+  - Created `transactions` table with positive amount check, status check, transaction types, and immutability trigger (`trg_transactions_no_update_delete`).
+  - Created `ledger_entries` table with direction check, positive amount check, immutability trigger (`trg_ledger_entries_no_update_delete`), and deferrable constraint trigger (`trg_ledger_entries_balanced`) enforcing double-entry balance: SUM(DEBIT) = SUM(CREDIT) = transaction amount, and >= 2 entries.
+  - Created `idempotency_records` table with unique constraint on `(user_id, idempotency_key)`.
+  - Created `interest_configurations` table seeded with 3.5000% rate effective from 2020-01-01.
+  - Created `interest_accruals` table with unique constraint on `(account_id, period_start)`.
+  - Granted least-privilege permissions to `corebank_app`: SELECT/INSERT on transactions and ledger_entries; SELECT/INSERT/UPDATE on idempotency_records and interest_accruals; SELECT/INSERT on interest_configurations; USAGE/SELECT on sequences.
+- **Automated Verification:**
+  - `SchemaLedgerIT` (10 tests) executed against native PostgreSQL `corebank_test` verifying balanced commits, unbalanced rejections, single entry rejections, amount mismatch rejections, trigger immutability, uniqueness constraints, positive amount constraints, and runtime DELETE denial.
+  - Full backend test suite (`scripts/test-backend.ps1`) executed: 28 tests passing (6 M0 + 12 M1a + 10 M1b). Zero failures, zero errors.
 
 ---
 
-## 5. Change Requests
+## 5. Known Issues
+
+*None.* All M0 foundation components, M1a core schema, and M1b ledger schema migrations and tests pass with 100% success.
+
+---
+
+## 6. Change Requests
 
 *None.* No modifications have been made to any prior module specifications.

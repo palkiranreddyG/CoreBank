@@ -199,7 +199,19 @@ erDiagram
 
 ---
 
-## 5. Migration Guidelines
+## 5. Ledger Schema: `V2__ledger_schema.sql` (Module M1b)
+
+| Table | Purpose |
+|-------|---------|
+| `transactions` | Immutable financial transaction headers (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`, `INTEREST`, `REVERSAL`). Append-only enforced via trigger. |
+| `ledger_entries` | Immutable double-entry legs (`DEBIT`, `CREDIT`). Deferred constraint trigger enforces `SUM(DEBIT) = SUM(CREDIT) = transactions.amount` and `>= 2` entries per transaction. |
+| `idempotency_records` | Idempotent execution tracking per user and idempotency key. |
+| `interest_configurations` | Interest rate schedules by effective date (seeded 3.5000% from 2020-01-01). |
+| `interest_accruals` | Periodic interest calculation and crediting records with unique `(account_id, period_start)`. |
+
+---
+
+## 6. Migration Guidelines
 
 1. **Forward-Only:** All database modifications must be performed through sequentially numbered Flyway migrations (`V1__...sql`, `V2__...sql`).
 2. **Never Edit Verified Migrations:** Once a migration has been applied and tagged in a milestone, its SQL file is immutable.
