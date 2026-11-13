@@ -8,3 +8,15 @@ spring:
     user: ${DB_OWNER_USER:corebank_owner}
     password: ${DB_OWNER_PASSWORD}
 
+security:
+  jwt:
+    secret: ${JWT_SECRET:test-jwt-secret-key-must-be-at-least-32-bytes-long-for-hs256-security-compliance-12345}
+    access-token-expiration-seconds: 900
+
+cors:
+  allowed-origins: http://localhost:4200,http://localhost:8080
+
+admin:
+  email: ${ADMIN_EMAIL:admin@corebank.local}
+  password: ${ADMIN_PASSWORD:AdminPass123!}
+
