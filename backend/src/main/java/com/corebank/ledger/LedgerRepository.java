@@ -93,6 +93,18 @@ public class LedgerRepository {
         return sum != null ? sum : BigDecimal.ZERO;
     }
 
+    public BigDecimal getDailyTransferSum(Long accountId, OffsetDateTime startOfDay) {
+        BigDecimal sum = jdbc.queryForObject(
+            "SELECT COALESCE(SUM(le.amount), 0) FROM ledger_entries le " +
+            "JOIN transactions t ON t.id = le.transaction_id " +
+            "WHERE le.account_id = ? AND le.direction = 'DEBIT' AND t.type = 'TRANSFER' AND le.posted_at >= ?",
+            BigDecimal.class,
+            accountId,
+            startOfDay
+        );
+        return sum != null ? sum : BigDecimal.ZERO;
+    }
+
     public Long createTransaction(
             String reference,
             String type,

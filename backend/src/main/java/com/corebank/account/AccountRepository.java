@@ -108,6 +108,19 @@ public class AccountRepository {
         }
     }
 
+    public Optional<AccountRecord> findByAccountNumber(String accountNumber) {
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(
+                "SELECT id, account_number, customer_id, kind, type, status, currency, balance, version, " +
+                "created_at, updated_at, last_transaction_at, closed_at FROM accounts WHERE account_number = ?",
+                accountRowMapper,
+                accountNumber
+            ));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
     public void updateStatus(Long id, String status, boolean isClosed) {
         if (isClosed) {
             jdbc.update(

@@ -9,6 +9,7 @@ corebank:
   limits:
     max-transaction: 200000.00
     daily-withdrawal: 100000.00
+    daily-transfer: 100000.00
 
 security:
   jwt:
