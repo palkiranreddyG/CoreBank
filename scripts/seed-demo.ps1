@@ -1,0 +1,36 @@
+# seed-demo.ps1
+# Loads .env from project root and runs the backend in demo profile to seed demo data.
+# The app exits automatically after seeding.
+#
+# Usage: .\scripts\seed-demo.ps1
+
+$ErrorActionPreference = "Stop"
+$RootDir = Split-Path -Parent $PSScriptRoot
+
+$EnvFile = Join-Path $RootDir ".env"
+if (Test-Path $EnvFile) {
+    Write-Host "[seed-demo] Loading .env from $EnvFile"
+    Get-Content $EnvFile | ForEach-Object {
+        if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
+            $key = $matches[1].Trim()
+            $val = $matches[2].Trim()
+            [System.Environment]::SetEnvironmentVariable($key, $val, "Process")
+        }
+    }
+} else {
+    Write-Warning "[seed-demo] No .env file found at $EnvFile — using environment variables as-is."
+}
+
+$BackendDir = Join-Path $RootDir "backend"
+Write-Host "[seed-demo] Starting backend in 'demo' profile..."
+Write-Host "[seed-demo] DB: $env:DB_NAME on $env:DB_HOST"
+
+Push-Location $BackendDir
+try {
+    & ".\mvnw.cmd" spring-boot:run "-Dspring-boot.run.profiles=demo"
+} finally {
+    Pop-Location
+}
+
+Write-Host "[seed-demo] Done."
+

@@ -36,3 +36,33 @@ CoreBank/
 
 Refer to [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for full instructions on provisioning PostgreSQL, setting up the backend, and running the frontend.
 
+## Demo Environment & Seed Data
+
+> [!CAUTION]
+> **DEMO-ONLY CREDENTIALS:** The accounts below are strictly for local development and demonstration testing. Never use these credentials in a staging or production deployment.
+
+### Running Demo Seed
+To populate the database with realistic test customers, accounts, balanced double-entry transactions, and a frozen account:
+
+```powershell
+.\scripts\seed-demo.ps1
+```
+
+### Pre-Configured Demo Credentials (Local Dev / Demo Only)
+
+| Role | Name | Email | Password | Details |
+|------|------|-------|----------|---------|
+| **Admin** | Administrator | `admin@corebank.local` | *(from `.env` `ADMIN_PASSWORD`)* | Full backoffice search, reports, and reconciliation |
+| **Customer** | Alice Sharma | `alice@demo.corebank.local` | `DemoAlice@2024` | 1 Savings account, 1 Current account |
+| **Customer** | Bob Mehta | `bob@demo.corebank.local` | `DemoBob@2024` | 1 Savings account |
+| **Customer** | Carol Nair | `carol@demo.corebank.local` | `DemoCarol@2024` | 1 Savings account |
+| **Customer** | Dave Patel | `dave@demo.corebank.local` | `DemoDave@2024` | 1 Savings account, 1 Frozen Current account |
+
+### Automated Negative Security Tests
+To run client-side negative tests against a running backend with demo data:
+
+```powershell
+.\scripts\negative-tests.ps1
+```
+
+
