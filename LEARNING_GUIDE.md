@@ -186,4 +186,15 @@ Module M6b delivers comprehensive administrative observability, search capabilit
 3. **Analytical Window Functions for Ranking:** The top-accounts report uses standard SQL `RANK() OVER (ORDER BY volume DESC)` over customer ledger entries to rank accounts by total financial volume and entry counts, cleanly handling ties and pagination limits (default 10, capped at 50).
 4. **Audit Immutability & Parameterized SQL:** All search and reporting endpoints execute pure parameterized SQL via `JdbcTemplate` to eliminate SQL injection vectors. The audit log viewer surfaces append-only audit events ordered newest first with intact JSON metadata.
 
+---
+
+## 12. Module M7 — Backend Freeze & Production Hardening (Gate G1)
+
+Module M7 prepares the backend monolith for production readiness and locks down all API contracts prior to frontend development:
+1. **Production Hardening Profile:** In production, no insecure defaults are permitted. If `JWT_SECRET` is unset or below 256 bits, startup terminates immediately. Public Swagger/OpenAPI documentation is disabled, Actuator exposes only health status, and HikariCP connection pools are bounded (maximum 20 connections, 5-second acquisition timeout).
+2. **Security Headers & Information Leakage:** Every API response attaches defensive headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`). Error responses never contain stack traces or raw SQL exceptions; internal connection timeouts map to `503 SERVICE_UNAVAILABLE` and lock deadlocks map to `409 CONFLICT`.
+3. **Defense Against IP Spoofing:** Rate limiters on sensitive auth endpoints ignore `X-Forwarded-For` unless explicit proxy trust is enabled (`corebank.security.trust-proxy=true`), thwarting rate limit bypass attacks.
+4. **Demo Data Generation & Financial Invariants:** A specialized runner (`DemoDataRunner`) seeds realistic test accounts and balanced transactions through the actual domain service layer, verifying that global bank reconciliation remains `OK`.
+5. **Contract Freezing:** The OpenAPI specification is permanently committed (`docs/openapi.json`), freezing all request and response contracts before frontend development begins.
+
 

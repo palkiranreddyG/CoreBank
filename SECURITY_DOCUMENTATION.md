@@ -87,5 +87,34 @@ CoreBank enforces relational defense-in-depth:
 - **Timing Attack Mitigation:** Authentication verifies password hash against a dummy BCrypt hash when an unknown email is supplied, preventing username enumeration through response latency analysis.
 
 ### 6.4 Rate Limiting
-- **Policy:** In-memory sliding window limiter restricting requests to 10 requests per minute per client IP address on authentication pathways.
-- **Response:** HTTP 429 Too Many Requests with standard error envelope code RATE_LIMIT_EXCEEDED.
+- **Policy:** In-memory sliding window limiter restricting requests to 10 requests per minute per client IP address on authentication pathways (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/refresh`).
+- **Proxy Trust:** `X-Forwarded-For` header is only trusted when `corebank.security.trust-proxy=true` (default: `false`) to prevent IP spoofing attacks.
+- **Response:** HTTP 429 Too Many Requests with standard error envelope code `RATE_LIMIT_EXCEEDED`.
+
+---
+
+## 7. Production Hardening (Module M7)
+
+### 7.1 Production Profile (`application-prod.yml`)
+- **JWT_SECRET:** Mandatory environment variable without default; application fails fast at startup if missing or shorter than 32 bytes (256 bits).
+- **Swagger / OpenAPI:** Disabled completely (`springdoc.api-docs.enabled: false`, `springdoc.swagger-ui.enabled: false`).
+- **Actuator Exposure:** Exposes only the health check endpoint (`/actuator/health`) with internal details hidden (`show-details: never`).
+- **Connection Pool:** HikariCP configured with `maximum-pool-size: 20` and `connection-timeout: 5000` (5 seconds).
+- **Cookies & Transport:** Secure flag strictly enforced on refresh token cookies; strict CORS whitelist via `CORS_ALLOWED_ORIGINS`.
+
+### 7.2 Security Response Headers (`SecurityHeadersFilter.java`)
+All API responses (`/api/**`) include defensive HTTP headers:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: no-referrer`
+- `Cache-Control: no-store, no-cache, must-revalidate`
+
+### 7.3 Error Envelope & Information Leakage Prevention
+- **Pool Exhaustion / Lock Timeout:** Connection pool timeouts map to `503 SERVICE_UNAVAILABLE`; lock timeouts and deadlocks map to `409 CONFLICT`. Internal JDBC exception details and stack traces are never exposed.
+- **Uniform Error Envelopes:** All error responses adhere strictly to the `ErrorResponse` schema with correlation tracking.
+- **Logging Hygiene:** Passwords, hashes, JWT secrets, and bearer tokens are never logged.
+
+### 7.4 Residual Risks & Production Recommendations
+1. **Distributed Rate Limiting:** The current rate limiter is an in-memory sliding window per JVM. In a multi-node horizontal deployment, an external distributed token bucket (e.g., Redis or Cloud WAF) should be placed in front of authentication endpoints.
+2. **Reverse Proxy Configuration:** When deploying behind an ALB or reverse proxy, set `TRUST_PROXY=true` and configure the proxy to strip client-supplied `X-Forwarded-For` headers.
+3. **Database Credentials:** In cloud environments (e.g., AWS ECS/EKS, GCP Cloud Run), secrets should be mounted via secret managers (AWS Secrets Manager / HashiCorp Vault) rather than static environment files.

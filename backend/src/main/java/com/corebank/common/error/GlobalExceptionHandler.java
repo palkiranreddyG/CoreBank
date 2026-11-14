@@ -104,6 +104,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(envelope);
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        ErrorResponse envelope = new ErrorResponse(
+            "NOT_FOUND",
+            HttpStatus.NOT_FOUND.value(),
+            ex.getMessage(),
+            getCorrelationId()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(envelope);
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
         ErrorResponse envelope = new ErrorResponse(
@@ -137,6 +148,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(envelope);
     }
 
+    @ExceptionHandler(org.springframework.dao.DataAccessResourceFailureException.class)
+    public ResponseEntity<ErrorResponse> handlePoolExhaustion(org.springframework.dao.DataAccessResourceFailureException ex) {
+        log.warn("Database resource unavailable (pool exhaustion?): correlationId={}", getCorrelationId());
+        ErrorResponse envelope = new ErrorResponse(
+            "SERVICE_UNAVAILABLE",
+            HttpStatus.SERVICE_UNAVAILABLE.value(),
+            "The service is temporarily unavailable. Please retry after a moment.",
+            getCorrelationId()
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(envelope);
+    }
+
     @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
     public ResponseEntity<ErrorResponse> handleConcurrencyFailure(org.springframework.dao.ConcurrencyFailureException ex) {
         log.warn("Concurrency conflict captured: correlationId={}", getCorrelationId(), ex);
@@ -152,6 +175,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     public ResponseEntity<ErrorResponse> handleDataAccessException(org.springframework.dao.DataAccessException ex) {
         Throwable root = ex.getMostSpecificCause();
+        if (root instanceof java.sql.SQLTransientConnectionException) {
+            log.warn("Database connection unavailable (pool timeout): correlationId={}", getCorrelationId());
+            ErrorResponse envelope = new ErrorResponse(
+                "SERVICE_UNAVAILABLE",
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "The service is temporarily unavailable. Please retry after a moment.",
+                getCorrelationId()
+            );
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(envelope);
+        }
         if (root instanceof java.sql.SQLException sqlEx) {
             String state = sqlEx.getSQLState();
             if ("40P01".equals(state) || "55P03".equals(state)) {

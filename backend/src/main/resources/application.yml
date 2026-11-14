@@ -49,6 +49,8 @@ corebank:
     daily-transfer: ${DAILY_TRANSFER_LIMIT:100000.00}
   interest:
     enabled: ${INTEREST_ENABLED:true}
+  security:
+    trust-proxy: ${TRUST_PROXY:false}
 
 security:
   jwt:

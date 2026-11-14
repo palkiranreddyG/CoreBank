@@ -7,13 +7,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.ConcurrentModificationException;
 import java.util.Iterator;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 /**
  * In-memory sliding-window IP rate limiter.
  * Limits login, register, and refresh endpoints to 10 requests per minute per IP.
+ * X-Forwarded-For is trusted only if corebank.security.trust-proxy is true.
  *
  * NOTE FOR PRODUCTION: This in-memory limiter operates per-JVM instance.
  * Multi-instance production deployments require an external WAF (e.g., AWS WAF) or distributed Redis token bucket.
@@ -31,8 +32,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final int MAX_REQUESTS_PER_MINUTE = 10;
     private static final long WINDOW_MILLIS = 60_000L;
 
+    private final boolean trustProxy;
     private final ConcurrentHashMap<String, ConcurrentLinkedDeque<Long>> requestLog = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public RateLimitFilter(@Value("${corebank.security.trust-proxy:false}") boolean trustProxy) {
+        this.trustProxy = trustProxy;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -57,9 +63,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            return xForwardedFor.split(",")[0].trim();
+        if (trustProxy) {
+            String xForwardedFor = request.getHeader("X-Forwarded-For");
+            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+                return xForwardedFor.split(",")[0].trim();
+            }
         }
         return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
     }
@@ -111,4 +119,3 @@ public class RateLimitFilter extends OncePerRequestFilter {
         requestLog.clear();
     }
 }
-

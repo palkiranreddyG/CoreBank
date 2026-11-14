@@ -27,12 +27,13 @@ public class UserRepository {
     public Optional<UserRecord> findById(Long id) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT id, email, password_hash, status, failed_login_count, locked_until " +
-                "FROM users WHERE id = ?",
+                "SELECT u.id, u.email, u.password_hash, u.status, u.failed_login_count, u.locked_until, " +
+                "c.id AS customer_id " +
+                "FROM users u LEFT JOIN customers c ON c.user_id = u.id WHERE u.id = ?",
                 (rs, rowNum) -> {
                     long uid = rs.getLong("id");
                     Set<String> roles = findRolesByUserId(uid);
-                    Long customerId = findCustomerIdByUserId(uid).orElse(null);
+                    Long customerId = rs.getObject("customer_id", Long.class);
                     return new UserRecord(
                         uid,
                         rs.getString("email"),
@@ -54,12 +55,13 @@ public class UserRepository {
     public Optional<UserRecord> findByEmail(String email) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT id, email, password_hash, status, failed_login_count, locked_until " +
-                "FROM users WHERE lower(email) = lower(?)",
+                "SELECT u.id, u.email, u.password_hash, u.status, u.failed_login_count, u.locked_until, " +
+                "c.id AS customer_id " +
+                "FROM users u LEFT JOIN customers c ON c.user_id = u.id WHERE lower(u.email) = lower(?)",
                 (rs, rowNum) -> {
                     long uid = rs.getLong("id");
                     Set<String> roles = findRolesByUserId(uid);
-                    Long customerId = findCustomerIdByUserId(uid).orElse(null);
+                    Long customerId = rs.getObject("customer_id", Long.class);
                     return new UserRecord(
                         uid,
                         rs.getString("email"),

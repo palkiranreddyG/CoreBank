@@ -2,8 +2,8 @@
 
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
-**Current Date:** 2026-11-13  
-**Active Milestone:** Module M1 — Schema Complete & Verified (M1a & M1b Verified)  
+**Current Date:** 2026-11-14  
+**Active Milestone:** Module M7 — Backend Freeze (Gate G1) VERIFIED — BACKEND FROZEN  
 
 ---
 
@@ -22,7 +22,7 @@
 | **M5** | **History, Statements & Reconciliation** | Transaction history, mini-statement, running-balance statements, admin reconciliation | **VERIFIED** | 2026-11-13 |
 | **M6a**| **Monthly Interest Job** | Average Daily Balance (ADB), rate resolution, scheduler cron, admin APIs | **VERIFIED** | 2026-11-13 |
 | **M6b**| **Admin Search & Reports** | Admin search (customers, accounts), transaction inspector, reports & stats, audit log | **VERIFIED** | 2026-11-14 |
-| **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
+| **M7** | **Backend Freeze (Gate G1)** | Production hardening, security review & invariants, demo seed data, OpenAPI export, negative test suite | **VERIFIED (BACKEND FROZEN)** | 2026-11-14 |
 | **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
 | **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
@@ -193,11 +193,25 @@
   - `AdminReportingIT` (10 tests) validating RBAC security (200 ADMIN, 403 CUSTOMER, 401 unauthenticated), case-insensitive search, masking, filters, monthly summary, dynamic stats increments, top accounts rank ordering, interest accrual reporting, audit log filtering, and pagination bounds.
   - Full regression test suite: 142 total tests passing (132 baseline + 10 M6b). Zero failures, zero errors.
 
+### 4.11 Module M7 — Backend Freeze (Gate G1) (Verified: 2026-11-14; BACKEND FROZEN)
+- **Delivered Capabilities:**
+  - Production Hardening Profile (`application-prod.yml`): Mandatory `JWT_SECRET` without fallback, Swagger/OpenAPI disabled, Actuator exposing strictly `/actuator/health` without internal details, HikariCP pool sized to 20 with 5-second timeout, secure cookies, and CORS whitelist.
+  - Security Response Headers (`SecurityHeadersFilter`): Automatic injection of `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store, no-cache, must-revalidate` across all `/api/**` endpoints.
+  - Robust Error Envelope: Database connection pool exhaustion maps to `503 SERVICE_UNAVAILABLE`, lock timeouts and deadlocks map to `409 CONFLICT`, and missing endpoints map to `404 NOT_FOUND` with zero stack traces or SQL leakage.
+  - Security Invariants Verified (`SecurityReviewIT`): 404 for cross-customer account reads and deposits, 403 on admin routes for customer tokens, immediate rejection of disabled/locked users with valid JWTs, protection against deposits/withdrawals targeting system accounts, and IP rate limiting with `trust-proxy=false` proxy spoofing mitigation.
+  - Demo Seed Runner (`DemoDataRunner`): Activated exclusively under profile `demo` (`application-demo.yml`), seeds admin and 4 realistic customers with balanced double-entry deposits, withdrawals, transfers, and 1 frozen account via the real service layer; verifies zero ledger discrepancy via automated reconciliation; idempotent execution.
+  - Automation & Test Tooling: `scripts/seed-demo.ps1` for local demo bootstrapping and `scripts/negative-tests.ps1` for client-side security verification via `Invoke-WebRequest`.
+  - OpenAPI Specification Export: Full API contract exported to `docs/openapi.json`.
+- **Automated Verification:**
+  - `SecurityReviewIT` (12 tests) passing all security invariants.
+  - Full regression test suite: 154 total tests passing (142 baseline + 12 M7) with zero failures and zero errors across two consecutive complete suite executions.
+  - **BACKEND IS OFFICIALLY FROZEN FOR GATE G1.**
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0 through M5 components, migrations, and integration tests pass with 100% success.
+*None.* All M0 through M7 components, migrations, and integration tests pass with 100% success. Backend is frozen.
 
 ---
 
