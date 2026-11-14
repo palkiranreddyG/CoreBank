@@ -1,36 +1,294 @@
-// CoreBank Design System Tokens (derived from Mercury DESIGN.md)
+// ============================================================
+// CoreBank Global Styles — M8a Design System
+// Tokens derived from DESIGN.md (Mercury Analysis)
+// ============================================================
+
+// ── 1. Material theme (must be first) ────────────────────────
+@use '@angular/material' as mat;
+
+// Custom Mercury-aligned palette
+$cb-primary-palette: mat.m2-define-palette((
+  50:  #eef0fd,
+  100: #d4d9fa,
+  200: #b7bef6,
+  300: #9aa3f2,
+  400: #8390ef,
+  500: #5266eb,
+  600: #4a5dd8,
+  700: #3f52c5,
+  800: #3448b2,
+  900: #24338f,
+  A100: #bcc6ff,
+  A200: #8999ff,
+  A400: #566cff,
+  A700: #3c56ff,
+  contrast: (
+    50:  rgba(black, 0.87),
+    100: rgba(black, 0.87),
+    200: rgba(black, 0.87),
+    300: rgba(black, 0.87),
+    400: rgba(black, 0.87),
+    500: white,
+    600: white,
+    700: white,
+    800: white,
+    900: white,
+    A100: rgba(black, 0.87),
+    A200: rgba(black, 0.87),
+    A400: white,
+    A700: white,
+  )
+), 500, 300, 700);
+
+$cb-accent-palette: mat.m2-define-palette(mat.$m2-indigo-palette, A200, A100, A400);
+$cb-warn-palette:   mat.m2-define-palette(mat.$m2-red-palette);
+
+$cb-typography: mat.m2-define-typography-config(
+  $font-family: '"Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  $headline-5: mat.m2-define-typography-level(28px, 1.2, 480, $letter-spacing: 0.42px),
+  $headline-6: mat.m2-define-typography-level(20px, 1.25, 500),
+  $body-1:     mat.m2-define-typography-level(16px, 1.4,  400),
+  $body-2:     mat.m2-define-typography-level(14px, 1.4,  400),
+  $button:     mat.m2-define-typography-level(16px, 1,    420),
+  $caption:    mat.m2-define-typography-level(12px, 1.4,  400, $letter-spacing: 0.24px),
+);
+
+$cb-theme: mat.m2-define-light-theme((
+  color: (
+    primary: $cb-primary-palette,
+    accent:  $cb-accent-palette,
+    warn:    $cb-warn-palette,
+  ),
+  typography: $cb-typography,
+  density: -1,
+));
+
+@include mat.all-component-themes($cb-theme);
+@include mat.all-component-typographies($cb-typography);
+
+// ── 2. Design tokens (CSS custom properties) ─────────────────
 :root {
-  --cb-primary: #5266eb;
-  --cb-on-primary: #ffffff;
-  --cb-periwinkle: #9cb4e8;
-  --cb-canvas: #fbfcfd;
-  --cb-surface: #ffffff;
-  --cb-surface-tint: #fbfbff;
-  --cb-lavender: #edecfb;
-  --cb-night: #171721;
-  --cb-ink: #28253b;
-  --cb-ink-secondary: #554e7b;
-  --cb-fog: #c3c3cc;
-  --cb-slate: #70707d;
-  --cb-border: #e9ebf0;
-  --cb-success: #129d5b;
-  --cb-success-bg: #e6f7ef;
-  --cb-radius-pill: 40px;
-  --cb-radius-card: 16px;
-  --cb-shadow: 0 1px 3px rgba(40, 37, 59, 0.05), 0 12px 32px rgba(40, 37, 59, 0.04);
+  // Colors — Brand & Accent
+  --cb-primary:        #5266eb;
+  --cb-on-primary:     #ffffff;
+  --cb-periwinkle:     #9cb4e8;
+
+  // Colors — Surface (light world)
+  --cb-canvas:         #fbfcfd;
+  --cb-surface:        #ffffff;
+  --cb-surface-tint:   #fbfbff;
+  --cb-lavender:       #edecfb;
+
+  // Colors — Night world
+  --cb-night:          #171721;
+  --cb-night-raised:   #1e1e2a;
+
+  // Colors — Text
+  --cb-ink:            #28253b;
+  --cb-ink-secondary:  #554e7b;
+  --cb-on-dark:        #ededf3;
+  --cb-fog:            #c3c3cc;
+  --cb-slate:          #70707d;
+
+  // Colors — Semantic
+  --cb-success:        #0f9960;
+  --cb-success-bg:     #e6f7ee;
+  --cb-warning:        #c87200;
+  --cb-warning-bg:     #fff3e0;
+  --cb-error:          #d32f2f;
+  --cb-error-bg:       #ffebee;
+  --cb-border:         rgba(40, 37, 59, 0.1);
+
+  // Status chips
+  --cb-status-active:   #0f9960;
+  --cb-status-active-bg: #e6f7ee;
+  --cb-status-frozen:   #c87200;
+  --cb-status-frozen-bg: #fff3e0;
+  --cb-status-closed:   #70707d;
+  --cb-status-closed-bg: #f4f4f6;
+  --cb-status-pending:  #5266eb;
+  --cb-status-pending-bg: #eef0fd;
+
+  // Radius
+  --cb-radius-none:    0px;
+  --cb-radius-xs:      4px;
+  --cb-radius-sm:      8px;
+  --cb-radius-md:      12px;
+  --cb-radius-lg:      16px;
+  --cb-radius-xl:      32px;
+  --cb-radius-pill:    40px;
+  --cb-radius-full:    9999px;
+
+  // Spacing (8px base)
+  --cb-space-xs:       8px;
+  --cb-space-sm:       12px;
+  --cb-space-md:       16px;
+  --cb-space-lg:       20px;
+  --cb-space-xl:       24px;
+  --cb-space-xxl:      32px;
+  --cb-space-huge:     40px;
+  --cb-space-section:  80px;
+
+  // Elevation
+  --cb-shadow-0: none;
+  --cb-shadow-1: 0 1px 3px rgba(40, 37, 59, 0.06), 0 4px 16px rgba(40, 37, 59, 0.04);
+  --cb-shadow-2: 0 2px 8px rgba(40, 37, 59, 0.08), 0 12px 32px rgba(40, 37, 59, 0.06);
+
+  // Sidebar dimensions
+  --cb-sidebar-width:  240px;
+  --cb-topbar-height:  64px;
+
+  // Transitions
+  --cb-transition: 160ms ease;
 }
 
-html, body {
-  height: 100%;
+// ── 3. Reset & base ──────────────────────────────────────────
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+html {
+  height: 100%;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  height: 100%;
+  font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
   background-color: var(--cb-canvas);
   color: var(--cb-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-* {
-  box-sizing: border-box;
+// ── 4. Focus-visible (WCAG AA) ───────────────────────────────
+:focus-visible {
+  outline: 2px solid var(--cb-primary);
+  outline-offset: 2px;
+  border-radius: var(--cb-radius-xs);
+}
+
+// Remove focus ring for mouse users only
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// ── 5. Skip-to-content link ──────────────────────────────────
+.cb-skip-link {
+  position: absolute;
+  top: -100%;
+  left: var(--cb-space-md);
+  z-index: 10000;
+  padding: var(--cb-space-sm) var(--cb-space-md);
+  background: var(--cb-primary);
+  color: var(--cb-on-primary);
+  border-radius: var(--cb-radius-md);
+  font-size: 14px;
+  font-weight: 420;
+  text-decoration: none;
+  transition: top var(--cb-transition);
+
+  &:focus {
+    top: var(--cb-space-sm);
+  }
+}
+
+// ── 6. Prefers-reduced-motion ────────────────────────────────
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// ── 7. Utility classes ───────────────────────────────────────
+.cb-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Tabular numerals for money display
+.cb-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+// ── 8. Material component overrides ─────────────────────────
+// Override Material defaults to match Mercury design
+
+// Buttons
+.mat-mdc-button,
+.mat-mdc-raised-button,
+.mat-mdc-flat-button,
+.mat-mdc-outlined-button {
+  border-radius: var(--cb-radius-pill) !important;
+  font-weight: 420 !important;
+  letter-spacing: 0 !important;
+}
+
+// Cards
+.mat-mdc-card {
+  border-radius: var(--cb-radius-md) !important;
+  box-shadow: var(--cb-shadow-1) !important;
+  background-color: var(--cb-surface) !important;
+}
+
+// Dialogs
+.mat-mdc-dialog-container {
+  border-radius: var(--cb-radius-md) !important;
+}
+.mdc-dialog__surface {
+  border-radius: var(--cb-radius-md) !important;
+}
+
+// Sidenav
+.mat-sidenav {
+  border-right: none !important;
+}
+
+// Chips
+.mat-mdc-chip {
+  border-radius: var(--cb-radius-xs) !important;
+}
+
+// Snackbar
+.mat-mdc-snack-bar-container {
+  border-radius: var(--cb-radius-md) !important;
+}
+
+// ── 9. Scrollbar styling ─────────────────────────────────────
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--cb-fog);
+  border-radius: var(--cb-radius-full);
+
+  &:hover {
+    background: var(--cb-slate);
+  }
 }

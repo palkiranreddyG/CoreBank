@@ -1,0 +1,194 @@
+// Admin Shell Layout — same chrome as customer, different accent
+@use '../customer-shell/customer-shell.component' as customer;
+
+:host {
+  display: block;
+  height: 100%;
+}
+
+.shell-container {
+  height: 100vh;
+}
+
+// Sidenav uses night world (same as customer)
+.shell-sidenav {
+  width: var(--cb-sidebar-width);
+  background: var(--cb-night) !important;
+  border-right: none !important;
+}
+
+.sidenav-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-sm);
+  padding: var(--cb-space-lg) var(--cb-space-md);
+  height: var(--cb-topbar-height);
+}
+
+.sidenav-brand__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--cb-radius-full);
+  background: var(--cb-primary);
+  flex-shrink: 0;
+}
+
+.sidenav-brand__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidenav-brand__name {
+  font-size: 17px;
+  font-weight: 480;
+  color: var(--cb-on-dark);
+  letter-spacing: 0.3px;
+  line-height: 1;
+}
+
+.sidenav-brand__badge {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--cb-primary);
+  line-height: 1;
+}
+
+.sidenav-nav {
+  padding: var(--cb-space-sm);
+}
+
+.sidenav-nav__item {
+  color: var(--cb-fog) !important;
+  border-radius: var(--cb-radius-sm) !important;
+  margin-bottom: 2px;
+  transition: background var(--cb-transition), color var(--cb-transition);
+  position: relative;
+
+  mat-icon {
+    color: var(--cb-fog) !important;
+  }
+
+  &:hover {
+    background: rgba(237, 237, 243, 0.08) !important;
+    color: var(--cb-on-dark) !important;
+    mat-icon { color: var(--cb-on-dark) !important; }
+  }
+
+  &.sidenav-nav__item--active {
+    background: rgba(82, 102, 235, 0.15) !important;
+    color: var(--cb-on-dark) !important;
+    mat-icon { color: var(--cb-primary) !important; }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 60%;
+      background: var(--cb-primary);
+      border-radius: 0 var(--cb-radius-xs) var(--cb-radius-xs) 0;
+    }
+  }
+}
+
+// Top bar
+.shell-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--cb-topbar-height);
+  padding: 0 var(--cb-space-xl);
+  background: var(--cb-surface);
+  border-bottom: 1px solid var(--cb-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
+  @media (max-width: 600px) {
+    padding: 0 var(--cb-space-md);
+  }
+}
+
+.shell-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-sm);
+}
+
+.shell-topbar__app-name {
+  font-size: 17px;
+  font-weight: 480;
+  color: var(--cb-ink);
+  letter-spacing: 0.3px;
+}
+
+.shell-topbar__admin-badge {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--cb-primary);
+  background: var(--cb-status-pending-bg);
+  padding: 2px 8px;
+  border-radius: var(--cb-radius-xs);
+
+  @media (max-width: 480px) {
+    display: none;
+  }
+}
+
+.shell-topbar__right {
+  display: flex;
+  align-items: center;
+}
+
+.shell-topbar__user-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cb-ink) !important;
+  border-radius: var(--cb-radius-pill) !important;
+  padding: 0 var(--cb-space-sm) !important;
+}
+
+.shell-topbar__user-label {
+  font-size: 14px;
+  font-weight: 420;
+
+  @media (max-width: 480px) {
+    display: none;
+  }
+}
+
+.shell-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.shell-main {
+  flex: 1;
+  padding: var(--cb-space-xl);
+  background: var(--cb-canvas);
+
+  @media (max-width: 600px) {
+    padding: var(--cb-space-md);
+  }
+
+  &:focus { outline: none; }
+}
+
+::ng-deep {
+  .shell-sidenav .mat-mdc-list-item-title {
+    color: inherit !important;
+  }
+  .shell-sidenav mat-divider {
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+}
+

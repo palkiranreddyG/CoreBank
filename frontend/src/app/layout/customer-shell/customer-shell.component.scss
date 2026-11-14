@@ -1,0 +1,171 @@
+// Customer Shell Layout — Mercury-aligned
+:host {
+  display: block;
+  height: 100%;
+}
+
+.shell-container {
+  height: 100vh;
+}
+
+// ── Sidenav ───────────────────────────────────────────────────
+.shell-sidenav {
+  width: var(--cb-sidebar-width);
+  background: var(--cb-night) !important;
+  border-right: none !important;
+  box-shadow: none !important;
+}
+
+.sidenav-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-sm);
+  padding: var(--cb-space-lg) var(--cb-space-md);
+  height: var(--cb-topbar-height);
+}
+
+.sidenav-brand__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--cb-radius-full);
+  background: var(--cb-primary);
+  flex-shrink: 0;
+}
+
+.sidenav-brand__name {
+  font-size: 18px;
+  font-weight: 480;
+  letter-spacing: 0.5px;
+  color: var(--cb-on-dark);
+}
+
+// ── Nav list ─────────────────────────────────────────────────
+.sidenav-nav {
+  padding: var(--cb-space-sm) var(--cb-space-sm);
+}
+
+.sidenav-nav__item {
+  color: var(--cb-fog) !important;
+  border-radius: var(--cb-radius-sm) !important;
+  margin-bottom: 2px;
+  transition: background var(--cb-transition), color var(--cb-transition);
+
+  mat-icon {
+    color: var(--cb-fog) !important;
+  }
+
+  &:hover {
+    background: rgba(237, 237, 243, 0.08) !important;
+    color: var(--cb-on-dark) !important;
+
+    mat-icon { color: var(--cb-on-dark) !important; }
+  }
+
+  // Active route
+  &.sidenav-nav__item--active {
+    background: rgba(82, 102, 235, 0.15) !important;
+    color: var(--cb-on-dark) !important;
+
+    mat-icon { color: var(--cb-primary) !important; }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 60%;
+      background: var(--cb-primary);
+      border-radius: 0 var(--cb-radius-xs) var(--cb-radius-xs) 0;
+    }
+  }
+}
+
+// ── Top bar ───────────────────────────────────────────────────
+.shell-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--cb-topbar-height);
+  padding: 0 var(--cb-space-xl);
+  background: var(--cb-surface);
+  border-bottom: 1px solid var(--cb-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
+  @media (max-width: 600px) {
+    padding: 0 var(--cb-space-md);
+  }
+}
+
+.shell-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-sm);
+}
+
+.shell-topbar__app-name {
+  font-size: 17px;
+  font-weight: 480;
+  color: var(--cb-ink);
+  letter-spacing: 0.3px;
+}
+
+.shell-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-sm);
+}
+
+.shell-topbar__user-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cb-ink) !important;
+  border-radius: var(--cb-radius-pill) !important;
+  padding: 0 var(--cb-space-sm) !important;
+}
+
+.shell-topbar__user-label {
+  font-size: 14px;
+  font-weight: 420;
+
+  @media (max-width: 480px) {
+    display: none;
+  }
+}
+
+// ── Main content ──────────────────────────────────────────────
+.shell-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.shell-main {
+  flex: 1;
+  padding: var(--cb-space-xl);
+  background: var(--cb-canvas);
+
+  @media (max-width: 600px) {
+    padding: var(--cb-space-md);
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// ── Material overrides for night sidebar ─────────────────────
+::ng-deep {
+  .shell-sidenav .mat-mdc-list-item-title {
+    color: inherit !important;
+  }
+
+  .shell-sidenav mat-divider {
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+}
+

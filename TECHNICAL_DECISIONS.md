@@ -213,5 +213,13 @@ This document records the foundational architectural decisions, rationale, conte
   4. Each account is accrued and posted in its own isolated transaction (`REQUIRES_NEW`). Deterministic transaction references (`INT-<accountId>-<yyyyMM>`) and unique accrual constraints guarantee idempotency across duplicate runs.
   5. Schedule runs via Spring `@Scheduled` (`0 0 2 1 * *`, zone `Asia/Kolkata`). Given a single primary instance deployment at this phase, ShedLock is deliberately omitted to minimize dependencies while ensuring operational simplicity.
 
+---
+
+## ADR-019: Frontend Design System & Angular Material Alignment
+
+- **Status:** Accepted
+- **Decision:** Align Angular Material M2 light theme and global CSS variables with Mercury fintech tokens from `DESIGN.md` (colors, typography, spacing, radius, elevation), ensuring WCAG AA contrast, focus-visible states, reduced-motion overrides, and tabular numerals.
+
+
 
 

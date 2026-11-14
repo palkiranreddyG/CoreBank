@@ -197,4 +197,22 @@ Module M7 prepares the backend monolith for production readiness and locks down 
 4. **Demo Data Generation & Financial Invariants:** A specialized runner (`DemoDataRunner`) seeds realistic test accounts and balanced transactions through the actual domain service layer, verifying that global bank reconciliation remains `OK`.
 5. **Contract Freezing:** The OpenAPI specification is permanently committed (`docs/openapi.json`), freezing all request and response contracts before frontend development begins.
 
+---
+
+## 13. Module M8a — Design System, Shared Components & App Shells
+
+Module M8a establishes the frontend architectural foundation, design tokens, shared reusable components, and responsive app shells:
+1. **Design System & Token Alignment:** Rather than relying on generic Material defaults, CoreBank adopts a calm, nocturnal fintech visual language (Mercury `DESIGN.md`). CSS custom properties define brand colors, surface tones (night canvas vs light product surfaces), typography levels, spacing scales, and border radii. Angular Material components (buttons, cards, chips, dialogs, sidenavs) are custom-themed to these exact variables.
+2. **Structure of App Shells:** The user experience is separated into two primary shells:
+   - **Customer Shell (`/app`):** Tailored for banking customers with access to Dashboard, Accounts, Payments, History, Statements, and Profile.
+   - **Admin Shell (`/admin`):** Tailored for bank operators with access to Dashboard, Customers, Accounts, Transactions, Interest, Audit, and Reconciliation.
+   Both shells share a common architectural pattern: a top bar for institutional branding and account profile controls, and a responsive navigation sidebar that functions as a permanent drawer on desktop (≥900px) and smoothly transitions into a collapsible touch-friendly drawer on mobile viewports (≤900px and 390px). Semantic HTML landmarks (`<nav>`, `<header>`, `<main id="main-content">`) and skip-to-content links ensure full keyboard navigation and screen reader accessibility.
+3. **Shared Components & Accessibility (WCAG AA):**
+   - `MoneyComponent` and `MoneyPipe`: Format monetary values in Indian Rupees (INR) using `Intl.NumberFormat` with Indian numbering grouping (lakhs/crores), always 2 decimal places, and tabular numerals (`font-variant-numeric: tabular-nums`) so numbers align vertically in tables.
+   - `MaskedAccountPipe`: Protects customer privacy by masking account numbers except the terminal 4 digits (`••••••••8012`).
+   - `StatusChipComponent`: Accessible color-coded chips for account states (`ACTIVE`, `FROZEN`, `CLOSED`, `PENDING`) with high-contrast text and dot indicators that don't rely solely on color.
+   - `StatCardComponent`, `EmptyStateComponent`, `LoadingSkeletonComponent`, `ErrorStateComponent`, and `ConfirmDialogComponent`: Provide unified states across the application with focus trapping, retry outputs, and reduced-motion animation respect.
+4. **Why Lazy Loading Matters in Banking:** In an enterprise banking application, loading all administrative inspection tools, charts, and customer payment workflows in a single monolithic initial JavaScript bundle drastically degrades performance on low-end devices and slow mobile connections. By organizing routes with Angular's `loadComponent` dynamic imports, CoreBank keeps the initial bundle under 390 kB raw (87 kB transfer), deferring heavy feature modules until the user actually navigates to them.
+
+
 

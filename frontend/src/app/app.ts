@@ -1,12 +1,17 @@
-import { Component, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
+  standalone: true,
   imports: [RouterOutlet],
-  templateUrl: './app.html',
-  styleUrl: './app.scss'
+  template: `
+    <a class="cb-skip-link" href="#main-content">Skip to main content</a>
+    <router-outlet />
+  `,
+  styles: [],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {
-  protected readonly title = signal('corebank-frontend');
-}
+export class AppComponent {}
+
+export const App = AppComponent;

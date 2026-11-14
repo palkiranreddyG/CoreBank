@@ -23,7 +23,8 @@
 | **M6a**| **Monthly Interest Job** | Average Daily Balance (ADB), rate resolution, scheduler cron, admin APIs | **VERIFIED** | 2026-11-13 |
 | **M6b**| **Admin Search & Reports** | Admin search (customers, accounts), transaction inspector, reports & stats, audit log | **VERIFIED** | 2026-11-14 |
 | **M7** | **Backend Freeze (Gate G1)** | Production hardening, security review & invariants, demo seed data, OpenAPI export, negative test suite | **VERIFIED (BACKEND FROZEN)** | 2026-11-14 |
-| **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
+| **M8a**| **Design System & Shells** | Mercury design tokens, Material theme, shared components/pipes, customer & admin shells | **VERIFIED** | 2026-11-14 |
+| **M8b**| Customer Auth & Banking | Full forms, login/registration, accounts, transfers, statements | Not Started | — |
 | **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
@@ -207,11 +208,35 @@
   - Full regression test suite: 154 total tests passing (142 baseline + 12 M7) with zero failures and zero errors across two consecutive complete suite executions.
   - **BACKEND IS OFFICIALLY FROZEN FOR GATE G1.**
 
+### 4.12 Module M8a — Design System and App Shells (Verified: 2026-11-14)
+- **Delivered Capabilities:**
+  - Design System Tokens (`src/styles.scss`): Full Mercury fintech color system, typography, spacing, radius, and shadows defined in CSS variables. Custom Angular Material M2 light palette matching Mercury brand primary (#5266eb), periwinkle, night surfaces, and lavender accents.
+  - Accessibility & Web Standards: Global focus-visible styling, WCAG AA compliant contrast across status chips, skip-to-content landmark links, prefers-reduced-motion animation overrides, and tabular numerals for currency amounts.
+  - Shared UI Components & Pipes:
+    - `PageHeaderComponent`: Standardized section header with title, subtitle, and eyebrow.
+    - `StatCardComponent`: Financial KPI card with tabular numbers and trend badges.
+    - `EmptyStateComponent`: Accessible status fallback container with action button support.
+    - `LoadingSkeletonComponent`: Shimmer loader supporting card, table, and line variants.
+    - `ErrorStateComponent`: Accessible error container with retry output event emitter.
+    - `StatusChipComponent`: Accessible color-coded account status badge (ACTIVE, FROZEN, CLOSED, PENDING).
+    - `ConfirmDialogComponent`: Material dialog with focus trap, cancel/confirm actions, and busy state.
+    - `MoneyComponent` & `MoneyPipe`: INR currency formatting with `en-IN` grouping, 2 decimals, and tabular numerals.
+    - `MaskedAccountPipe`: Privacy masking displaying terminal 4 digits.
+  - Responsive Shells:
+    - `CustomerShellComponent` (prefix `/app`): Dashboard, Accounts, Payments, History, Statements, Profile. Permanent sidebar on desktop (≥900px), collapsible drawer on mobile (≤900px and 390px).
+    - `AdminShellComponent` (prefix `/admin`): Dashboard, Customers, Accounts, Transactions, Interest, Audit, Reconciliation.
+    - Top navigation bar with app branding, role context, and user dropdown menu.
+  - Lazy-Loaded Route Architecture: Standalone lazy components across all customer, admin, auth (`/login`, `/register`), status, and 404 wildcard routes.
+  - Polish & Skeletons: Intentional financial dashboard skeletons for both customer and admin portals displaying realistic KPI metrics and activity tables.
+- **Automated Verification:**
+  - Production bundle build (`npm run build`) passed with zero errors and zero budget warnings (Initial bundle: 388 kB raw / 87 kB transfer vs 500 kB budget).
+  - Single-run Vitest test suite (`npm test`) passed 12/12 test files, 49/49 tests with zero failures.
+
 ---
 
 ## 5. Known Issues
 
-*None.* All M0 through M7 components, migrations, and integration tests pass with 100% success. Backend is frozen.
+*None.* All M0 through M8a components, migrations, and integration tests pass with 100% success. Backend is frozen.
 
 ---
 

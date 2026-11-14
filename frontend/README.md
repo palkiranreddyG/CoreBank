@@ -1,59 +1,42 @@
 # CorebankFrontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.30.
+CoreBank retail and administrative banking client built with Angular 21 (standalone components, signals, OnPush, SCSS, strict TypeScript), Angular Material, and Mercury design system tokens.
 
-## Development server
+## Code Structure
 
-To start a local development server, run:
+The frontend architecture follows a domain-driven modular layout:
 
-```bash
-ng serve
-```
+- `src/styles.scss`: Global design system tokens (colors, typography, spacing, radius, shadows per Mercury `DESIGN.md`), Angular Material theme alignment, accessible focus rings, and reduced-motion overrides.
+- `src/app/core`: Core application infrastructure, singleton services, interceptors, authentication guards, and HTTP clients.
+- `src/app/shared`: Reusable UI components, pipes, and directives:
+  - `components/page-header`: Standardized section header with title, subtitle, and eyebrow.
+  - `components/stat-card`: Financial KPI block supporting tabular numbers and trends.
+  - `components/empty-state`: Accessible fallback for lists with empty data.
+  - `components/loading-skeleton`: Shimmer placeholder for cards, tables, and lines.
+  - `components/error-state`: Error banner with message and retry event emitter.
+  - `components/status-chip`: Accessible color-coded account status indicator (ACTIVE/FROZEN/CLOSED/PENDING).
+  - `components/confirm-dialog`: Material modal dialog with focus trap and busy spinner.
+  - `components/money` & `pipes/money.pipe`: INR currency formatting with `en-IN` grouping and tabular numerals.
+  - `pipes/masked-account.pipe`: Account privacy masking displaying only terminal 4 digits.
+- `src/app/layout`: Responsive application shells:
+  - `customer-shell`: Sidenav layout with route prefix `/app` (Dashboard, Accounts, Payments, History, Statements, Profile).
+  - `admin-shell`: Operational backoffice layout with route prefix `/admin` (Dashboard, Customers, Accounts, Transactions, Interest, Audit, Reconciliation).
+  - Both shells feature responsive permanent sidebars on desktop (≥900px) and collapsible touch-friendly drawers on mobile (≤900px and 390px).
+- `src/app/features`: Domain feature modules:
+  - `auth`: Sign in (`/login`) and customer registration (`/register`).
+  - `customer`: Customer portal pages (`/app/**`).
+  - `admin`: Administrative console pages (`/admin/**`).
+  - `not-found`: Accessible 404 wildcard route.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Development
 
 ```bash
-ng test
+# Start development server on port 4200 (proxies /api to http://localhost:8080)
+npm start
+
+# Production build (budgets strictly enforced)
+npm run build
+
+# Unit tests in single-run mode via Vitest
+npm test
 ```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

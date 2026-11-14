@@ -1,0 +1,178 @@
+import {
+  Component,
+  ChangeDetectionStrategy,
+  signal,
+  ViewChild,
+  inject,
+  OnDestroy,
+  AfterViewInit,
+  PLATFORM_ID,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatListModule } from '@angular/material/list';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatDividerModule } from '@angular/material/divider';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Subscription } from 'rxjs';
+
+interface NavItem {
+  label: string;
+  icon: string;
+  route: string;
+}
+
+const CUSTOMER_NAV: NavItem[] = [
+  { label: 'Dashboard',  icon: 'dashboard',       route: '/app/dashboard'  },
+  { label: 'Accounts',   icon: 'account_balance',  route: '/app/accounts'   },
+  { label: 'Payments',   icon: 'send',             route: '/app/payments'   },
+  { label: 'History',    icon: 'history',          route: '/app/history'    },
+  { label: 'Statements', icon: 'description',      route: '/app/statements' },
+  { label: 'Profile',    icon: 'person',           route: '/app/profile'    },
+];
+
+@Component({
+  selector: 'app-customer-shell',
+  standalone: true,
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    MatSidenavModule,
+    MatToolbarModule,
+    MatListModule,
+    MatIconModule,
+    MatButtonModule,
+    MatMenuModule,
+    MatDividerModule,
+  ],
+  template: `
+    <mat-sidenav-container class="shell-container">
+
+      <!-- Sidebar / Drawer -->
+      <mat-sidenav
+        #sidenav
+        class="shell-sidenav"
+        [mode]="drawerMode()"
+        [opened]="drawerOpened()"
+        (closedStart)="drawerOpened.set(false)"
+        fixedInViewport="true"
+        [fixedTopGap]="0"
+        role="navigation"
+        aria-label="Customer navigation">
+
+        <!-- Brand -->
+        <div class="sidenav-brand">
+          <span class="sidenav-brand__dot" aria-hidden="true"></span>
+          <span class="sidenav-brand__name">CoreBank</span>
+        </div>
+
+        <mat-divider />
+
+        <!-- Nav items -->
+        <nav class="sidenav-nav">
+          <mat-nav-list>
+            @for (item of navItems; track item.route) {
+              <a
+                mat-list-item
+                class="sidenav-nav__item"
+                [routerLink]="item.route"
+                routerLinkActive="sidenav-nav__item--active"
+                [routerLinkActiveOptions]="{ exact: false }"
+                (click)="isMobile() && sidenav.close()"
+                [attr.aria-label]="item.label">
+                <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                <span matListItemTitle>{{ item.label }}</span>
+              </a>
+            }
+          </mat-nav-list>
+        </nav>
+      </mat-sidenav>
+
+      <!-- Main content area -->
+      <mat-sidenav-content class="shell-content">
+
+        <!-- Top bar -->
+        <header class="shell-topbar" role="banner">
+          <div class="shell-topbar__left">
+            @if (isMobile()) {
+              <button
+                mat-icon-button
+                (click)="sidenav.toggle()"
+                aria-label="Toggle navigation menu"
+                class="shell-topbar__menu-btn">
+                <mat-icon>menu</mat-icon>
+              </button>
+            }
+            <span class="shell-topbar__app-name">CoreBank</span>
+          </div>
+
+          <div class="shell-topbar__right">
+            <button
+              mat-button
+              [matMenuTriggerFor]="userMenu"
+              class="shell-topbar__user-btn"
+              aria-label="User menu">
+              <mat-icon>account_circle</mat-icon>
+              <span class="shell-topbar__user-label">My Account</span>
+              <mat-icon>arrow_drop_down</mat-icon>
+            </button>
+
+            <mat-menu #userMenu="matMenu">
+              <button mat-menu-item routerLink="/app/profile">
+                <mat-icon>person</mat-icon>
+                Profile
+              </button>
+              <mat-divider />
+              <button mat-menu-item>
+                <mat-icon>logout</mat-icon>
+                Sign out
+              </button>
+            </mat-menu>
+          </div>
+        </header>
+
+        <!-- Page content -->
+        <main id="main-content" class="shell-main" tabindex="-1">
+          <router-outlet />
+        </main>
+
+      </mat-sidenav-content>
+    </mat-sidenav-container>
+  `,
+  styleUrl: './customer-shell.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CustomerShellComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('sidenav') sidenav!: MatSidenav;
+
+  protected readonly navItems = CUSTOMER_NAV;
+  protected readonly drawerMode = signal<'side' | 'over'>('side');
+  protected readonly drawerOpened = signal(true);
+  protected readonly isMobile = signal(false);
+
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly platformId = inject(PLATFORM_ID);
+  private sub?: Subscription;
+
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.sub = this.breakpoints
+      .observe('(max-width: 900px)')
+      .subscribe(state => {
+        const mobile = state.matches;
+        this.isMobile.set(mobile);
+        this.drawerMode.set(mobile ? 'over' : 'side');
+        this.drawerOpened.set(!mobile);
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.sub?.unsubscribe();
+  }
+}
+
