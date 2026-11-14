@@ -449,3 +449,48 @@ When an unauthenticated or unauthorized client attempts to access a protected or
   - 400 Bad Request: Missing or invalid rate/date format.
   - 403 Forbidden: Caller lacks `ROLE_ADMIN`.
 
+---
+
+## 10. Admin Search, Reports & Statistics (Module M6b)
+
+All endpoints require `ROLE_ADMIN` authority via Bearer JWT, support parameterized SQL querying, and enforce pagination (default page=0, default size=20, max size=100).
+
+### 10.1 Customer Search & Details
+- **List / Search:** `GET /api/v1/admin/customers?q={search}&status={status}&page={page}&size={size}`
+  - Partial, case-insensitive match on name, email, or phone.
+  - Returns paginated list with masked email (`c***r@domain.com`), masked phone (`******3210`), status, created timestamp, and account count.
+- **Customer Profile & Accounts:** `GET /api/v1/admin/customers/{id}`
+  - Returns customer profile (masked email/phone) and list of associated accounts (full account numbers for admin).
+
+### 10.2 Account Search
+- **Method / Path:** `GET /api/v1/admin/accounts?q={search}&type={type}&status={status}&page={page}&size={size}`
+  - Search by account number or customer name.
+  - Excludes nothing; includes system accounts flagged with `kind=SYSTEM` and retail accounts with `kind=CUSTOMER`. Full account numbers visible.
+
+### 10.3 Transaction Inspector
+- **Method / Path:** `GET /api/v1/admin/transactions?from={from}&to={to}&type={type}&accountNumber={accountNumber}&page={page}&size={size}`
+  - Filter by date range, transaction type, or account number.
+  - Returns reference, type, amount, created timestamp, and masked source/destination accounts (`********1234`).
+
+### 10.4 Monthly Financial Summary Report
+- **Method / Path:** `GET /api/v1/admin/reports/monthly-summary?year={year}`
+  - Returns 12 monthly summaries in business zone `Asia/Kolkata` with deposit count/total, withdrawal count/total, transfer count/total, and interest count/total.
+
+### 10.5 Admin Dashboard Statistics
+- **Method / Path:** `GET /api/v1/admin/reports/stats`
+  - Returns: `totalCustomers`, `activeAccounts`, `frozenAccounts`, `closedAccounts`, `totalCustomerBalance` (customer accounts only), `transactionsToday`, `transactionsThisMonth`, and `depositsToday`/`withdrawalsToday` totals in `Asia/Kolkata`.
+
+### 10.6 Top Accounts by Volume
+- **Method / Path:** `GET /api/v1/admin/reports/top-accounts?n={n}&from={from}&to={to}`
+  - Top N customer accounts (default 10, max 50) ranked by total transaction volume and entry count using SQL `RANK() OVER (ORDER BY volume DESC)`. Account numbers masked.
+
+### 10.7 Monthly Interest Accruals Report
+- **Method / Path:** `GET /api/v1/admin/reports/interest?month=yyyy-MM`
+  - Accruals for specified calendar month: masked account number, average daily balance, annual rate, interest amount, status, failure reason.
+  - Returns summary totals: `creditedCount`, `totalInterest`, `skipped`, `failed`.
+
+### 10.8 Historical Audit Log Viewer
+- **Method / Path:** `GET /api/v1/admin/audit?actor={actorUserId}&action={action}&from={from}&to={to}&page={page}&size={size}`
+  - Append-only audit events ordered newest first with stored JSON details and correlation IDs.
+
+

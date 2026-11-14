@@ -143,7 +143,7 @@ public class AdminReconciliationService {
         });
 
         if (response == null) {
-            response = new ReconciliationResponse("OK", 0, 0, List.of());
+            throw new IllegalStateException("Reconciliation query returned null");
         }
 
         auditService.record(

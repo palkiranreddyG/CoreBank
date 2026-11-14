@@ -7,10 +7,12 @@ import com.corebank.account.AdminAccountStatusRequest;
 import com.corebank.common.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -22,9 +24,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminAccountController {
 
     private final AccountService accountService;
+    private final AdminService adminService;
 
-    public AdminAccountController(AccountService accountService) {
+    public AdminAccountController(AccountService accountService, AdminService adminService) {
         this.accountService = accountService;
+        this.adminService = adminService;
+    }
+
+    @GetMapping
+    public ResponseEntity<AdminPageResponse<AdminAccountItem>> getAccounts(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return ResponseEntity.ok(adminService.searchAccounts(q, type, status, page, size));
     }
 
     @PostMapping("/{id}/freeze")
@@ -54,4 +68,3 @@ public class AdminAccountController {
         return ResponseEntity.ok(response);
     }
 }
-

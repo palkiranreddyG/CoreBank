@@ -176,3 +176,14 @@ Module M6a implements monthly interest calculation and automated double-entry cr
 3. **Transaction Isolation & Failure Resilience:** Every account is evaluated and posted in its own transaction (`Propagation.REQUIRES_NEW`). If one account fails (e.g. lock timeout), its failure is isolated and stored as a `FAILED` accrual in a separate transaction, while remaining accounts continue processing uninterrupted. The next run retries failed accruals without re-crediting already settled accounts.
 4. **Deterministic Reference & Double-Entry Leg:** Interest is credited via standard double-entry ledger entries: `DEBIT INTEREST_EXPENSE (000000000002)` and `CREDIT <savings_account>` with deterministic transaction reference `INT-<accountId>-<yyyyMM>`, preserving the global sum of balances at zero.
 
+---
+
+## 11. Module M6b — Administrative Search, Reports & Analytics
+
+Module M6b delivers comprehensive administrative observability, search capabilities, financial reports, and audit trail inspection:
+1. **PII Masking at the Repository Layer:** Financial regulations and privacy standards require masking customer PII (email, phone, account numbers) when surfaced in administrative list queries. CoreBank masks the middle of email addresses (`c***r@domain.com`), masks phone numbers preserving only the last 4 digits (`******3210`), and masks account numbers (`********1234`) while maintaining full 12-digit account numbers for verified account inspection.
+2. **Business Zone-Aware Temporal Aggregations:** Reports such as monthly financial summaries and dashboard statistics evaluate month boundaries and "today" transactions in the local business zone (`Asia/Kolkata`) rather than UTC. This guarantees accurate financial period boundaries regardless of server clock configurations.
+3. **Analytical Window Functions for Ranking:** The top-accounts report uses standard SQL `RANK() OVER (ORDER BY volume DESC)` over customer ledger entries to rank accounts by total financial volume and entry counts, cleanly handling ties and pagination limits (default 10, capped at 50).
+4. **Audit Immutability & Parameterized SQL:** All search and reporting endpoints execute pure parameterized SQL via `JdbcTemplate` to eliminate SQL injection vectors. The audit log viewer surfaces append-only audit events ordered newest first with intact JSON metadata.
+
+

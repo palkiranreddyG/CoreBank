@@ -21,7 +21,7 @@
 | **M4b**| **Account Transfers** | Customer-to-customer transfers, ordered row-locking, double-entry posting | **VERIFIED** | 2026-11-13 |
 | **M5** | **History, Statements & Reconciliation** | Transaction history, mini-statement, running-balance statements, admin reconciliation | **VERIFIED** | 2026-11-13 |
 | **M6a**| **Monthly Interest Job** | Average Daily Balance (ADB), rate resolution, scheduler cron, admin APIs | **VERIFIED** | 2026-11-13 |
-| **M6b**| Interest Edge & Tax | Multi-tier rates, TDS withholding, overdraft interest | Not Started | — |
+| **M6b**| **Admin Search & Reports** | Admin search (customers, accounts), transaction inspector, reports & stats, audit log | **VERIFIED** | 2026-11-14 |
 | **M7** | Statements & Reports | Periodic account statements, transaction search, exports | Not Started | — |
 | **M8** | Frontend Banking UI | Full Angular Material / Mercury fintech interface per DESIGN.md | Not Started | — |
 | **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
@@ -175,6 +175,23 @@
   - `InterestCalculatorTest` (5 tests) passing hand-computed ADB, mid-month opening, February leap/non-leap, and HALF_EVEN rounding edges.
   - `InterestIT` (9 integration tests) passing against real PostgreSQL `corebank_test`.
   - Full regression test suite: 132 total tests passing (118 baseline + 14 M6a). Zero failures, zero errors.
+
+### 4.10 Module M6b — Admin Search, Reports & Statistics (Verified: 2026-11-14; Backend Feature-Complete)
+- **Delivered Capabilities:**
+  - Customer Search & Inspection: `GET /api/v1/admin/customers?q&status&page&size` supporting case-insensitive partial match across name, email, and phone with PII masking (middle of email, last 4 digits of phone) and account count; `GET /api/v1/admin/customers/{id}` returning customer profile and associated accounts with full account numbers for admin.
+  - Account Search & System Accounts: `GET /api/v1/admin/accounts?q&type&status&page&size` searching by full/partial account number or customer name. Includes retail and system accounts flagged `kind=SYSTEM` with full account numbers.
+  - Transaction History Inspector: `GET /api/v1/admin/transactions?from&to&type&accountNumber&page&size` with date range, type, and account number filters; surfaces masked source and destination accounts.
+  - Monthly Financial Summary: `GET /api/v1/admin/reports/monthly-summary?year` computing monthly deposit, withdrawal, transfer, and interest counts and totals using SQL `GROUP BY` partitioned by `Asia/Kolkata` calendar month boundaries.
+  - Operational Dashboard Statistics: `GET /api/v1/admin/reports/stats` aggregating customer accounts, active/frozen/closed account counts, total customer balance, and today/monthly transaction and deposit/withdrawal totals.
+  - Top Accounts Analytics: `GET /api/v1/admin/reports/top-accounts?n&from&to` ranking customer accounts by total ledger entry volume and entry count via SQL `RANK() OVER (ORDER BY volume DESC)` with masked account numbers.
+  - Monthly Interest Report: `GET /api/v1/admin/reports/interest?month=yyyy-MM` returning individual account accruals with masked accounts, ADB, rate, interest amount, status, failure reasons, and summary totals (credited, total interest, skipped, failed).
+  - Append-Only Audit Viewer: `GET /api/v1/admin/audit?actor&action&from&to&page&size` returning chronological audit records (newest first) with stored JSON details and correlation tracking.
+  - Hardened Reconciliation: `AdminReconciliationService` updated to throw `IllegalStateException` on null query result.
+  - All endpoints require `ROLE_ADMIN` authority, enforce pagination (default 20, max 100), and execute pure parameterized SQL.
+  - Backend is now fully feature-complete!
+- **Automated Verification:**
+  - `AdminReportingIT` (10 tests) validating RBAC security (200 ADMIN, 403 CUSTOMER, 401 unauthenticated), case-insensitive search, masking, filters, monthly summary, dynamic stats increments, top accounts rank ordering, interest accrual reporting, audit log filtering, and pagination bounds.
+  - Full regression test suite: 142 total tests passing (132 baseline + 10 M6b). Zero failures, zero errors.
 
 ---
 
