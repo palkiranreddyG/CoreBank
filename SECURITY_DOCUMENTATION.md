@@ -72,13 +72,17 @@ CoreBank enforces relational defense-in-depth:
 ### 6.1 JWT Access Tokens
 - **Algorithm:** HMAC-SHA256 (HS256) using JWT_SECRET (minimum 32 bytes / 256 bits, validated at startup).
 - **Lifespan:** 15 minutes (900 seconds).
-- **Claims:** sub (User ID), email, oles (e.g. CUSTOMER, ADMIN), jti (unique UUID), iat, and exp.
+- **Claims:** sub (User ID), email, 
+oles (e.g. CUSTOMER, ADMIN), jti (unique UUID), iat, and exp.
 - **Validation:** Stateless verification in JwtAuthenticationFilter. Extracts user and checks active, unlocked account status.
 
 ### 6.2 Refresh Token Rotation & Family Revocation
-- **Storage:** Stored exclusively as SHA-256 hashes in efresh_tokens. Cleartext tokens are never persisted in the database.
+- **Storage:** Stored exclusively as SHA-256 hashes in 
+efresh_tokens. Cleartext tokens are never persisted in the database.
 - **Cookie Security:** Delivered as HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure (in production).
-- **Rotation:** Every /api/v1/auth/refresh request issues a new refresh token and invalidates the previous one (evoked_at = now(), eplaced_by = <new_id>).
+- **Rotation:** Every /api/v1/auth/refresh request issues a new refresh token and invalidates the previous one (
+evoked_at = now(), 
+eplaced_by = <new_id>).
 - **Reuse Detection:** If an already-revoked refresh token is re-presented, CoreBank detects token theft, immediately revokes all tokens sharing the same amily_id, and logs a TOKEN_REUSE_DETECTED audit event.
 
 ### 6.3 Account Lockout Policy
