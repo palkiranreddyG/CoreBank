@@ -1,4 +1,4 @@
-# seed-demo.ps1
+﻿# seed-demo.ps1
 # Loads .env from project root and runs the backend in demo profile to seed demo data.
 # The app exits automatically after seeding.
 #
@@ -18,7 +18,7 @@ if (Test-Path $EnvFile) {
         }
     }
 } else {
-    Write-Warning "[seed-demo] No .env file found at $EnvFile — using environment variables as-is."
+    Write-Warning "[seed-demo] No .env file found at $EnvFile - using environment variables as-is."
 }
 
 $BackendDir = Join-Path $RootDir "backend"

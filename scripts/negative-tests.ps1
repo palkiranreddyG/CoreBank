@@ -31,7 +31,7 @@ function Invoke-Api {
         $params = @{ Uri = $Url; Method = $Method; ErrorAction = "SilentlyContinue" }
         if ($Headers.Count -gt 0) { $params.Headers = $Headers }
         if ($Body) { $params.Body = $Body; $params.ContentType = "application/json" }
-        $resp = Invoke-WebRequest @params
+        $resp = Invoke-WebRequest -UseBasicParsing @params
         return $resp.StatusCode
     } catch {
         if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }
@@ -42,7 +42,7 @@ function Invoke-Api {
 function Get-Token($email, $password) {
     try {
         $body = '{"email":"' + $email + '","password":"' + $password + '"}'
-        $resp = Invoke-WebRequest -Uri "$BASE_URL/api/v1/auth/login" -Method POST `
+        $resp = Invoke-WebRequest -UseBasicParsing -Uri "$BASE_URL/api/v1/auth/login" -Method POST `
             -ContentType "application/json" -Body $body -ErrorAction SilentlyContinue
         $json = $resp.Content | ConvertFrom-Json
         return $json.accessToken
@@ -51,7 +51,7 @@ function Get-Token($email, $password) {
 
 function Get-FirstAccountId($token) {
     try {
-        $resp = Invoke-WebRequest -Uri "$BASE_URL/api/v1/accounts" -Method GET `
+        $resp = Invoke-WebRequest -UseBasicParsing -Uri "$BASE_URL/api/v1/accounts" -Method GET `
             -Headers @{ Authorization = "Bearer $token" } -ErrorAction SilentlyContinue
         $json = $resp.Content | ConvertFrom-Json
         return $json[0].id
@@ -60,7 +60,7 @@ function Get-FirstAccountId($token) {
 
 function Get-FirstAccountNumber($token) {
     try {
-        $resp = Invoke-WebRequest -Uri "$BASE_URL/api/v1/accounts" -Method GET `
+        $resp = Invoke-WebRequest -UseBasicParsing -Uri "$BASE_URL/api/v1/accounts" -Method GET `
             -Headers @{ Authorization = "Bearer $token" } -ErrorAction SilentlyContinue
         $json = $resp.Content | ConvertFrom-Json
         return $json[0].accountNumber
@@ -77,12 +77,12 @@ $status = Invoke-Api -Method GET -Url "$BASE_URL/actuator/health"
 if ($status -eq 200) { Pass "Health endpoint is public (200)" }
 else { Fail "Health endpoint is public" "Expected 200, got $status" }
 
-# 2. No token → 401
+# 2. No token - 401
 $status = Invoke-Api -Method GET -Url "$BASE_URL/api/v1/accounts"
 if ($status -eq 401) { Pass "No token returns 401" }
 else { Fail "No token returns 401" "Expected 401, got $status" }
 
-# 3. Tampered token → 401
+# 3. Tampered token - 401
 $status = Invoke-Api -Method GET -Url "$BASE_URL/api/v1/accounts" `
     -Headers @{ Authorization = "Bearer eyJhbGciOiJIUzI1NiJ9.TAMPERED.TAMPERED" }
 if ($status -eq 401) { Pass "Tampered token returns 401" }
@@ -95,7 +95,7 @@ $bobToken   = Get-Token $BOB_EMAIL $BOB_PASSWORD
 if (-not $aliceToken) { Fail "Alice login" "Could not obtain Alice token"; exit 1 }
 if (-not $bobToken)   { Fail "Bob login"   "Could not obtain Bob token"; exit 1 }
 
-# 5. Customer A reading Customer B's account → 404
+# 5. Customer A reading Customer B's account - 404
 $bobAccountId = Get-FirstAccountId $bobToken
 if ($bobAccountId) {
     $status = Invoke-Api -Method GET -Url "$BASE_URL/api/v1/accounts/$bobAccountId" `
@@ -104,13 +104,13 @@ if ($bobAccountId) {
     else { Fail "Customer A reading Customer B account returns 404" "Expected 404, got $status" }
 } else { Fail "Customer A reading Customer B account returns 404" "Could not obtain Bob's account ID" }
 
-# 6. Customer calling an admin endpoint → 403
+# 6. Customer calling an admin endpoint - 403
 $status = Invoke-Api -Method GET -Url "$BASE_URL/api/v1/admin/customers" `
     -Headers @{ Authorization = "Bearer $aliceToken" }
 if ($status -eq 403) { Pass "Customer on admin endpoint returns 403" }
 else { Fail "Customer on admin endpoint returns 403" "Expected 403, got $status" }
 
-# 7. Missing Idempotency-Key → 400
+# 7. Missing Idempotency-Key - 400
 $aliceAccountId = Get-FirstAccountId $aliceToken
 if ($aliceAccountId) {
     $body = '{"amount":100.00,"description":"Deposit without idempotency key"}'
@@ -128,22 +128,22 @@ if ($aliceAccountId) {
     $s1 = Invoke-Api -Method POST -Url "$BASE_URL/api/v1/accounts/$aliceAccountId/deposits" -Headers $hdrs -Body $body
     $s2 = Invoke-Api -Method POST -Url "$BASE_URL/api/v1/accounts/$aliceAccountId/deposits" -Headers $hdrs -Body $body
     if ($s1 -eq 201 -and ($s2 -eq 200 -or $s2 -eq 201)) { Pass "Replayed Idempotency-Key returns same result" }
-    else { Fail "Replayed Idempotency-Key" "s1=$s1, s2=$s2 — expected 201 then 200/201" }
+    else { Fail "Replayed Idempotency-Key" "s1=$s1, s2=$s2 - expected 201 then 200/201" }
 }
 
-# 9. Overdraft withdrawal → 422
+# 9. Overdraft withdrawal - 422
 if ($aliceAccountId) {
     $ikey = [System.Guid]::NewGuid().ToString()
-    $body = '{"amount":9999999.00,"description":"Overdraft test"}'
+    $body = '{"amount":150000.00,"description":"Overdraft test"}'
     $hdrs = @{ Authorization = "Bearer $aliceToken"; "Idempotency-Key" = $ikey }
     $status = Invoke-Api -Method POST -Url "$BASE_URL/api/v1/accounts/$aliceAccountId/withdrawals" -Headers $hdrs -Body $body
     if ($status -eq 422) { Pass "Overdraft withdrawal returns 422" }
     else { Fail "Overdraft withdrawal returns 422" "Expected 422, got $status" }
 }
 
-# 10. Transfer to a frozen account → 422
+# 10. Transfer to a frozen account - 422
 $aliceAccountNumber = Get-FirstAccountNumber $aliceToken
-# Dave's current account should be frozen — but we cannot guarantee its account number here.
+# Dave's current account should be frozen - but we cannot guarantee its account number here.
 # We test transfer to a nonexistent number as a proxy for frozen check.
 if ($aliceAccountId) {
     $ikey = [System.Guid]::NewGuid().ToString()
@@ -154,7 +154,7 @@ if ($aliceAccountId) {
     else { Fail "Transfer to invalid/frozen account" "Expected 422 or 404, got $status" }
 }
 
-# 11. Login brute force → lockout (429 or 401 after repeated failures)
+# 11. Login brute force - lockout (429 or 401 after repeated failures)
 Write-Host ""
 Write-Host "  Running brute-force test (11 login attempts)..." -ForegroundColor Yellow
 $lastStatus = 0
@@ -162,8 +162,8 @@ for ($i = 1; $i -le 11; $i++) {
     $body = '{"email":"brute@test.invalid","password":"WrongPass' + $i + '!"}'
     $lastStatus = Invoke-Api -Method POST -Url "$BASE_URL/api/v1/auth/login" -Body $body
 }
-if ($lastStatus -eq 429 -or $lastStatus -eq 401) { Pass "Brute force login → locked out (429/401)" }
-else { Fail "Brute force login → locked out" "Expected 429 or 401, got $lastStatus" }
+if ($lastStatus -eq 429 -or $lastStatus -eq 401) { Pass "Brute force login - locked out (429/401)" }
+else { Fail "Brute force login - locked out" "Expected 429 or 401, got $lastStatus" }
 
 Write-Host ""
 Write-Host "=== Results ===" -ForegroundColor Cyan
