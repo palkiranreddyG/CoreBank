@@ -43,7 +43,7 @@ interface MockTransaction {
     <app-page-header
       eyebrow="Customer Portal"
       title="Dashboard"
-      subtitle="Overview of your accounts, liquidity, and recent financial activity" />
+      subtitle="Overview of your accounts, liquidity, and recent activity (Sample Data Preview)" />
 
     <!-- KPI Cards Grid -->
     <section class="kpi-grid" aria-label="Key account metrics">

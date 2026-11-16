@@ -28,7 +28,7 @@ interface SystemMetric {
     <app-page-header
       eyebrow="Backoffice Operations"
       title="Admin Dashboard"
-      subtitle="System health, ledger integrity, and institutional liquidity" />
+      subtitle="System health, ledger integrity, and institutional liquidity (Sample Data Preview)" />
 
     <!-- Operational KPI Cards -->
     <section class="kpi-grid" aria-label="System Key Performance Indicators">

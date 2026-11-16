@@ -1,10 +1,27 @@
 // ============================================================
-// CoreBank Global Styles — M8a Design System
+// CoreBank Global Styles — M8a/M8b Design System
 // Tokens derived from DESIGN.md (Mercury Analysis)
 // ============================================================
 
-// ── 1. Material theme (must be first) ────────────────────────
 @use '@angular/material' as mat;
+
+// Local font-face definitions (bundled in public/fonts — no CDN)
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 // Custom Mercury-aligned palette
 $cb-primary-palette: mat.m2-define-palette((
@@ -292,3 +309,57 @@ body {
     background: var(--cb-slate);
   }
 }
+
+// ── 10. Material Symbols Outlined font mapping & sizing ────────
+mat-icon,
+.mat-icon,
+.material-icons,
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined' !important;
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'liga';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+  user-select: none;
+  overflow: hidden;
+}
+
+// MDC list item icon alignment
+.mat-mdc-list-item-icon mat-icon,
+.mat-mdc-icon-button mat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// ── 11. Global snackbar toast themes ─────────────────────────
+.cb-snack-success {
+  --mdc-snackbar-container-color: var(--cb-night);
+  --mdc-snackbar-supporting-text-color: var(--cb-on-dark);
+  border-left: 4px solid var(--cb-success);
+}
+.cb-snack-error {
+  --mdc-snackbar-container-color: var(--cb-night);
+  --mdc-snackbar-supporting-text-color: var(--cb-on-dark);
+  border-left: 4px solid var(--cb-error);
+}
+.cb-snack-info {
+  --mdc-snackbar-container-color: var(--cb-night);
+  --mdc-snackbar-supporting-text-color: var(--cb-on-dark);
+  border-left: 4px solid var(--cb-primary);
+}
+
