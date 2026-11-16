@@ -1,0 +1,231 @@
+<div class="auth-layout">
+  <!-- Brand Panel (Desktop) -->
+  <aside class="auth-layout__brand" aria-label="Brand Overview">
+    <div class="brand-panel">
+      <div class="brand-panel__header">
+        <span class="brand-panel__dot" aria-hidden="true"></span>
+        <span class="brand-panel__name">CoreBank</span>
+      </div>
+
+      <div class="brand-panel__center">
+        <h2 class="brand-panel__tagline">Institutional standards, personal control.</h2>
+        <p class="brand-panel__body">
+          Open an account in minutes with guaranteed cryptographic isolation,
+          instant ledger availability, and real-time transaction processing.
+        </p>
+
+        <div class="brand-panel__simulation-notice">
+          <mat-icon class="brand-panel__notice-icon">info</mat-icon>
+          <div class="brand-panel__notice-text">
+            <strong>Demonstration Environment</strong>
+            <p>Account opening is simulated. No real KYC checks or identity documents are required.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="brand-panel__footer">
+        <div class="security-badge">
+          <mat-icon class="security-badge__icon" aria-hidden="true">lock</mat-icon>
+          <span class="security-badge__text">
+            Data protected under modern financial compliance principles
+          </span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Form Panel -->
+  <main class="auth-layout__main" id="main-content">
+    <div class="auth-form-card">
+      <div class="auth-form-card__mobile-brand" aria-hidden="true">
+        <span class="auth-form-card__mobile-dot"></span>
+        <span class="auth-form-card__mobile-name">CoreBank</span>
+      </div>
+
+      <header class="auth-form-card__header">
+        <h1 class="auth-form-card__title">Open an Account</h1>
+        <p class="auth-form-card__subtitle">Set up your private banking profile</p>
+      </header>
+
+      @if (errorMessage()) {
+        <div class="auth-error-banner" role="alert" aria-live="polite">
+          <mat-icon class="auth-error-banner__icon" aria-hidden="true">error_outline</mat-icon>
+          <span class="auth-error-banner__text">{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+        <!-- Full Name -->
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Full Legal Name</mat-label>
+          <input
+            matInput
+            type="text"
+            formControlName="fullName"
+            autocomplete="name"
+            placeholder="Jane Doe"
+            required />
+          @if (form.controls.fullName.hasError('required')) {
+            <mat-error>Full name is required</mat-error>
+          } @else if (form.controls.fullName.hasError('minlength')) {
+            <mat-error>Full name must be at least 2 characters</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Email -->
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Email Address</mat-label>
+          <input
+            matInput
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="name@example.com"
+            required />
+          @if (form.controls.email.hasError('required')) {
+            <mat-error>Email address is required</mat-error>
+          } @else if (form.controls.email.hasError('email')) {
+            <mat-error>Enter a valid email address</mat-error>
+          } @else if (form.controls.email.hasError('serverError')) {
+            <mat-error>{{ form.controls.email.getError('serverError') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Phone & Date of Birth row -->
+        <div class="auth-form__row">
+          <mat-form-field appearance="outline" class="auth-form__field">
+            <mat-label>Phone Number</mat-label>
+            <input
+              matInput
+              type="tel"
+              formControlName="phone"
+              autocomplete="tel"
+              placeholder="+91 98765 43210"
+              required />
+            @if (form.controls.phone.hasError('required')) {
+              <mat-error>Phone is required</mat-error>
+            } @else if (form.controls.phone.hasError('pattern')) {
+              <mat-error>Enter a valid phone number</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="auth-form__field">
+            <mat-label>Date of Birth</mat-label>
+            <input
+              matInput
+              type="date"
+              formControlName="dateOfBirth"
+              autocomplete="bday"
+              required />
+            @if (form.controls.dateOfBirth.hasError('required')) {
+              <mat-error>Date of birth is required</mat-error>
+            } @else if (form.controls.dateOfBirth.hasError('underage')) {
+              <mat-error>You must be at least 18 years old</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <!-- Address (Optional) -->
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Address (Optional)</mat-label>
+          <input
+            matInput
+            type="text"
+            formControlName="address"
+            autocomplete="street-address"
+            placeholder="Apartment, Street, City" />
+        </mat-form-field>
+
+        <!-- Password -->
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            [type]="hidePassword() ? 'password' : 'text'"
+            formControlName="password"
+            autocomplete="new-password"
+            required />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'">
+            <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+          </button>
+          @if (form.controls.password.hasError('required')) {
+            <mat-error>Password is required</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Live Password Policy Checklist -->
+        <div class="password-checklist" role="region" aria-label="Password requirements">
+          <div class="password-checklist__title">Password requirements:</div>
+          <ul class="password-checklist__list">
+            <li class="password-checklist__item" [class.is-met]="hasMinLength()">
+              <mat-icon class="password-checklist__icon">{{ hasMinLength() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span>At least 10 characters</span>
+            </li>
+            <li class="password-checklist__item" [class.is-met]="hasUppercase()">
+              <mat-icon class="password-checklist__icon">{{ hasUppercase() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span>One uppercase letter</span>
+            </li>
+            <li class="password-checklist__item" [class.is-met]="hasLowercase()">
+              <mat-icon class="password-checklist__icon">{{ hasLowercase() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span>One lowercase letter</span>
+            </li>
+            <li class="password-checklist__item" [class.is-met]="hasDigit()">
+              <mat-icon class="password-checklist__icon">{{ hasDigit() ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+              <span>One numeric digit</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Confirm Password -->
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Confirm Password</mat-label>
+          <input
+            matInput
+            [type]="hideConfirm() ? 'password' : 'text'"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            required />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="toggleConfirmVisibility()"
+            [attr.aria-label]="hideConfirm() ? 'Show password' : 'Hide password'">
+            <mat-icon>{{ hideConfirm() ? 'visibility' : 'visibility_off' }}</mat-icon>
+          </button>
+          @if (form.controls.confirmPassword.hasError('required')) {
+            <mat-error>Please confirm your password</mat-error>
+          } @else if (form.controls.confirmPassword.hasError('passwordMismatch')) {
+            <mat-error>Passwords do not match</mat-error>
+          }
+        </mat-form-field>
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          class="auth-form__submit"
+          [disabled]="isSubmitting()">
+          @if (isSubmitting()) {
+            <mat-spinner diameter="18" class="auth-form__spinner"></mat-spinner>
+            <span>Creating account...</span>
+          } @else {
+            <span>Create Account</span>
+          }
+        </button>
+      </form>
+
+      <footer class="auth-form-card__footer">
+        <p class="auth-form-card__switch">
+          Already have an account?
+          <a routerLink="/login" class="auth-form-card__link">Sign in</a>
+        </p>
+      </footer>
+    </div>
+  </main>
+</div>

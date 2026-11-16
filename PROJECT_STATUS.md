@@ -24,7 +24,7 @@
 | **M6b**| **Admin Search & Reports** | Admin search (customers, accounts), transaction inspector, reports & stats, audit log | **VERIFIED** | 2026-11-14 |
 | **M7** | **Backend Freeze (Gate G1)** | Production hardening, security review & invariants, demo seed data, OpenAPI export, negative test suite | **VERIFIED (BACKEND FROZEN)** | 2026-11-14 |
 | **M8a**| **Design System & Shells** | Mercury design tokens, Material theme, shared components/pipes, customer & admin shells | **VERIFIED** | 2026-11-14 |
-| **M8b**| Customer Auth & Banking | Full forms, login/registration, accounts, transfers, statements | Not Started | — |
+| **M8b**| **Customer Auth & Plumbing** | Auth plumbing, in-memory tokens, refresh cookie, single-flight 401, guards, login & register forms | **VERIFIED** | 2026-11-16 |
 | **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
@@ -231,6 +231,21 @@
 - **Automated Verification:**
   - Production bundle build (`npm run build`) passed with zero errors and zero budget warnings (Initial bundle: 388 kB raw / 87 kB transfer vs 500 kB budget).
   - Single-run Vitest test suite (`npm test`) passed 12/12 test files, 49/49 tests with zero failures.
+
+---
+
+## 4b. Module M8b Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Local Font Delivery: Bundled `Material Symbols Outlined` and `Inter Variable` fonts locally in `public/fonts/` with `@font-face` rules (no external CDN dependencies).
+  - Auth Plumbing: `AuthService` managing `accessToken` and `currentUser` signals in memory only (never localStorage/sessionStorage); HttpOnly cookie session restoration with `withCredentials: true`.
+  - HTTP Interceptors: `tokenInterceptor` attaching Bearer tokens to `/api` routes with single-flight queue deduplication on 401; `errorInterceptor` mapping envelopes to typed `ApiError` with friendly rate limit (429) and maintenance (503) messages.
+  - Route Protection: `authGuard`, `guestGuard`, `roleGuard('ADMIN')`, and `customerGuard` with dedicated `/forbidden` (403) page.
+  - Auth Feature Screens: Premium split-screen `LoginComponent` and `RegisterComponent` with password visibility toggle, live password strength checklist, age 18+ validation, backend field error mapping, and simulated onboarding indicator.
+  - Shell Integration: Top bar user menus dynamically display authenticated session details and trigger clean session teardown upon sign out.
+- **Automated Verification:**
+  - Production bundle build (`npm run build`) succeeds cleanly with 0 errors and 0 warnings (initial bundle: 389.91 kB raw / 88.17 kB transfer).
+  - Vitest test suite (`npm test`) passes 18/18 test suites and 82/82 tests (including 33 new auth tests) in single-run mode.
 
 ---
 

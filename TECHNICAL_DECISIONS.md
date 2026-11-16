@@ -220,6 +220,14 @@ This document records the foundational architectural decisions, rationale, conte
 - **Status:** Accepted
 - **Decision:** Align Angular Material M2 light theme and global CSS variables with Mercury fintech tokens from `DESIGN.md` (colors, typography, spacing, radius, elevation), ensuring WCAG AA contrast, focus-visible states, reduced-motion overrides, and tabular numerals.
 
+---
+
+## ADR-020: In-Memory Access Token, HttpOnly Cookie Refresh & Single-Flight Queue
+
+- **Status:** Accepted
+- **Decision:** Store access tokens strictly in memory signals (never in `localStorage`/`sessionStorage`); manage session persistence via browser-managed HttpOnly refresh cookies with `withCredentials: true`; deduplicate concurrent 401 errors using a single-flight refresh queue before replaying failed requests.
+
+
 
 
 

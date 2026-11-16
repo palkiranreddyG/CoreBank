@@ -9,7 +9,7 @@ import {
   PLATFORM_ID,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatListModule } from '@angular/material/list';
@@ -20,6 +20,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatChipsModule } from '@angular/material/chips';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../core';
 
 interface NavItem {
   label: string;
@@ -124,12 +125,12 @@ const ADMIN_NAV: NavItem[] = [
               class="shell-topbar__user-btn"
               aria-label="Admin user menu">
               <mat-icon>admin_panel_settings</mat-icon>
-              <span class="shell-topbar__user-label">Admin</span>
+              <span class="shell-topbar__user-label">{{ currentUser()?.email || 'Admin' }}</span>
               <mat-icon>arrow_drop_down</mat-icon>
             </button>
 
             <mat-menu #userMenu="matMenu">
-              <button mat-menu-item>
+              <button mat-menu-item (click)="onSignOut()">
                 <mat-icon>logout</mat-icon>
                 Sign out
               </button>
@@ -150,6 +151,10 @@ const ADMIN_NAV: NavItem[] = [
 })
 export class AdminShellComponent implements AfterViewInit, OnDestroy {
   @ViewChild('sidenav') sidenav!: MatSidenav;
+
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  protected readonly currentUser = this.auth.currentUser;
 
   protected readonly navItems = ADMIN_NAV;
   protected readonly drawerMode = signal<'side' | 'over'>('side');
@@ -172,8 +177,14 @@ export class AdminShellComponent implements AfterViewInit, OnDestroy {
       });
   }
 
+  onSignOut(): void {
+    this.auth.logout().subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: () => this.router.navigate(['/login']),
+    });
+  }
+
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
   }
 }
-

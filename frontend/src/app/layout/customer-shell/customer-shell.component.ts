@@ -9,7 +9,7 @@ import {
   PLATFORM_ID,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatListModule } from '@angular/material/list';
@@ -19,6 +19,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../core';
 
 interface NavItem {
   label: string;
@@ -118,7 +119,7 @@ const CUSTOMER_NAV: NavItem[] = [
               class="shell-topbar__user-btn"
               aria-label="User menu">
               <mat-icon>account_circle</mat-icon>
-              <span class="shell-topbar__user-label">My Account</span>
+              <span class="shell-topbar__user-label">{{ currentUser()?.email || 'My Account' }}</span>
               <mat-icon>arrow_drop_down</mat-icon>
             </button>
 
@@ -128,7 +129,7 @@ const CUSTOMER_NAV: NavItem[] = [
                 Profile
               </button>
               <mat-divider />
-              <button mat-menu-item>
+              <button mat-menu-item (click)="onSignOut()">
                 <mat-icon>logout</mat-icon>
                 Sign out
               </button>
@@ -149,6 +150,10 @@ const CUSTOMER_NAV: NavItem[] = [
 })
 export class CustomerShellComponent implements AfterViewInit, OnDestroy {
   @ViewChild('sidenav') sidenav!: MatSidenav;
+
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  protected readonly currentUser = this.auth.currentUser;
 
   protected readonly navItems = CUSTOMER_NAV;
   protected readonly drawerMode = signal<'side' | 'over'>('side');
@@ -171,8 +176,14 @@ export class CustomerShellComponent implements AfterViewInit, OnDestroy {
       });
   }
 
+  onSignOut(): void {
+    this.auth.logout().subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: () => this.router.navigate(['/login']),
+    });
+  }
+
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
   }
 }
-

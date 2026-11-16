@@ -1,76 +1,106 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  signal,
+  inject,
+  ElementRef,
+} from '@angular/core';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AuthService, ApiError } from '../../core';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatIconModule],
-  template: `
-    <div class="auth-page">
-      <div class="auth-card">
-        <div class="auth-card__brand">
-          <span class="auth-card__dot" aria-hidden="true"></span>
-          <span class="auth-card__name">CoreBank</span>
-        </div>
-        <h1 class="auth-card__title">Sign in</h1>
-        <p class="auth-card__subtitle">Authentication forms coming in M8b</p>
-        <a mat-flat-button color="primary" routerLink="/app/dashboard">
-          Continue to Dashboard
-        </a>
-      </div>
-    </div>
-  `,
-  styles: [`
-    .auth-page {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--cb-canvas);
-      padding: var(--cb-space-xl);
-    }
-    .auth-card {
-      background: var(--cb-surface);
-      border-radius: var(--cb-radius-md);
-      padding: var(--cb-space-xxl);
-      border: 1px solid var(--cb-border);
-      box-shadow: var(--cb-shadow-1);
-      width: 100%;
-      max-width: 400px;
-      display: flex;
-      flex-direction: column;
-      gap: var(--cb-space-md);
-    }
-    .auth-card__brand {
-      display: flex;
-      align-items: center;
-      gap: var(--cb-space-sm);
-      margin-bottom: var(--cb-space-sm);
-    }
-    .auth-card__dot {
-      width: 10px;
-      height: 10px;
-      border-radius: var(--cb-radius-full);
-      background: var(--cb-primary);
-    }
-    .auth-card__name {
-      font-size: 18px;
-      font-weight: 480;
-      color: var(--cb-ink);
-    }
-    .auth-card__title {
-      font-size: 28px;
-      font-weight: 480;
-      color: var(--cb-ink);
-    }
-    .auth-card__subtitle {
-      font-size: 14px;
-      color: var(--cb-ink-secondary);
-    }
-  `],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+  ],
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LoginComponent {}
+export class LoginComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly el = inject(ElementRef);
 
+  readonly hidePassword = signal(true);
+  readonly isSubmitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly form = this.fb.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
+  });
+
+  togglePasswordVisibility(): void {
+    this.hidePassword.update(v => !v);
+  }
+
+  onSubmit(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.focusFirstInvalid();
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.isSubmitting.set(true);
+
+    const { email, password } = this.form.getRawValue();
+
+    this.auth.login({ email, password }).subscribe({
+      next: res => {
+        this.isSubmitting.set(false);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        if (returnUrl && !returnUrl.startsWith('/login') && !returnUrl.startsWith('/register')) {
+          this.router.navigateByUrl(returnUrl);
+        } else if (res.user.roles.includes('ADMIN')) {
+          this.router.navigate(['/admin/dashboard']);
+        } else {
+          this.router.navigate(['/app/dashboard']);
+        }
+      },
+      error: (err: ApiError | Error) => {
+        this.isSubmitting.set(false);
+        const status = (err as ApiError).status;
+        if (status === 429) {
+          this.errorMessage.set(
+            'Too many failed attempts. Please wait a moment before trying again.'
+          );
+        } else if (status === 401 || status === 400) {
+          this.errorMessage.set('Invalid email or password. Please try again.');
+        } else {
+          this.errorMessage.set(
+            (err as ApiError).message || 'Unable to sign in. Please verify your connection.'
+          );
+        }
+      },
+    });
+  }
+
+  private focusFirstInvalid(): void {
+    const invalidControl: HTMLElement | null =
+      this.el.nativeElement.querySelector('.ng-invalid[formControlName]');
+    if (invalidControl) {
+      invalidControl.focus();
+    }
+  }
+}

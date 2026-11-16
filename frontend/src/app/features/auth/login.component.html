@@ -1,0 +1,113 @@
+<div class="auth-layout">
+  <!-- Brand Panel (Desktop) -->
+  <aside class="auth-layout__brand" aria-label="Brand Overview">
+    <div class="brand-panel">
+      <div class="brand-panel__header">
+        <span class="brand-panel__dot" aria-hidden="true"></span>
+        <span class="brand-panel__name">CoreBank</span>
+      </div>
+
+      <div class="brand-panel__center">
+        <h2 class="brand-panel__tagline">Private banking, simplified.</h2>
+        <p class="brand-panel__body">
+          A high-integrity double-entry ledger platform engineered for institutional trust,
+          instant reconciliation, and clear real-time treasury visibility.
+        </p>
+      </div>
+
+      <div class="brand-panel__footer">
+        <div class="security-badge">
+          <mat-icon class="security-badge__icon" aria-hidden="true">verified_user</mat-icon>
+          <span class="security-badge__text">
+            End-to-end encrypted session • 256-bit AES • In-memory security
+          </span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Form Panel -->
+  <main class="auth-layout__main" id="main-content">
+    <div class="auth-form-card">
+      <div class="auth-form-card__mobile-brand" aria-hidden="true">
+        <span class="auth-form-card__mobile-dot"></span>
+        <span class="auth-form-card__mobile-name">CoreBank</span>
+      </div>
+
+      <header class="auth-form-card__header">
+        <h1 class="auth-form-card__title">Sign in</h1>
+        <p class="auth-form-card__subtitle">Enter your corporate credentials to continue</p>
+      </header>
+
+      @if (errorMessage()) {
+        <div class="auth-error-banner" role="alert" aria-live="polite">
+          <mat-icon class="auth-error-banner__icon" aria-hidden="true">error_outline</mat-icon>
+          <span class="auth-error-banner__text">{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Email Address</mat-label>
+          <input
+            matInput
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="name@corebank.local"
+            required />
+          @if (form.controls.email.hasError('required')) {
+            <mat-error>Email address is required</mat-error>
+          } @else if (form.controls.email.hasError('email')) {
+            <mat-error>Enter a valid email address</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="auth-form__field">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            [type]="hidePassword() ? 'password' : 'text'"
+            formControlName="password"
+            autocomplete="current-password"
+            required />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+            [attr.aria-pressed]="!hidePassword()">
+            <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+          </button>
+          @if (form.controls.password.hasError('required')) {
+            <mat-error>Password is required</mat-error>
+          } @else if (form.controls.password.hasError('minlength')) {
+            <mat-error>Password must be at least 8 characters</mat-error>
+          }
+        </mat-form-field>
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          class="auth-form__submit"
+          [disabled]="isSubmitting()">
+          @if (isSubmitting()) {
+            <mat-spinner diameter="18" class="auth-form__spinner"></mat-spinner>
+            <span>Signing in...</span>
+          } @else {
+            <span>Sign In</span>
+          }
+        </button>
+      </form>
+
+      <footer class="auth-form-card__footer">
+        <p class="auth-form-card__switch">
+          Don't have an account?
+          <a routerLink="/register" class="auth-form-card__link">Open an account</a>
+        </p>
+      </footer>
+    </div>
+  </main>
+</div>

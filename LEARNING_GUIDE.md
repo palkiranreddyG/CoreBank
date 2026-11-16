@@ -214,5 +214,21 @@ Module M8a establishes the frontend architectural foundation, design tokens, sha
    - `StatCardComponent`, `EmptyStateComponent`, `LoadingSkeletonComponent`, `ErrorStateComponent`, and `ConfirmDialogComponent`: Provide unified states across the application with focus trapping, retry outputs, and reduced-motion animation respect.
 4. **Why Lazy Loading Matters in Banking:** In an enterprise banking application, loading all administrative inspection tools, charts, and customer payment workflows in a single monolithic initial JavaScript bundle drastically degrades performance on low-end devices and slow mobile connections. By organizing routes with Angular's `loadComponent` dynamic imports, CoreBank keeps the initial bundle under 390 kB raw (87 kB transfer), deferring heavy feature modules until the user actually navigates to them.
 
+---
+
+## 14. Module M8b — Customer Authentication, In-Memory Security & Route Protection
+
+Module M8b builds the authentication plumbing, in-memory credential storage, HTTP interception pipelines, and route guards for CoreBank:
+1. **In-Memory Access Tokens vs LocalStorage Vulnerabilities:** Storing JWT tokens in `localStorage` or `sessionStorage` exposes financial applications to Cross-Site Scripting (XSS) attacks, as any rogue script can extract persistent tokens. CoreBank maintains short-lived access tokens exclusively in memory (`signal<string | null>`). Session continuity is maintained via an `HttpOnly`, `SameSite=Lax` refresh cookie managed directly by the browser with `withCredentials: true`.
+2. **Silent Session Bootstrapping & Branded Splash:** On application launch, an `APP_INITIALIZER` silently dispatches `POST /api/v1/auth/refresh`. If a valid refresh cookie exists, the user's access token and profile are restored into memory before route guards evaluate. During this check, a high-performance branded CSS splash screen displays seamlessly.
+3. **Single-Flight 401 Queue Deduplication:** When multiple parallel requests (e.g., account summaries, recent transactions, notifications) encounter a 401 Unauthorized simultaneously, firing multiple refresh requests causes race conditions and refresh token rotation invalidations. CoreBank uses a single-flight mutex (`BehaviorSubject` queue): only the first 401 triggers `POST /api/v1/auth/refresh`, while concurrent calls queue and automatically replay once the new token is acquired.
+4. **Defensive Route Guards:**
+   - `authGuard`: Redirects unauthenticated users to `/login?returnUrl=...`.
+   - `guestGuard`: Prevents already logged-in users from accessing `/login` or `/register`, routing them directly to their appropriate dashboard.
+   - `roleGuard('ADMIN')`: Protects backoffice consoles, directing non-admin users to a dedicated 403 Forbidden page.
+   - `customerGuard`: Ensures admin users visiting `/app` are redirected to `/admin/dashboard`.
+5. **Form Ergonomics & Live Policy Feedback:** The registration workflow provides live visual feedback for bank password requirements (minimum 10 characters, mixed case, and numeric digits) and enforces 18+ age restrictions client-side while mapping backend validation envelopes to individual form controls.
+
+
 
 

@@ -1,24 +1,40 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/guards/auth.guard';
+import { guestGuard } from './core/guards/guest.guard';
+import { roleGuard } from './core/guards/role.guard';
+import { customerGuard } from './core/guards/customer.guard';
 
 export const routes: Routes = [
   // Default redirect
   { path: '', redirectTo: '/app/dashboard', pathMatch: 'full' },
 
-  // Auth routes (placeholder — real forms in M8b)
+  // Auth routes (guest only)
   {
     path: 'login',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/login.component').then(m => m.LoginComponent),
   },
   {
     path: 'register',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/register.component').then(m => m.RegisterComponent),
+  },
+
+  // 403 Forbidden
+  {
+    path: 'forbidden',
+    loadComponent: () =>
+      import('./features/forbidden/forbidden.component').then(
+        m => m.ForbiddenComponent
+      ),
   },
 
   // Customer shell (/app/**)
   {
     path: 'app',
+    canActivate: [authGuard, customerGuard],
     loadComponent: () =>
       import('./layout/customer-shell/customer-shell.component').then(
         m => m.CustomerShellComponent
@@ -73,6 +89,7 @@ export const routes: Routes = [
   // Admin shell (/admin/**)
   {
     path: 'admin',
+    canActivate: [authGuard, roleGuard('ADMIN')],
     loadComponent: () =>
       import('./layout/admin-shell/admin-shell.component').then(
         m => m.AdminShellComponent
