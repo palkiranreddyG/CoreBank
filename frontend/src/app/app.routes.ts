@@ -56,6 +56,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'accounts/:id',
+        loadComponent: () =>
+          import('./features/customer/accounts/account-detail.component').then(
+            m => m.AccountDetailComponent
+          ),
+      },
+      {
         path: 'payments',
         loadComponent: () =>
           import('./features/customer/payments/payments.component').then(

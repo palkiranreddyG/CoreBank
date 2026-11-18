@@ -81,7 +81,11 @@ import { Component, ChangeDetectionStrategy, input, computed } from '@angular/co
 })
 export class LoadingSkeletonComponent {
   readonly rows = input<number>(3);
+  readonly count = input<number | undefined>(undefined);
   readonly type = input<'line' | 'card' | 'table'>('line');
 
-  readonly rowList = computed(() => Array.from({ length: Math.max(0, this.rows()) }, (_, i) => i));
+  readonly rowList = computed(() => {
+    const num = this.count() !== undefined ? this.count()! : this.rows();
+    return Array.from({ length: Math.max(0, num) }, (_, i) => i);
+  });
 }

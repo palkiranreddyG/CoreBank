@@ -229,6 +229,24 @@ Module M8b builds the authentication plumbing, in-memory credential storage, HTT
    - `customerGuard`: Ensures admin users visiting `/app` are redirected to `/admin/dashboard`.
 5. **Form Ergonomics & Live Policy Feedback:** The registration workflow provides live visual feedback for bank password requirements (minimum 10 characters, mixed case, and numeric digits) and enforces 18+ age restrictions client-side while mapping backend validation envelopes to individual form controls.
 
+---
+
+## 15. Module M9a — Customer Dashboard, Accounts & Frontend API Data Flow
+
+Module M9a connects the customer-facing Angular frontend to the verified CoreBank backend via a strongly typed API client layer:
+1. **Frontend Architecture & Data Flow (`Component -> Service -> Interceptor -> API`):**
+   - **Component Layer:** Standalone components (`CustomerDashboardComponent`, `CustomerAccountsComponent`, `AccountDetailComponent`, `OpenAccountDialogComponent`) consume fine-grained reactive Angular signals (`signal`, `computed`). They contain no hardcoded mock or sample data and render deterministic UI states: loading skeletons, empty states with clear calls-to-action ("Open your first account"), and error states with automatic retry hooks.
+   - **Service Layer (`src/app/core/api`):** `AccountsService` and `CustomersService` encapsulate all REST interactions against `/api/v1/accounts` and `/api/v1/customers/me`. State signals (`accounts`, `profile`, `loading`, `error`) and domain computations—such as `totalBalance`, which strictly filters out `CLOSED` accounts (`acc.status !== 'CLOSED'`)—reside entirely within typed services.
+   - **Interceptor Layer:** Outgoing HTTP calls pass through `tokenInterceptor`, which injects the in-memory Bearer token, attaches credentials for refresh cookies, and queues 401s for silent refresh; and `errorInterceptor`, which unwraps backend error envelopes into structured `ApiError` objects.
+   - **API & Backend Layer:** The backend handles requests via `@RestController` endpoints (`AccountController`, `CustomerController`, `StatementController`), enforcing transactional boundaries, authorization, and domain constraints (e.g. max 5 non-closed accounts, active status requirements).
+2. **Accessible Financial Visualizations:**
+   - Account balances display using `MoneyComponent` with Indian Rupees tabular typography (`tnum`), preventing numeral jitter.
+   - Recent activity merges latest items across mini-statements, sorted chronologically descending. Debits and credits are distinguished by both accessible color and explicit directional signs (`+` and `−`), text badges (`CR` / `DR`), and ARIA labels so status and transaction type are never conveyed by color alone.
+   - Frozen and closed accounts render explicit, accessible warning banners (Frozen: "Contact support"; Closed: "Read-only").
+3. **Graceful Domain Error Propagation (HTTP 422):**
+   - When a user attempts to open a 6th account or has a non-active status, the backend rejects with HTTP 422 Unprocessable Entity. `OpenAccountDialogComponent` catches the error and surfaces the backend explanation message directly inside an accessible in-dialog alert banner without crashing or dismissing the dialog.
+
+
 
 
 

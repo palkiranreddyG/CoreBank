@@ -9,3 +9,4 @@ export * from './guards/customer.guard';
 export * from './services/idempotency.service';
 export * from './services/notification.service';
 export * from './app-initializer';
+export * from './api';

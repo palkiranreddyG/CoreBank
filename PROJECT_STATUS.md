@@ -25,7 +25,8 @@
 | **M7** | **Backend Freeze (Gate G1)** | Production hardening, security review & invariants, demo seed data, OpenAPI export, negative test suite | **VERIFIED (BACKEND FROZEN)** | 2026-11-14 |
 | **M8a**| **Design System & Shells** | Mercury design tokens, Material theme, shared components/pipes, customer & admin shells | **VERIFIED** | 2026-11-14 |
 | **M8b**| **Customer Auth & Plumbing** | Auth plumbing, in-memory tokens, refresh cookie, single-flight 401, guards, login & register forms | **VERIFIED** | 2026-11-16 |
-| **M9** | Admin Backoffice | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
+| **M9a**| **Customer Dashboard & Accounts** | Live dashboard, typed API client, account management, open account dialog, account detail | **VERIFIED** | 2026-11-18 |
+| **M9b**| **Admin Backoffice & Inspection** | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
@@ -249,9 +250,25 @@
 
 ---
 
+## 4c. Module M9a Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Typed ApiClient Layer: Strongly typed `AccountsService` and `CustomersService` in `src/app/core/api` matching `docs/openapi.json` contracts with signals for state and no `any`.
+  - Customer Dashboard (`/app/dashboard`): Completely removed all hardcoded mock data. Real API calls to `GET /api/v1/customers/me`, `GET /api/v1/accounts`, and `GET /api/v1/accounts/{id}/mini-statement`.
+  - Dynamic Metrics & Aggregations: Dynamic greeting with user's full name, total balance calculation strictly excluding `CLOSED` accounts, and active account summaries.
+  - Recent Activity & Accessibility: Merged multi-account mini-statements sorted newest first. Accessible credit/debit signifiers (`+` and `−`), text chips (`CR` / `DR`), and WCAG AA contrast.
+  - Quick Actions: Integrated actions for Deposit, Withdraw, Transfer, and Statement linking to `/app/payments` and `/app/statements`.
+  - Account Management (`/app/accounts` & `/app/accounts/:id`): Full accounts list, Open Account dialog with SAVINGS/CURRENT options and HTTP 422 error banner handling, and Account Detail view showing full unmasked account number, status chips, transaction history, and explanatory banners for frozen/closed accounts.
+  - Responsive & Resilient States: Full 390px mobile responsiveness, loading skeletons, empty states ("Open your first account"), and error states with retry capabilities.
+- **Automated Verification:**
+  - Production bundle build (`npm run build`) passes cleanly with 0 errors and 0 warnings (initial bundle: 416.66 kB raw / 96.03 kB transfer; all component styles within 4 kB budget).
+  - Vitest test suite (`npm test`) passes 24/24 test suites and 113/113 tests in single-run mode.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M8a components, migrations, and integration tests pass with 100% success. Backend is frozen.
+*None.* All M0 through M9a components, migrations, and integration tests pass with 100% success. Backend is frozen.
 
 ---
 

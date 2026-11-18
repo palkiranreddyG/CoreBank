@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 
@@ -86,9 +86,10 @@ export class EmptyStateComponent {
   readonly description = input<string>('');
   readonly icon = input<string>('inbox');
   readonly actionLabel = input<string>('');
+  readonly action = output<void>();
 
   onAction(): void {
-    // Parent uses (click) or output binding to handle
+    this.action.emit();
   }
 }
 
