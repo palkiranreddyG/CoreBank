@@ -274,6 +274,13 @@ body {
     .status-banner__icon { color: var(--cb-status-closed); }
   }
 
+  &--error {
+    background-color: var(--cb-error-bg);
+    border: 1px solid rgba(211, 47, 47, 0.2);
+    color: var(--cb-ink);
+    .status-banner__icon { color: var(--cb-error); }
+  }
+
   &__icon {
     font-size: 24px;
     width: 24px;
@@ -440,6 +447,115 @@ body {
 
 .tx-amount-sign {
   font-weight: 600;
+}
+
+// ── Shared Payment Success & Receipt Styles ─────────────────
+.success-card {
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  padding: var(--cb-space-xxl) var(--cb-space-xl);
+  box-shadow: var(--cb-shadow-1);
+  margin-top: var(--cb-space-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+
+  &__badge {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--cb-radius-full);
+    background-color: var(--cb-success-bg);
+    color: var(--cb-success);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: var(--cb-space-md);
+
+    mat-icon {
+      font-size: 32px;
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  &__title {
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--cb-ink);
+    margin: 0;
+  }
+
+  &__subtitle {
+    font-size: 14px;
+    color: var(--cb-ink-secondary);
+    margin: 6px 0 var(--cb-space-xl) 0;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--cb-space-md);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+.receipt-grid {
+  width: 100%;
+  max-width: 440px;
+  background: var(--cb-surface-tint);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-md);
+  padding: var(--cb-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-sm);
+  margin-bottom: var(--cb-space-xl);
+}
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(40, 37, 59, 0.05);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.receipt-label {
+  font-size: 13px;
+  color: var(--cb-ink-secondary);
+}
+
+.receipt-value {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--cb-ink);
+
+  code {
+    font-size: 12px;
+    background: var(--cb-lavender);
+    padding: 2px 6px;
+    border-radius: var(--cb-radius-xs);
+  }
+
+  &--highlight {
+    font-size: 18px;
+    color: var(--cb-primary);
+  }
+}
+
+.receipt-btn {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: var(--cb-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 

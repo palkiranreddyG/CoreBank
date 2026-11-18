@@ -26,7 +26,7 @@
 | **M8a**| **Design System & Shells** | Mercury design tokens, Material theme, shared components/pipes, customer & admin shells | **VERIFIED** | 2026-11-14 |
 | **M8b**| **Customer Auth & Plumbing** | Auth plumbing, in-memory tokens, refresh cookie, single-flight 401, guards, login & register forms | **VERIFIED** | 2026-11-16 |
 | **M9a**| **Customer Dashboard & Accounts** | Live dashboard, typed API client, account management, open account dialog, account detail | **VERIFIED** | 2026-11-18 |
-| **M9b**| **Admin Backoffice & Inspection** | Operational controls, reconciliation inspector, parameter tuning | Not Started | — |
+| **M9b**| **Payments (Deposit, Withdraw, Transfer)** | Single payments page, 3 tabs, Luhn destination check, idempotency retry, confirmation dialog, receipt | **VERIFIED** | 2026-11-18 |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
@@ -266,9 +266,26 @@
 
 ---
 
+## 4d. Module M9b Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Typed Payments Service: Strongly typed `PaymentsService` in `src/app/core/api` handling `POST /api/v1/accounts/{id}/deposits`, `POST /api/v1/accounts/{id}/withdrawals`, and `POST /api/v1/transfers` attaching `Idempotency-Key` header with typed responses (`TransactionResponse`, `TransferResponse`, `PaymentResult`).
+  - Unified Payments Page (`/app/payments`): Single component with 3 tabs (Deposit, Withdraw, Transfer), route parameter support (`?action=deposit|withdraw|transfer&accountId=...`), active account dropdown displaying masked account numbers and current balances.
+  - Money Validation & Precision: Decimal-safe integer paise arithmetic in `money.utils.ts` preventing floating-point inaccuracies; strict validation (>0, max 2 decimal places, max ₹200,000.00).
+  - Transfer Destination & Luhn Validation: 12-digit Luhn algorithm validator in `luhn.validator.ts` matching backend `LuhnUtils`; client-side same-account transfer prevention. Destination account privacy preserved with zero recipient personal data disclosure.
+  - Confirmation Dialog & Double-Submit Protection: `ConfirmDialogComponent` modal summarizing transaction type, source, destination, and amount; button and submit handler disable during execution.
+  - Idempotency & Error Handling: One idempotency key per logical form attempt; key retention on 409, 503, or network timeout ("Status unknown, check your history before retrying"); key renewal upon definitive success or 422 business rejection. No success state presented before receiving HTTP 200/201.
+  - Post-Transaction State & Receipt: Detailed success receipt card displaying transaction reference, amount, and updated balance; automatic cache invalidation and reload of account balances.
+  - Accessibility & Responsive Design: WCAG AA contrast, `aria-live` assertive and polite announcements, tabular numerals (`.cb-tabular`), responsive layout tested down to 390px.
+- **Automated Verification:**
+  - Production bundle build (`npm run build`) passes cleanly with 0 errors and 0 warnings (initial bundle: 418.88 kB raw / 96.37 kB transfer; all component styles within 4 kB budget).
+  - Vitest test suite (`npm test`) passes 28/28 test suites and 136/136 tests in single-run mode.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M9a components, migrations, and integration tests pass with 100% success. Backend is frozen.
+*None.* All M0 through M9b components, migrations, and integration tests pass with 100% success. Backend is frozen.
 
 ---
 

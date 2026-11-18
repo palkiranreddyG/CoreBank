@@ -246,6 +246,32 @@ Module M9a connects the customer-facing Angular frontend to the verified CoreBan
 3. **Graceful Domain Error Propagation (HTTP 422):**
    - When a user attempts to open a 6th account or has a non-active status, the backend rejects with HTTP 422 Unprocessable Entity. `OpenAccountDialogComponent` catches the error and surfaces the backend explanation message directly inside an accessible in-dialog alert banner without crashing or dismissing the dialog.
 
+---
+
+## 16. Module M9b — Payments, Browser-Side Idempotency & Financial Certainty
+
+Module M9b implements customer payment workflows (cash deposit simulation, withdrawal, and customer-to-customer transfer) with strict financial guarantees:
+
+1. **Idempotency from the Browser:**
+   - In distributed banking, network connections can drop after the backend has debited an account but before the browser receives the HTTP response. If a user clicks "Retry" or submits repeatedly, a naive system will execute multiple duplicate debits.
+   - CoreBank's frontend generates an `Idempotency-Key` (UUIDv4) via `IdempotencyService` per logical form attempt.
+   - When a request encounters a transient network failure (HTTP 409 Conflict, HTTP 503 Service Unavailable, or a connection timeout), the frontend **retains the exact same idempotency key** for the retry. The backend's idempotency engine recognizes the existing key and either replays the original transaction result or waits for the in-flight lock to release.
+   - A new idempotency key is generated **only after a definitive result**: either a successful transaction (HTTP 201 Created or 200 OK with `Idempotent-Replay`) or a definitive domain rejection (HTTP 422 Unprocessable Entity, e.g. insufficient funds or frozen account).
+
+2. **Why Financial Success Waits for the Backend (Zero Optimistic UI):**
+   - In social media or task apps, "optimistic UI" updates the interface immediately before server confirmation. In core banking, **optimistic UI is strictly prohibited**.
+   - A client cannot predict whether concurrent withdrawals reduced the account balance below the required amount, whether an account was concurrently frozen by an administrator, or whether daily transaction limits (₹100,000.00) were exceeded.
+   - CoreBank presents no success receipt, balance changes, or transaction confirmations until the backend returns a definitive 2xx status. If a request times out, the UI explicitly warns: *"Status unknown, check your history before retrying"* with the idempotency key preserved to prevent duplicate execution upon retry.
+
+3. **Decimal-Safe Monetary Arithmetic (No Float Maths):**
+   - Monetary amounts entered in the UI are parsed and validated using integer paise representation (`Math.round(val * 100)`) in `money.utils.ts`.
+   - String-based regex checks verify that values contain no more than 2 decimal places, are strictly positive, and do not exceed the per-transaction limit (₹200,000.00). Binary floating-point arithmetic is never used for balance or amount computations.
+
+4. **Counterparty Privacy & Client-Side Luhn UX Validation:**
+   - To provide immediate form feedback without extraneous network hops, the transfer form validates the 12th digit of the destination account using the standard **Luhn checksum algorithm** matching the backend `LuhnUtils`.
+   - The UI enforces that source and destination accounts differ. In strict compliance with Indian banking privacy standards, there is no unauthenticated counterparty lookup endpoint, and recipient personal names or identities are never exposed in the client UI.
+
+
 
 
 

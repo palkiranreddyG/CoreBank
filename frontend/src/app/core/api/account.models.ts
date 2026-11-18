@@ -35,3 +35,43 @@ export interface MergedTransactionItem extends TransactionItem {
   accountNumber?: string;
   accountType?: string;
 }
+
+export interface DepositRequest {
+  amount: number;
+  description?: string;
+}
+
+export interface WithdrawalRequest {
+  amount: number;
+  description?: string;
+}
+
+export interface TransferRequest {
+  fromAccountId: number;
+  toAccountNumber: string;
+  amount: number;
+  description?: string;
+}
+
+export interface TransactionResponse {
+  transactionId: number;
+  reference: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export interface TransferResponse {
+  transactionId: number;
+  reference: string;
+  type: string;
+  amount: number;
+  fromAccountId: number;
+  toMaskedAccount: string;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export type PaymentResult = TransactionResponse | TransferResponse;
+
