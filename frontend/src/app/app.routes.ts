@@ -118,6 +118,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'customers/:id',
+        loadComponent: () =>
+          import('./features/admin/customers/admin-customer-detail.component').then(
+            m => m.AdminCustomerDetailComponent
+          ),
+      },
+      {
         path: 'accounts',
         loadComponent: () =>
           import('./features/admin/accounts/admin-accounts.component').then(

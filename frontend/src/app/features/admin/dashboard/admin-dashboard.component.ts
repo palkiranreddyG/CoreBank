@@ -1,341 +1,289 @@
-import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  inject,
+  signal,
+  computed,
+  OnInit,
+  DestroyRef,
+} from '@angular/core';
+import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
-import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
+import { LoadingSkeletonComponent } from '../../../shared/components/loading-skeleton/loading-skeleton.component';
+import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { AdminService } from '../../../core/api/admin.service';
+import { AdminStats, MonthlySummaryItem, TopAccountItem } from '../../../core/api/admin.models';
 
-interface SystemMetric {
-  name: string;
-  value: string;
-  status: string;
-  detail: string;
-}
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CommonModule,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     PageHeaderComponent,
     StatCardComponent,
-    StatusChipComponent,
+    LoadingSkeletonComponent,
+    ErrorStateComponent,
+    MoneyPipe,
   ],
   template: `
     <app-page-header
       eyebrow="Backoffice Operations"
       title="Admin Dashboard"
-      subtitle="System health, ledger integrity, and institutional liquidity (Sample Data Preview)" />
+      subtitle="Institutional liquidity, customer base, and volume analytics" />
 
-    <!-- Operational KPI Cards -->
-    <section class="kpi-grid" aria-label="System Key Performance Indicators">
-      <app-stat-card
-        label="Total System Deposits"
-        [value]="totalDeposits()"
-        [isMoney]="true"
-        trend="+₹1.2M this month"
-        [trendPositive]="true" />
+    <div class="admin-dash-wrap">
+      @if (loading()) {
+        <app-loading-skeleton type="card" [rows]="4" />
+      }
 
-      <app-stat-card
-        label="Active Customers"
-        [value]="totalCustomers()"
-        [isMoney]="false"
-        trend="+14 new this week"
-        [trendPositive]="true" />
+      @if (!loading() && error()) {
+        <app-error-state
+          title="Could not load admin metrics"
+          [message]="error()!"
+          (retry)="loadData()" />
+      }
 
-      <app-stat-card
-        label="Ledger Invariants"
-        value="Balanced"
-        [isMoney]="false"
-        trend="0 discrepancies"
-        [trendPositive]="true" />
+      @if (!loading() && !error() && stats(); as s) {
+        <!-- Primary KPI Metrics -->
+        <section class="kpi-grid" aria-label="Core Banking Metrics">
+          <app-stat-card
+            label="Total Customer Balance"
+            [value]="s.totalCustomerBalance"
+            [isMoney]="true"
+            trend="Active customer liabilities"
+            [trendPositive]="true" />
 
-      <app-stat-card
-        label="Daily Volume"
-        [value]="dailyVolume()"
-        [isMoney]="true"
-        trend="Across 184 transactions"
-        [trendPositive]="true" />
-    </section>
+          <app-stat-card
+            label="Total Customers"
+            [value]="s.totalCustomers"
+            [isMoney]="false"
+            trend="Registered KYC profiles"
+            [trendPositive]="true" />
 
-    <!-- Admin Operational Sections -->
-    <div class="admin-content">
-      <!-- System Integrity Panel -->
-      <section class="admin-card" aria-labelledby="integrity-heading">
-        <div class="admin-card__header">
-          <div>
-            <h2 id="integrity-heading" class="admin-card__title">Ledger & System Health</h2>
-            <p class="admin-card__subtitle">Real-time status of critical banking engines</p>
+          <app-stat-card
+            label="Transactions Today"
+            [value]="s.transactionsToday"
+            [isMoney]="false"
+            [trend]="s.transactionsThisMonth + ' this month'"
+            [trendPositive]="true" />
+
+          <app-stat-card
+            label="Deposits Today"
+            [value]="s.depositsToday"
+            [isMoney]="true"
+            [trend]="'Withdrawals: ₹' + (s.withdrawalsToday | number:'1.2-2')"
+            [trendPositive]="true" />
+        </section>
+
+        <!-- Secondary Breakdown Cards -->
+        <section class="sub-kpi-grid" aria-label="Account Status Breakdown">
+          <div class="sub-kpi-card">
+            <span class="sub-kpi-label">Active Accounts</span>
+            <span class="sub-kpi-val text-success">{{ s.activeAccounts }}</span>
           </div>
-          <a mat-button color="primary" routerLink="/admin/reconciliation" class="card-action-btn">
-            Reconcile <mat-icon>chevron_right</mat-icon>
-          </a>
-        </div>
-
-        <div class="metrics-table" role="table" aria-label="System Health Metrics">
-          @for (metric of metrics(); track metric.name) {
-            <div class="metric-row" role="row">
-              <div class="metric-row__name" role="cell">
-                <strong>{{ metric.name }}</strong>
-                <span>{{ metric.detail }}</span>
-              </div>
-              <div class="metric-row__value" role="cell">
-                <span class="cb-tabular">{{ metric.value }}</span>
-              </div>
-              <div class="metric-row__status" role="cell">
-                <app-status-chip [status]="metric.status" />
-              </div>
-            </div>
-          }
-        </div>
-      </section>
-
-      <!-- Quick Operational Controls -->
-      <section class="admin-card controls-card" aria-labelledby="controls-heading">
-        <div class="admin-card__header">
-          <div>
-            <h2 id="controls-heading" class="admin-card__title">Operational Controls</h2>
-            <p class="admin-card__subtitle">Administrative workflows & batch execution</p>
+          <div class="sub-kpi-card">
+            <span class="sub-kpi-label">Frozen Accounts</span>
+            <span class="sub-kpi-val text-warning">{{ s.frozenAccounts }}</span>
           </div>
+          <div class="sub-kpi-card">
+            <span class="sub-kpi-label">Closed Accounts</span>
+            <span class="sub-kpi-val text-muted">{{ s.closedAccounts }}</span>
+          </div>
+          <div class="sub-kpi-card">
+            <span class="sub-kpi-label">Withdrawals Today</span>
+            <span class="sub-kpi-val cb-tabular">{{ s.withdrawalsToday | money }}</span>
+          </div>
+        </section>
+
+        <!-- Analytics Grid: Chart + Top Accounts -->
+        <div class="analytics-grid">
+          <!-- Monthly Volume Chart -->
+          <section class="chart-card" aria-label="Monthly Flow Chart">
+            <div class="chart-card__header">
+              <div>
+                <h2 class="chart-card__title">Monthly Deposit vs Withdrawal Flow</h2>
+                <p class="chart-card__subtitle">Aggregated journal volumes (Current Year)</p>
+              </div>
+              <div class="chart-legend" aria-hidden="true">
+                <span class="legend-item"><span class="legend-dot dot-deposit"></span> Deposits</span>
+                <span class="legend-item"><span class="legend-dot dot-withdrawal"></span> Withdrawals</span>
+              </div>
+            </div>
+
+            <div class="chart-body" role="img" aria-label="Bar chart showing monthly deposits vs withdrawals">
+              @if (chartBars().length === 0) {
+                <div class="chart-empty">No transaction history recorded for this year.</div>
+              } @else {
+                <div class="bars-container">
+                  @for (bar of chartBars(); track bar.month) {
+                    <div class="bar-col">
+                      <div class="bar-pair">
+                        <div
+                          class="bar-fill bar-deposit"
+                          [style.height.%]="bar.depositPct"
+                          [title]="bar.monthName + ' Deposits: ₹' + bar.depositTotal"></div>
+                        <div
+                          class="bar-fill bar-withdrawal"
+                          [style.height.%]="bar.withdrawalPct"
+                          [title]="bar.monthName + ' Withdrawals: ₹' + bar.withdrawalTotal"></div>
+                      </div>
+                      <span class="bar-label">{{ bar.monthName }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- Top Accounts Table -->
+          <section class="top-accounts-card" aria-label="Top Transacting Accounts">
+            <div class="top-accounts-header">
+              <h2 class="chart-card__title">Top Accounts by Volume</h2>
+              <a routerLink="/admin/accounts" class="view-all-link">View all accounts &rarr;</a>
+            </div>
+
+            @if (topAccounts().length === 0) {
+              <p class="empty-note">No account volume data available.</p>
+            } @else {
+              <div class="table-wrap">
+                <table class="cb-table" aria-label="Top Accounts">
+                  <thead>
+                    <tr>
+                      <th scope="col" style="width: 44px">#</th>
+                      <th scope="col">Account</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col" class="text-right">Volume</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (acc of topAccounts(); track acc.accountId) {
+                      <tr>
+                        <td><span class="rank-badge">{{ acc.rank }}</span></td>
+                        <td><code class="ref-code">{{ acc.accountNumber }}</code></td>
+                        <td class="cell-truncate">{{ acc.customerName }}</td>
+                        <td class="text-right cb-tabular font-500">{{ acc.volume | money }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
         </div>
-
-        <div class="actions-list">
-          <article class="action-item">
-            <div class="action-item__icon">
-              <mat-icon>percent</mat-icon>
-            </div>
-            <div class="action-item__text">
-              <strong>Monthly Interest Calculation</strong>
-              <p>Execute Average Daily Balance accruals across active savings accounts</p>
-            </div>
-            <a mat-flat-button color="primary" routerLink="/admin/interest">
-              Run Job
-            </a>
-          </article>
-
-          <article class="action-item">
-            <div class="action-item__icon">
-              <mat-icon>policy</mat-icon>
-            </div>
-            <div class="action-item__text">
-              <strong>Security & Audit Log</strong>
-              <p>Inspect append-only administrative records and operator action logs</p>
-            </div>
-            <a mat-stroked-button routerLink="/admin/audit">
-              Inspect
-            </a>
-          </article>
-
-          <article class="action-item">
-            <div class="action-item__icon">
-              <mat-icon>search</mat-icon>
-            </div>
-            <div class="action-item__text">
-              <strong>Customer Search & KYC</strong>
-              <p>Lookup retail accounts, customer KYC profiles, and account states</p>
-            </div>
-            <a mat-stroked-button routerLink="/admin/customers">
-              Search
-            </a>
-          </article>
-        </div>
-      </section>
+      }
     </div>
   `,
   styles: [`
-    :host {
-      display: block;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: var(--cb-space-lg);
-      margin-bottom: var(--cb-space-xxl);
-    }
-
-    .admin-content {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: var(--cb-space-xl);
-
-      @media (max-width: 900px) {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .admin-card {
-      background: var(--cb-surface);
-      border-radius: var(--cb-radius-md);
-      padding: var(--cb-space-xl);
-      border: 1px solid var(--cb-border);
-      box-shadow: var(--cb-shadow-1);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .admin-card__header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: var(--cb-space-lg);
-      padding-bottom: var(--cb-space-sm);
-      border-bottom: 1px solid var(--cb-border);
-    }
-
-    .admin-card__title {
-      font-size: 18px;
-      font-weight: 480;
-      color: var(--cb-ink);
-      line-height: 1.2;
-    }
-
-    .admin-card__subtitle {
-      font-size: 13px;
-      color: var(--cb-ink-secondary);
-      margin-top: 2px;
-    }
-
-    .card-action-btn {
-      font-size: 13px;
-      display: inline-flex;
-      align-items: center;
-
-      mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-      }
-    }
-
-    // Health table
-    .metrics-table {
-      display: flex;
-      flex-direction: column;
-      gap: var(--cb-space-sm);
-    }
-
-    .metric-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--cb-space-md);
-      background: var(--cb-surface-tint);
-      border-radius: var(--cb-radius-sm);
-      border: 1px solid var(--cb-border);
-      gap: var(--cb-space-sm);
-    }
-
-    .metric-row__name {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-
-      strong {
-        font-size: 14px;
-        font-weight: 480;
-        color: var(--cb-ink);
-      }
-
-      span {
-        font-size: 12px;
-        color: var(--cb-ink-secondary);
-      }
-    }
-
-    .metric-row__value {
-      font-size: 14px;
-      font-weight: 480;
-      color: var(--cb-ink);
-    }
-
-    // Controls
-    .actions-list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--cb-space-md);
-    }
-
-    .action-item {
-      display: flex;
-      align-items: center;
-      gap: var(--cb-space-md);
-      padding: var(--cb-space-md);
-      background: var(--cb-surface-tint);
-      border-radius: var(--cb-radius-sm);
-      border: 1px solid var(--cb-border);
-    }
-
-    .action-item__icon {
-      width: 40px;
-      height: 40px;
-      border-radius: var(--cb-radius-full);
-      background: var(--cb-lavender);
-      color: var(--cb-primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-
-      mat-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
-      }
-    }
-
-    .action-item__text {
-      flex: 1;
-      min-width: 0;
-
-      strong {
-        display: block;
-        font-size: 14px;
-        font-weight: 480;
-        color: var(--cb-ink);
-      }
-
-      p {
-        font-size: 12px;
-        color: var(--cb-ink-secondary);
-        margin-top: 2px;
-      }
+    :host { display: block; }
+    .admin-dash-wrap { padding: var(--cb-space-lg) var(--cb-space-xl); max-width: 1400px; margin: 0 auto; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-md); }
+    .sub-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-xl); }
+    .sub-kpi-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md); padding: var(--cb-space-md); display: flex; flex-direction: column; gap: 4px; }
+    .sub-kpi-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .sub-kpi-val { font-size: 18px; font-weight: 600; color: var(--cb-ink); }
+    .text-success { color: var(--cb-success); }
+    .text-warning { color: #c87200; }
+    .text-muted { color: var(--cb-ink-secondary); }
+    .analytics-grid { display: grid; grid-template-columns: 3fr 2fr; gap: var(--cb-space-xl); align-items: start; }
+    .chart-card, .top-accounts-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-xl); box-shadow: var(--cb-shadow-1); }
+    .chart-card__header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--cb-space-lg); flex-wrap: wrap; gap: var(--cb-space-sm); }
+    .chart-card__title { font-size: 16px; font-weight: 600; color: var(--cb-ink); margin: 0; }
+    .chart-card__subtitle { font-size: 12px; color: var(--cb-ink-secondary); margin: 2px 0 0 0; }
+    .chart-legend { display: flex; gap: var(--cb-space-md); font-size: 12px; color: var(--cb-ink-secondary); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+    .dot-deposit { background: #5266eb; }
+    .dot-withdrawal { background: #94a3b8; }
+    .chart-body { height: 240px; display: flex; align-items: flex-end; padding-top: var(--cb-space-md); }
+    .chart-empty { width: 100%; text-align: center; color: var(--cb-ink-secondary); font-size: 13px; align-self: center; }
+    .bars-container { width: 100%; height: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
+    .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+    .bar-pair { width: 100%; height: calc(100% - 24px); display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+    .bar-fill { width: 45%; max-width: 14px; border-radius: 2px 2px 0 0; transition: height 0.3s ease; min-height: 2px; }
+    .bar-deposit { background: #5266eb; }
+    .bar-withdrawal { background: #94a3b8; }
+    .bar-label { font-size: 11px; color: var(--cb-ink-secondary); }
+    .top-accounts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--cb-space-md); }
+    .view-all-link { font-size: 12px; color: var(--cb-primary); text-decoration: none; font-weight: 500; }
+    .view-all-link:hover { text-decoration: underline; }
+    .table-wrap { overflow-x: auto; }
+    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--cb-radius-full); background: var(--cb-lavender); color: var(--cb-primary); font-size: 11px; font-weight: 600; }
+    .ref-code { font-size: 12px; font-family: monospace; background: var(--cb-canvas); padding: 2px 6px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
+    .cell-truncate { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+    .text-right { text-align: right; }
+    .font-500 { font-weight: 500; }
+    .empty-note { font-size: 13px; color: var(--cb-ink-secondary); }
+    @media (max-width: 1024px) {
+      .analytics-grid { grid-template-columns: 1fr; }
     }
   `],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminDashboardComponent {
-  readonly totalDeposits = signal(18450200.00);
-  readonly totalCustomers = signal('1,248');
-  readonly dailyVolume = signal(842500.00);
+export class AdminDashboardComponent implements OnInit {
+  private readonly adminService = inject(AdminService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly metrics = signal<SystemMetric[]>([
-    {
-      name: 'Double-Entry Invariant',
-      detail: 'Sum of all account balances equals 0.00',
-      value: 'OK',
-      status: 'ACTIVE',
-    },
-    {
-      name: 'Transaction Ledger Engine',
-      detail: 'Append-only ledger entries verified',
-      value: '100% Valid',
-      status: 'ACTIVE',
-    },
-    {
-      name: 'Monthly Interest Scheduler',
-      detail: 'Last run: 2026-11-01 (All accounts credited)',
-      value: 'Completed',
-      status: 'ACTIVE',
-    },
-    {
-      name: 'Audit Log Immutability',
-      detail: 'Trigger enforced — zero deletions or updates',
-      value: 'Enforced',
-      status: 'ACTIVE',
-    },
-  ]);
+  readonly loading = signal<boolean>(true);
+  readonly error = signal<string | null>(null);
+  readonly stats = signal<AdminStats | null>(null);
+  readonly monthlySummary = signal<MonthlySummaryItem[]>([]);
+  readonly topAccounts = signal<TopAccountItem[]>([]);
+
+  readonly chartBars = computed(() => {
+    const list = this.monthlySummary();
+    if (!list || list.length === 0) return [];
+    const maxVal = Math.max(
+      ...list.map(i => Math.max(Number(i.depositTotal) || 0, Number(i.withdrawalTotal) || 0)),
+      1
+    );
+
+    return list.map(item => ({
+      month: item.month,
+      monthName: MONTH_NAMES[item.month - 1] || `M${item.month}`,
+      depositTotal: item.depositTotal,
+      withdrawalTotal: item.withdrawalTotal,
+      depositPct: Math.max(Math.round(((Number(item.depositTotal) || 0) / maxVal) * 100), 2),
+      withdrawalPct: Math.max(Math.round(((Number(item.withdrawalTotal) || 0) / maxVal) * 100), 2),
+    }));
+  });
+
+  ngOnInit(): void {
+    this.loadData();
+  }
+
+  loadData(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    forkJoin({
+      stats: this.adminService.getStats(),
+      monthly: this.adminService.getMonthlySummary(),
+      top: this.adminService.getTopAccounts(5),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ stats, monthly, top }) => {
+          this.stats.set(stats);
+          this.monthlySummary.set(monthly);
+          this.topAccounts.set(top);
+          this.loading.set(false);
+        },
+        error: err => {
+          this.error.set(err.error?.message || err.message || 'Failed to load admin metrics');
+          this.loading.set(false);
+        },
+      });
+  }
 }

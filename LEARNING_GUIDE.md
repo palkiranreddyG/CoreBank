@@ -295,6 +295,33 @@ Module M9c completes the Customer Portal with auditable history reporting, perio
    - Profile updates (`PUT /api/v1/customers/me`) manage identity details while preserving immutable fields (such as login email, customer ID, and creation timestamp).
    - If a phone number is already registered by another customer, the backend responds with HTTP 409 Conflict. The UI catches this conflict and associates the error directly with the phone input control (`phoneConflict`) while presenting an inline alert banner. Success feedback is only displayed after HTTP 200 confirmation.
 
+---
+
+## 18. Module M10a — Admin Dashboard, Customer & Account Lifecycle Management
+
+Module M10a establishes the CoreBank Admin Portal, designed for bank operators, compliance officers, and system administrators:
+
+1. **Dense, Data-Forward Operational UI Design:**
+   - While the customer portal prioritizes generous spacing, onboarding guides, and consumer simplicity, the admin portal requires higher data density, fast tabular scanning, and prominent status flags.
+   - CoreBank adheres to Mercury design tokens with compact tables, monospace tabular numbers (`.cb-tabular`), immediate search debounce filtering, and high-visibility status chips (`ACTIVE`, `FROZEN`, `CLOSED`).
+
+2. **Real Operational Telemetry & Lightweight In-House Charts:**
+   - The admin dashboard aggregates real-time bank health via `/api/v1/admin/reports/stats`, displaying active vs. frozen accounts, total customer liabilities, and daily transaction throughput.
+   - To visualize monthly deposit vs. withdrawal volumes without importing bloated charting dependencies (e.g., Chart.js or D3 which add hundreds of kilobytes to initial bundles), CoreBank uses an in-house accessible inline SVG/CSS bar chart. This provides zero-dependency, responsive, and keyboard-accessible visual summaries well within Angular bundle budgets.
+
+3. **Input Debouncing & URL State Preservation:**
+   - Admin queries often scan thousands of records. Firing HTTP queries on every single keystroke floods the API and database.
+   - The admin search inputs utilize an RxJS Subject debounced by 300ms (`debounceTime(300)`). Searching updates the browser URL query params (`q`, `status`, `type`, `page`) so that administrators can refresh or share exact search links without resetting their active investigation.
+
+4. **Mandatory Audit Reasons for Administrative Overrides:**
+   - In banking systems, an administrator cannot arbitrarily freeze or close an account without accountability. Every administrative lifecycle action (`POST /api/v1/admin/accounts/{id}/freeze|unfreeze|close`) requires a non-empty `reason` payload (minimum 5 characters) that is recorded in immutable audit logs.
+   - The `AccountActionDialogComponent` enforces this requirement client-side and surfaces backend validation messages directly in the dialog.
+
+5. **Why Account Closure Requires Zero Balance & Is Irreversible:**
+   - In double-entry banking, closing an account with a non-zero balance would cause an un-backed disappearance or orphan liability in the general ledger. The backend rejects closure attempts on funded accounts with HTTP 422: `"Cannot close account with non-zero balance"`.
+   - Once closed, an account's state machine reaches a terminal state: no further deposits, withdrawals, or interest accruals can ever occur. The UI explicitly alerts administrators to this irreversibility with a high-contrast warning banner before the action can be confirmed.
+
+
 
 
 

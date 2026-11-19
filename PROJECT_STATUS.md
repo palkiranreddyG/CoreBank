@@ -28,7 +28,8 @@
 | **M9a**| **Customer Dashboard & Accounts** | Live dashboard, typed API client, account management, open account dialog, account detail | **VERIFIED** | 2026-11-18 |
 | **M9b**| **Payments (Deposit, Withdraw, Transfer)** | Single payments page, 3 tabs, Luhn destination check, idempotency retry, confirmation dialog, receipt | **VERIFIED** | 2026-11-18 |
 | **M9c**| **History, Statements & Profile** | Server-paginated history with URL sync, 366-day statements with print CSS, profile editing with 409 mapping | **VERIFIED** | 2026-11-19 |
-| **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
+| **M10a**| **Admin Dashboard & Management** | Admin KPI stats, monthly chart, top accounts, customer/account search, freeze/unfreeze/close dialogs | **VERIFIED** | 2026-11-19 |
+| **M10b**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
 | **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
@@ -299,9 +300,24 @@
 
 ---
 
+## 4f. Module M10a Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Typed Admin API Client: Strongly typed `AdminService` and models in `src/app/core/api/admin.models.ts` and `admin.service.ts` matching backend `com.corebank.admin` and `docs/openapi.json` contracts (`AdminStats`, `MonthlySummaryItem`, `TopAccountItem`, `AdminCustomerItem`, `AdminCustomerDetail`, `AdminCustomerAccountItem`, `AdminAccountItem`, `AdminPage<T>`).
+  - Admin Dashboard (`/admin/dashboard`): Replaced mock cards with live `forkJoin` API calls (`getStats`, `getMonthlySummary`, `getTopAccounts`). Displayed real KPI cards (customers, active/frozen/closed accounts, customer balance, transactions and deposits/withdrawals today), monthly summary comparison chart (deposits vs withdrawals per month via lightweight accessible inline SVG/CSS bars with percentage tooltips), and top accounts table with balances and masked numbers. Full loading skeletons and error state with retry.
+  - Customer Management (`/admin/customers` & `/admin/customers/:id`): Searchable table with 300ms debouncing, status filter, server-side pagination, and URL sync. Dedicated Customer Detail page displaying customer profile metadata (masked phone/email) and associated accounts table with quick links to account inspection.
+  - Account Management (`/admin/accounts`): Searchable table (by account number, customer name) with debouncing, type and status filters, server-side pagination, and URL sync. Protected SYSTEM accounts with warning badges and disabled actions. Row-level action buttons (Freeze, Unfreeze, Close).
+  - Lifecycle Action Dialog (`AccountActionDialogComponent`): Dedicated modal confirming Freeze, Unfreeze, or Close. Requires explanatory reason (minimum 5 characters). Explicitly warns that account closure is irreversible. Propagates backend HTTP 422 errors (e.g. non-zero balance on close, invalid lifecycle transition) directly into an inline alert banner. Refreshes data on success and emits toast notification.
+  - Role-Based Admin Shell: Admin shell header and navigation using signed-in administrator credentials from `AuthService`.
+- **Automated Verification:**
+  - Production build (`npm run build`) succeeded with 0 errors and 0 warnings (initial total: 424.37 kB vs 500 kB budget; all component styles within 4 kB budget).
+  - Vitest test suite (`npm test`) passes 37/37 test suites and 194/194 tests (including 33 new M10a tests across `admin.service`, `admin-dashboard`, `admin-customers`, `admin-customer-detail`, `admin-accounts`, and `account-action-dialog`) in single-run mode.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M9c components, migrations, and integration tests pass with 100% success. Customer portal complete. Backend is frozen.
+*None.* All M0 through M10a components, migrations, and integration tests pass with 100% success. Admin portal dashboard, customer and account management verified. Backend is frozen.
 
 ---
 
