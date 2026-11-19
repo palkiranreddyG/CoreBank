@@ -27,6 +27,7 @@
 | **M8b**| **Customer Auth & Plumbing** | Auth plumbing, in-memory tokens, refresh cookie, single-flight 401, guards, login & register forms | **VERIFIED** | 2026-11-16 |
 | **M9a**| **Customer Dashboard & Accounts** | Live dashboard, typed API client, account management, open account dialog, account detail | **VERIFIED** | 2026-11-18 |
 | **M9b**| **Payments (Deposit, Withdraw, Transfer)** | Single payments page, 3 tabs, Luhn destination check, idempotency retry, confirmation dialog, receipt | **VERIFIED** | 2026-11-18 |
+| **M9c**| **History, Statements & Profile** | Server-paginated history with URL sync, 366-day statements with print CSS, profile editing with 409 mapping | **VERIFIED** | 2026-11-19 |
 | **M10**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
@@ -283,9 +284,24 @@
 
 ---
 
+## 4e. Module M9c Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Typed API Service Extensions: Extended `AccountsService` with `getTransactions(accountId, query)` supporting server-side pagination, sorting, date ranges, and transaction type filters, and `getStatement(accountId, from, to, page, size)`.
+  - Transaction History (`/app/history`): Account selector, server-side pagination (default 20), sort asc/desc, date range and type filters (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`, `INTEREST`), two-way sync with URL query string (`?accountId=&page=&size=&sort=&from=&to=&type=`). Desktop data table and mobile stacked cards (390px responsive) with directional indicators (`+`/`−`, `CR`/`DR`).
+  - Statements (`/app/statements`): Account selector and date range enforcing maximum 366-day span in UI; displays opening balance, closing balance, period total debits/credits, and entry list with running balance taken directly from API (no client recomputation); "@media print" CSS for print / Save as PDF.
+  - Customer Profile (`/app/profile`): View and update `fullName`, `phone`, and `address` via `GET`/`PUT /api/v1/customers/me`; read-only email, status, and member since; backend `fieldErrors` and HTTP 409 conflict mapping for duplicate phones; success toast notification strictly after backend 200 response.
+  - Resilience & States: Full loading skeleton, empty, and error-with-retry states across all three views; component styles within 4 kB budget.
+- **Automated Verification:**
+  - Production build (`npm run build`) succeeded with 0 errors and 0 warnings (initial bundle: 420.54 kB raw / 96.76 kB transfer).
+  - Vitest test suite (`npm test`) passes 31/31 test suites and 161/161 tests (including 25 new M9c unit tests) in single-run mode.
+  - Customer Portal completely executed.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M9b components, migrations, and integration tests pass with 100% success. Backend is frozen.
+*None.* All M0 through M9c components, migrations, and integration tests pass with 100% success. Customer portal complete. Backend is frozen.
 
 ---
 

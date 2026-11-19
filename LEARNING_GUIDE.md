@@ -271,6 +271,31 @@ Module M9b implements customer payment workflows (cash deposit simulation, withd
    - To provide immediate form feedback without extraneous network hops, the transfer form validates the 12th digit of the destination account using the standard **Luhn checksum algorithm** matching the backend `LuhnUtils`.
    - The UI enforces that source and destination accounts differ. In strict compliance with Indian banking privacy standards, there is no unauthenticated counterparty lookup endpoint, and recipient personal names or identities are never exposed in the client UI.
 
+---
+
+## 17. Module M9c — Transaction History, Statements & Profile Architecture
+
+Module M9c completes the Customer Portal with auditable history reporting, periodic statements, and profile management:
+
+1. **Server-Side Pagination & URL State Synchronization:**
+   - Bank transaction volumes can reach millions of rows. Client-side array slicing degrades memory and performance.
+   - CoreBank executes pagination server-side (`/api/v1/accounts/{id}/transactions?page=&size=&sort=&from=&to=&type=`).
+   - All filter parameters (account ID, dates, transaction type, sort direction, page) are mirrored into the browser URL query string using `router.navigate([], { queryParams, replaceUrl: true })`. This enables users to share links, refresh their view, and use browser back/forward buttons without losing filter context.
+
+2. **Why Running Balances Come Strictly from the API (No Client Recomputation):**
+   - In double-entry accounting, calculating running balances on the client is fundamentally flawed when statements are paginated. A client looking at page 2 cannot know the running balance without reading the entire historical journal from account opening.
+   - The CoreBank backend calculates running balances inside PostgreSQL using SQL window functions (`SUM(...) OVER (PARTITION BY account_id ORDER BY posted_at, entry_id)`) across the complete ledger history before slicing by date or page.
+   - The frontend renders `entry.runningBalance` directly as supplied by the API, guaranteeing exact mathematical parity between the displayed statement and immutable ledger entries.
+
+3. **Statement Date Constraints & Native Print Styling:**
+   - Regulations and performance boundaries require bounding periodic statements (enforced max 366 days in the UI and backend).
+   - Rather than bundling heavy PDF rendering libraries, CoreBank implements an accessible `@media print` stylesheet. When the user clicks "Print / Save as PDF", UI controls, navigation drawers, and pagination controls are stripped out, rendering an official, high-resolution bank statement layout ready for PDF generation or physical printing.
+
+4. **Profile Form Security & 409 Conflict Handling:**
+   - Profile updates (`PUT /api/v1/customers/me`) manage identity details while preserving immutable fields (such as login email, customer ID, and creation timestamp).
+   - If a phone number is already registered by another customer, the backend responds with HTTP 409 Conflict. The UI catches this conflict and associates the error directly with the phone input control (`phoneConflict`) while presenting an inline alert banner. Success feedback is only displayed after HTTP 200 confirmation.
+
+
 
 
 

@@ -560,7 +560,74 @@ body {
 
 
 
-// ── 8. Material component overrides ─────────────────────────
+// ── Shared History / Statement / Profile styles ──────────────
+.type-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+
+  &--deposit   { background: var(--cb-success-bg); color: var(--cb-success); }
+  &--withdrawal { background: var(--cb-error-bg); color: var(--cb-error); }
+  &--transfer  { background: var(--cb-lavender); color: var(--cb-primary); }
+  &--interest  { background: var(--cb-warning-bg); color: #7a4600; }
+}
+
+.tx-amount--cr { color: var(--cb-success); font-weight: 500; }
+.tx-amount--dr { color: var(--cb-ink); font-weight: 500; }
+
+// ── Shared form field styles for profile / payments ──────────
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cb-ink);
+}
+
+.form-input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-canvas);
+  color: var(--cb-ink);
+  font-size: 14px;
+  transition: border-color 0.15s;
+
+  &:focus {
+    outline: none;
+    border-color: var(--cb-primary);
+  }
+
+  &--invalid {
+    border-color: var(--cb-error);
+  }
+}
+
+.form-error {
+  font-size: 12px;
+  color: var(--cb-error);
+}
+
+.required-indicator {
+  color: var(--cb-error);
+  margin-left: 2px;
+}
+
+.btn-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+
 // Override Material defaults to match Mercury design
 
 // Buttons

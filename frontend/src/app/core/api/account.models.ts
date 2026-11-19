@@ -75,3 +75,56 @@ export interface TransferResponse {
 
 export type PaymentResult = TransactionResponse | TransferResponse;
 
+export interface TransactionQuery {
+  page?: number;
+  size?: number;
+  sort?: string;
+  from?: string;
+  to?: string;
+  type?: string;
+}
+
+export interface TransactionPage {
+  content: TransactionItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  items?: TransactionItem[];
+  transactions?: TransactionItem[];
+}
+
+export interface StatementAccountSummary {
+  accountNumber: string;
+  type: string;
+  number?: string;
+  maskedAccountNumber?: string;
+}
+
+export interface StatementEntry {
+  lineNumber: number;
+  postedAt: string;
+  reference: string;
+  description: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+  rowNumber?: number;
+  line?: number;
+}
+
+export interface StatementResponse {
+  account: StatementAccountSummary;
+  from: string;
+  to: string;
+  openingBalance: number;
+  closingBalance: number;
+  totalDebits: number;
+  totalCredits: number;
+  entries: StatementEntry[];
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+}
+

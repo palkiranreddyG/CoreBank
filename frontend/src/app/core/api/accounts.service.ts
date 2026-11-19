@@ -1,7 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, catchError, throwError } from 'rxjs';
-import { Account, CreateAccountRequest, TransactionItem } from './account.models';
+import { Account, CreateAccountRequest, TransactionItem, TransactionQuery, TransactionPage, StatementResponse } from './account.models';
 
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
@@ -59,6 +59,24 @@ export class AccountsService {
 
   getMiniStatement(accountId: number): Observable<TransactionItem[]> {
     return this.http.get<TransactionItem[]>(`${this.baseUrl}/${accountId}/mini-statement`);
+  }
+
+  getTransactions(accountId: number, query: TransactionQuery = {}): Observable<TransactionPage> {
+    let params = new HttpParams();
+    if (query.page !== undefined) params = params.set('page', String(query.page));
+    if (query.size !== undefined) params = params.set('size', String(query.size));
+    if (query.sort) params = params.set('sort', query.sort);
+    if (query.from) params = params.set('from', query.from);
+    if (query.to) params = params.set('to', query.to);
+    if (query.type) params = params.set('type', query.type);
+    return this.http.get<TransactionPage>(`${this.baseUrl}/${accountId}/transactions`, { params });
+  }
+
+  getStatement(accountId: number, from: string, to: string, page?: number, size?: number): Observable<StatementResponse> {
+    let params = new HttpParams().set('from', from).set('to', to);
+    if (page !== undefined) params = params.set('page', String(page));
+    if (size !== undefined) params = params.set('size', String(size));
+    return this.http.get<StatementResponse>(`${this.baseUrl}/${accountId}/statement`, { params });
   }
 
   setAccounts(accounts: Account[]): void {
