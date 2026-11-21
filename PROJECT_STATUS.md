@@ -382,7 +382,7 @@
 
 ## 5. Known Issues
 
-*None.* All M0 through M12a components verified. M12b scripts and runbooks authored; cloud deployment has NOT been executed pending cost approval. Backend remains frozen.
+*None.* All M0 through M12a components verified. M12b scripts and runbooks authored; cloud deployment has NOT been executed pending cost approval. Security CI workflow jobs are configured as non-blocking reports (CodeQL requires a public repository or GitHub Advanced Security). Backend remains frozen.
 
 ---
 

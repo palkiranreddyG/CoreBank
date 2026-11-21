@@ -158,6 +158,9 @@ CoreBank enforces quality and security gates on every push and pull request to `
 | **Security Analysis** | `security.yml` | Push, PR & Weekly cron | Non-blocking security scans: Aqua Trivy filesystem scan, OWASP Dependency-Check, GitHub Dependency Review, and CodeQL static analysis. |
 | **Docker Build** | `docker.yml` | Push & PR (`Dockerfile`, compose, source) | Validates multi-stage Docker builds for backend and frontend using Buildx without pushing images. |
 
+> [!NOTE]
+> CodeQL needs a public repository or GitHub Advanced Security; security jobs are non-blocking reports.
+
 
 
 ---
