@@ -159,3 +159,25 @@ CoreBank enforces quality and security gates on every push and pull request to `
 | **Docker Build** | `docker.yml` | Push & PR (`Dockerfile`, compose, source) | Validates multi-stage Docker builds for backend and frontend using Buildx without pushing images. |
 
 
+
+---
+
+## 9. AWS Cloud Deployment Runbook & Scripts (Module M12b)
+
+CoreBank provides an automated, cost-conscious AWS deployment topology located in `infrastructure/aws/` and documented in `docs/aws/RUNBOOK.md`.
+
+### Architecture Overview
+- **Unified Domain Edge:** Amazon CloudFront serves both static assets (from a private S3 bucket using Origin Access Control) and dynamic API requests (`/api/*` and `/actuator/*` routed to an EC2 backend origin). This eliminates CORS complexity and guarantees `SameSite=Strict` `HttpOnly` refresh token cookies operate reliably.
+- **Backend Compute:** A single `t4g.small` (ARM64 Graviton2) Amazon Linux 2023 EC2 instance in `ap-south-1a`. Ingress to port 8080 is restricted strictly to the CloudFront Origin-Facing Managed Prefix List (`com.amazonaws.global.cloudfront.origin-facing`).
+- **Database:** Amazon RDS PostgreSQL 17 (`db.t4g.micro`, 20 GiB gp3 encrypted storage, 7-day backups) located in isolated private subnets across two Availability Zones (`ap-south-1a`, `ap-south-1b`). Security groups allow port 5432 ingress solely from the backend security group.
+- **Secrets Management:** AWS Secrets Manager stores database credentials (`corebank/prod/db-credentials`) and application secrets (`corebank/prod/app-secrets`). No credentials or keys are hardcoded or tracked in Git.
+
+### Automation Scripts (`infrastructure/aws/`)
+Every script includes `-WhatIf` / dry-run support and enforces interactive `CONFIRM` prompts before any billable AWS resources are provisioned:
+- `create-network-and-db.ps1`: Creates the VPC, subnets, route tables, security groups, and RDS PostgreSQL database.
+- `create-secrets.ps1`: Dynamically generates high-entropy passwords in volatile memory and registers them in AWS Secrets Manager.
+- `deploy-backend.ps1`: Builds the Spring Boot production JAR, securely transfers it to EC2, and restarts the systemd service.
+- `deploy-frontend.ps1`: Compiles the Angular production bundle, synchronizes to S3 with fine-grained cache directives (`no-cache` for `index.html`, 1-year immutable for fingerprinted bundles), and triggers CloudFront cache invalidation.
+- `teardown.ps1`: Completely tears down all cloud resources to ensure $0.00 ongoing charges.
+
+For comprehensive step-by-step instructions and budget estimates, consult [docs/aws/RUNBOOK.md](file:///c:/Incedo%20Project/CoreBank/docs/aws/RUNBOOK.md).

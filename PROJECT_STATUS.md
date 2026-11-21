@@ -3,7 +3,7 @@
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
 **Current Date:** 2026-11-21  
-**Active Milestone:** Module M12a — Containerisation & CI VERIFIED  
+**Active Milestone:** Module M12b — AWS Runbook & Scripts WRITTEN (Deployment NOT yet verified)  
 
 ---
 
@@ -32,7 +32,7 @@
 | **M10b**| **Admin Reports & Audit** | Transactions inspector, monthly interest reports/rates/run, audit log details, reconciliation check | **VERIFIED** | 2026-11-21 |
 | **M11**| **Integration Verification (Gate G2)** | Full backend/frontend verification, end-to-end flows, a11y & mobile 390px sweep, reconciliation invariant proof | **VERIFIED (GATE G2 CLOSED)** | 2026-11-21 |
 | **M12a**| **Containerisation & CI** | Multi-stage Dockerfiles, non-root runtimes, Docker Compose, GitHub Actions CI workflows | **VERIFIED** | 2026-11-21 |
-| **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
+| **M12b**| **AWS Runbook & Scripts** | Cost-conscious AWS runbook (ap-south-1), CloudFront OAC + EC2 + RDS, automation scripts with dry-run & CONFIRM safeguards | **SCRIPTS WRITTEN (NOT DEPLOYED)** | 2026-11-21 |
 | **M13**| Operational Handover | Final documentation review, runbooks, learning guide completion | Not Started | — |
 
 ---
@@ -364,9 +364,25 @@
 
 ---
 
+## 4j. Module M12b Execution Record
+
+- **Scope & Implementation:**
+  - AWS Deployment Runbook (`docs/aws/RUNBOOK.md`): Detailed numbered operations guide for region `ap-south-1` (Mumbai). Includes exact `aws` CLI commands clearly designated "run by the user after cost approval", expected JSON outputs, rollback procedures, CloudWatch alarms (5xx, CPU, RDS connections), cost saving guide (stopping EC2/RDS during non-working hours to save up to 70%), complete teardown instructions, and estimated monthly cost breakdown ($32.50–$34/mo continuous vs $12–$15/mo stopped, labeled as estimates).
+  - Automation Scripts (`infrastructure/aws/*.ps1`):
+    - `create-network-and-db.ps1`: VPC, subnets (1 public, 2 private across AZs), route tables, prefix list security groups (backend 8080 from CloudFront managed prefix list only; RDS 5432 from backend SG only), and RDS PostgreSQL 17 (`db.t4g.micro`, 20 GiB gp3 encrypted, 7-day backups).
+    - `create-secrets.ps1`: Generates 32-character high-entropy credentials and a 256-bit hex JWT secret in volatile memory; creates KMS-encrypted secrets in AWS Secrets Manager (`corebank/prod/db-credentials` and `corebank/prod/app-secrets`).
+    - `deploy-backend.ps1`: Builds Spring Boot production JAR (`mvnw clean package -DskipTests`), transfers to EC2 via SCP/SSM, and restarts systemd service `corebank`.
+    - `deploy-frontend.ps1`: Builds Angular 21 bundle (`npm run build`), synchronizes assets to private S3 with cache controls (`no-cache` for `index.html`, 1-year immutable for fingerprinted bundles), and invalidates CloudFront cache.
+    - `teardown.ps1`: Idempotent destruction script requiring explicit confirmation string `DESTROY-COREBANK-AWS` to tear down all AWS resources and return ongoing costs to $0.00.
+    - Safety & Cost Controls: All scripts support `-WhatIf` / dry-run mode, print resource plans before execution, and require interactive user `CONFIRM` input before incurring AWS billing charges. Zero hardcoded account IDs, access keys, or passwords.
+  - Database Migration Architecture (`infrastructure/aws/run-migrations.md`): Documents the dual-credential model where Flyway runs as `corebank_owner` at backend startup and runtime queries execute as `corebank_app` with `DELETE` revoked.
+  - Deployment Status: **Scripts and documentation generated only. No AWS resources deployed, no cloud commands executed, and ~/.aws never accessed.**
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M12a components, container configurations, and CI workflows verified. Backend remains frozen.
+*None.* All M0 through M12a components verified. M12b scripts and runbooks authored; cloud deployment has NOT been executed pending cost approval. Backend remains frozen.
 
 ---
 

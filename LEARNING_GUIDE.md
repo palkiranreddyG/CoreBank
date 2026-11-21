@@ -421,3 +421,31 @@ Module M12a packages the backend and frontend into production-grade container im
      - **Frontend CI (`ci-frontend.yml`):** Validates Node 22 builds, TypeScript compilation, and executes Zoneless Vitest unit tests in single-run mode.
      - **Security Pipeline (`security.yml`):** Continuously scans codebases for vulnerabilities using Aqua Trivy (filesystem CVE scanner), OWASP Dependency-Check (known CVEs in Maven dependencies), GitHub Dependency Review (PR dependency drift), and CodeQL static analysis.
      - **Docker Pipeline (`docker.yml`):** Validates that backend and frontend multi-stage container builds succeed across build contexts without pushing artifacts prematurely.
+
+
+---
+
+## 22. Module M12b — Cloud Infrastructure, Edge Routing, and Defense-in-Depth Provisioning
+
+Module M12b establishes the operational runbook and automation scripts for deploying CoreBank to AWS in a cost-effective, highly secure topology:
+
+1. **Unified Edge Routing & Origin Access Control (OAC):**
+   - Traditional cloud deployments often deploy frontend web applications and backend APIs on separate hostnames (e.g., `app.example.com` and `api.example.com`), creating Cross-Origin Resource Sharing (CORS) friction and requiring relaxed cookie attributes (`SameSite=None`), which heightens CSRF vulnerabilities.
+   - CoreBank resolves this by routing all ingress through a single CloudFront distribution. Static requests (`/*`) route to a private S3 bucket via Origin Access Control (OAC), while API requests (`/api/*` and `/actuator/*`) route to the backend compute origin. Because the SPA and API share the exact same domain, cookies maintain the strictest security posture (`SameSite=Strict`, `HttpOnly`), and CORS preflight latency is eliminated entirely.
+
+2. **Managed Prefix List Ingress Protection:**
+   - Deploying backend compute directly into a private subnet with a standard AWS NAT Gateway adds ~$33/month in baseline operational expenses.
+   - To achieve enterprise-grade security within a lean budget (~$33/month total), CoreBank places the backend EC2 instance in a public subnet with an auto-assigned public IP, but restricts inbound port 8080 strictly to the AWS CloudFront Origin-Facing Managed Prefix List (`com.amazonaws.global.cloudfront.origin-facing`). Any direct request from the internet attempting to reach port 8080 directly is dropped by the AWS hypervisor before reaching the operating system.
+
+3. **Multi-Subnet Private Database Architecture:**
+   - The relational database (Amazon RDS PostgreSQL) is placed in private subnets across two distinct Availability Zones with public accessibility disabled (`--no-publicly-accessible`).
+   - The RDS Security Group strictly restricts port 5432 ingress to the backend EC2 Security Group. No external connections can reach the database directly; all access is mediated through the application layer or an authorized bastion session.
+
+4. **KMS-Encrypted Secrets Management & IAM Least Privilege:**
+   - In production environments, credentials, API keys, and signing tokens must never be persisted in version control or baked into machine images (AMIs).
+   - CoreBank uses AWS Secrets Manager encrypted with AWS KMS. The EC2 instance assumes an IAM Instance Profile granting read-only access strictly to `arn:aws:secretsmanager:ap-south-1:*:secret:corebank/prod/*`. Passwords are dynamically fetched into volatile memory at application boot and injected into Spring Boot properties.
+
+5. **Operational Safeguards in Infrastructure-as-Code:**
+   - Infrastructure automation scripts in `infrastructure/aws/` enforce fail-safe governance:
+     - Every script supports `-WhatIf` / dry-run execution to inspect planned changes without spending money or altering state.
+     - Destructive operations require explicit, typed confirmation strings (`DESTROY-COREBANK-AWS` for teardown, `CONFIRM` for resource provisioning), preventing accidental cloud resource deletion or unexpected billing charges.

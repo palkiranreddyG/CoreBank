@@ -122,3 +122,42 @@ All API responses (`/api/**`) include defensive HTTP headers:
 1. **Distributed Rate Limiting:** The current rate limiter is an in-memory sliding window per JVM. In a multi-node horizontal deployment, an external distributed token bucket (e.g., Redis or Cloud WAF) should be placed in front of authentication endpoints.
 2. **Reverse Proxy Configuration:** When deploying behind an ALB or reverse proxy, set `TRUST_PROXY=true` and configure the proxy to strip client-supplied `X-Forwarded-For` headers.
 3. **Database Credentials:** In cloud environments (e.g., AWS ECS/EKS, GCP Cloud Run), secrets should be mounted via secret managers (AWS Secrets Manager / HashiCorp Vault) rather than static environment files.
+
+
+---
+
+## 8. AWS Cloud Infrastructure Security Controls (Module M12b)
+
+The cloud deployment topology on AWS implements multi-layered perimeter defense and least-privilege identity access management:
+
+### 8.1 Network Perimeter & Access Control
+- **Unified Edge & Origin Access Control (OAC):**
+  - Static frontend assets reside in a private S3 bucket with all public access blocked (`BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy`, `RestrictPublicBuckets`).
+  - Access is granted exclusively to Amazon CloudFront using Origin Access Control (OAC) with condition `AWS:SourceArn` matching the CloudFront distribution ARN.
+  - SPA and backend API endpoints (`/api/*`, `/actuator/*`) share the CloudFront edge domain, eliminating CORS attack surfaces and ensuring cookies remain first-party (`SameSite=Strict`).
+- **CloudFront Managed Prefix List Restriction:**
+  - The EC2 backend instance resides in a public subnet to avoid high-cost NAT Gateways, but its Security Group drops all direct ingress on port 8080 from the public internet.
+  - Ingress on port 8080 is restricted strictly to the AWS CloudFront Origin-Facing Managed Prefix List (`com.amazonaws.global.cloudfront.origin-facing`). Requests bypassing CloudFront are dropped at the packet filter level.
+- **RDS Isolation & Private Subnets:**
+  - The Amazon RDS PostgreSQL database resides in private subnets across two Availability Zones (`ap-south-1a`, `ap-south-1b`) with `--no-publicly-accessible`.
+  - The RDS Security Group allows inbound port 5432 exclusively from the backend EC2 Security Group.
+
+### 8.2 Identity, Secrets & Privilege Boundaries
+- **AWS Secrets Manager Integration:**
+  - Database credentials (`corebank/prod/db-credentials`) and application secrets (`corebank/prod/app-secrets`) are stored in AWS Secrets Manager, encrypted with AWS KMS.
+  - Secrets are retrieved at EC2 boot time by an IAM Instance Profile restricted to `secretsmanager:GetSecretValue` on `arn:aws:secretsmanager:ap-south-1:*:secret:corebank/prod/*`.
+  - Zero credentials or API keys exist in git or disk-persisted configuration files.
+- **Dual-Credential Database Access:**
+  - In RDS, schema migrations are executed by `corebank_owner` (possessing DDL privileges).
+  - Runtime application queries operate exclusively under `corebank_app` (possessing DML `SELECT`, `INSERT`, `UPDATE`; `DELETE` revoked).
+
+### 8.3 Residual Risks & Production Hardening Roadmap
+1. **CloudFront-to-EC2 Hop Encryption (Transport Security):**
+   - *Current Implementation:* CloudFront terminates client TLS using the default `*.cloudfront.net` certificate and forwards requests to EC2 over HTTP port 8080, protected by the CloudFront managed prefix list.
+   - *Production Roadmap:* Provision a custom domain (e.g., `bank.example.com`), attach an ACM certificate in `us-east-1` for CloudFront, place an Application Load Balancer (ALB) with an ACM certificate in front of EC2, and configure origin protocol policy to `HTTPS Only`.
+2. **Single-AZ vs Multi-AZ Database Redundancy:**
+   - *Current Implementation:* Single-AZ `db.t4g.micro` with automated 7-day backups and Point-In-Time Recovery (PITR) to maintain minimal development expenditure.
+   - *Production Roadmap:* Enable RDS Multi-AZ replication with synchronous standby failover for zero-downtime availability.
+3. **Web Application Firewall (WAF) & Rate Limiting:**
+   - *Current Implementation:* Built-in in-memory sliding window rate limiter on auth routes (10 req/min/IP).
+   - *Production Roadmap:* Attach AWS WAF to CloudFront with AWS Managed Rules (Core Rule Set, SQL Injection, Known Bad Inputs) and edge rate-based throttling rules.
