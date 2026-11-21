@@ -29,7 +29,7 @@
 | **M9b**| **Payments (Deposit, Withdraw, Transfer)** | Single payments page, 3 tabs, Luhn destination check, idempotency retry, confirmation dialog, receipt | **VERIFIED** | 2026-11-18 |
 | **M9c**| **History, Statements & Profile** | Server-paginated history with URL sync, 366-day statements with print CSS, profile editing with 409 mapping | **VERIFIED** | 2026-11-19 |
 | **M10a**| **Admin Dashboard & Management** | Admin KPI stats, monthly chart, top accounts, customer/account search, freeze/unfreeze/close dialogs | **VERIFIED** | 2026-11-19 |
-| **M10b**| Audit & Compliance | Security audit logging, administrative override tracking | Not Started | — |
+| **M10b**| **Admin Reports & Audit** | Transactions inspector, monthly interest reports/rates/run, audit log details, reconciliation check | **VERIFIED** | 2026-11-21 |
 | **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
 | **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
@@ -315,9 +315,27 @@
 
 ---
 
+## 4g. Module M10b Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Admin Transactions Inspector (`/admin/transactions`): Server-side paginated transaction table with filters (`accountNumber` with debouncing, `type`, `from`, `to` dates) synced to URL query params. Displays transaction timestamps, references, colored/signed directional amounts, and masked source/destination accounts. Loading skeletons, empty, and error states.
+  - Interest Management (`/admin/interest`):
+    - Current Rate & Configuration: Tabbed interface displaying active annual rate and effective date, historical rates table, and "Set New Rate" form validated client-side (rate 0–100, effective date today or later) calling `GET`/`POST /api/v1/admin/interest/config`.
+    - Monthly Run: "Run interest for month" action restricted to past months only (`< currentMonth()`), prompting confirmation via `ConfirmDialogComponent` before executing `POST /api/v1/admin/interest/run`. Summarizes run metrics (processed, credited, skipped, failed, total interest amount).
+    - Explanatory Guidance: Clear in-page explanation of the Average Daily Balance (ADB) calculation method, month-end single rounding, and idempotent safe re-run semantics (already credited accounts skipped).
+    - Monthly Report: Historical monthly interest report from `GET /api/v1/admin/reports/interest?month=yyyy-MM` detailing per-account average daily balances, applied rates, interest amounts, status chips, failure reasons, and period summary totals.
+  - Audit Log Explorer (`/admin/audit`): Paginated append-only audit trail from `GET /api/v1/admin/audit` ordered newest-first with debounced actor user ID, action name, and date range filters synced to URL. Multi-template expandable row pattern displaying formatted JSON details, correlation IDs, and accessible toggle buttons with `aria-expanded`.
+  - Double-Entry Ledger Reconciliation (`/admin/reconciliation`): One-click verification calling `GET /api/v1/admin/reconciliation`. Prominent green "All Checks Passed" (OK) or red "Mismatches Detected" (MISMATCH) status banner showing counts of accounts and transactions verified, itemized mismatch descriptions, and execution timestamp. Explains the double-entry invariant proof.
+  - Admin Portal Complete: Both M10a and M10b operational views fully integrated under `/admin` routes with role-guarded protection (`ADMIN`).
+- **Automated Verification:**
+  - Production build (`npm run build`) succeeded with 0 errors and 0 warnings (initial total: 440.05 kB vs 500 kB budget; all component styles within budget).
+  - Vitest test suite (`npm test`) passes 41/41 test suites and 227/227 tests in single-run mode (including 33 new M10b tests across `admin-transactions`, `admin-interest`, `admin-audit`, `admin-reconciliation`, and extended `admin.service.spec.ts`).
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M10a components, migrations, and integration tests pass with 100% success. Admin portal dashboard, customer and account management verified. Backend is frozen.
+*None.* All M0 through M10b components, migrations, and integration tests pass with 100% success. Customer Portal and Admin Portal are completely executed and verified. Backend remains frozen.
 
 ---
 

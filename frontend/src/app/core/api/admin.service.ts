@@ -10,6 +10,14 @@ import {
   AdminAccountItem,
   AdminPage,
   AdminAccountResponse,
+  AdminTransactionItem,
+  InterestReportResponse,
+  InterestConfigResponse,
+  SetInterestConfigRequest,
+  RunInterestRequest,
+  InterestRunResult,
+  AdminAuditItem,
+  ReconciliationResponse,
 } from './admin.models';
 
 @Injectable({ providedIn: 'root' })
@@ -69,5 +77,47 @@ export class AdminService {
 
   closeAccount(id: number, reason: string): Observable<AdminAccountResponse> {
     return this.http.post<AdminAccountResponse>(`${this.baseUrl}/accounts/${id}/close`, { reason });
+  }
+
+  getTransactions(query: { from?: string; to?: string; type?: string; accountNumber?: string; page?: number; size?: number } = {}): Observable<AdminPage<AdminTransactionItem>> {
+    let params = new HttpParams();
+    if (query.from) params = params.set('from', query.from);
+    if (query.to) params = params.set('to', query.to);
+    if (query.type && query.type !== 'ALL') params = params.set('type', query.type);
+    if (query.accountNumber) params = params.set('accountNumber', query.accountNumber);
+    if (query.page !== undefined) params = params.set('page', String(query.page));
+    if (query.size !== undefined) params = params.set('size', String(query.size));
+    return this.http.get<AdminPage<AdminTransactionItem>>(`${this.baseUrl}/transactions`, { params });
+  }
+
+  getInterestReport(month: string): Observable<InterestReportResponse> {
+    return this.http.get<InterestReportResponse>(`${this.baseUrl}/reports/interest`, { params: new HttpParams().set('month', month) });
+  }
+
+  getInterestConfigs(): Observable<InterestConfigResponse[]> {
+    return this.http.get<InterestConfigResponse[]>(`${this.baseUrl}/interest/config`);
+  }
+
+  setInterestConfig(request: SetInterestConfigRequest): Observable<InterestConfigResponse> {
+    return this.http.post<InterestConfigResponse>(`${this.baseUrl}/interest/config`, request);
+  }
+
+  runInterest(request: RunInterestRequest): Observable<InterestRunResult> {
+    return this.http.post<InterestRunResult>(`${this.baseUrl}/interest/run`, request);
+  }
+
+  getAuditLogs(query: { actor?: number; action?: string; from?: string; to?: string; page?: number; size?: number } = {}): Observable<AdminPage<AdminAuditItem>> {
+    let params = new HttpParams();
+    if (query.actor) params = params.set('actor', String(query.actor));
+    if (query.action) params = params.set('action', query.action);
+    if (query.from) params = params.set('from', query.from);
+    if (query.to) params = params.set('to', query.to);
+    if (query.page !== undefined) params = params.set('page', String(query.page));
+    if (query.size !== undefined) params = params.set('size', String(query.size));
+    return this.http.get<AdminPage<AdminAuditItem>>(`${this.baseUrl}/audit`, { params });
+  }
+
+  runReconciliation(): Observable<ReconciliationResponse> {
+    return this.http.get<ReconciliationResponse>(`${this.baseUrl}/reconciliation`);
   }
 }

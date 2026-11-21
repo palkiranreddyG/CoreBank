@@ -321,6 +321,33 @@ Module M10a establishes the CoreBank Admin Portal, designed for bank operators, 
    - In double-entry banking, closing an account with a non-zero balance would cause an un-backed disappearance or orphan liability in the general ledger. The backend rejects closure attempts on funded accounts with HTTP 422: `"Cannot close account with non-zero balance"`.
    - Once closed, an account's state machine reaches a terminal state: no further deposits, withdrawals, or interest accruals can ever occur. The UI explicitly alerts administrators to this irreversibility with a high-contrast warning banner before the action can be confirmed.
 
+---
+
+## 19. Module M10b — Admin Reporting, Interest Engine, Audit Trail & Reconciliation
+
+Module M10b completes the CoreBank Admin Portal with audit reporting, interest calculations, and system-wide double-entry reconciliation:
+
+1. **System-Wide Transaction Inspection:**
+   - Bank operators need global visibility into all monetary movement across accounts without impersonating customers.
+   - The `/admin/transactions` view provides server-side pagination with real-time filtering across account numbers, dates, and transaction types. To safeguard privacy, counterparty accounts retain masking in tabular displays while revealing exact transaction references and directional credit/debit indicators.
+
+2. **Average Daily Balance (ADB) Interest Engine & Safe Re-Runs:**
+   - Computing monthly savings interest naively on the month-end closing balance incentivizes balance manipulation (depositing right before month-end and withdrawing immediately after).
+   - CoreBank applies the industry-standard **Average Daily Balance (ADB)** method: summing end-of-day balances for every day in the month, dividing by the month's days, applying the annualized rate ($\text{ADB} \times \frac{\text{rate}}{100} \times \frac{1}{12}$), and rounding once to 2 decimal places.
+   - Accrual runs are **idempotent**: running interest for a past month skips accounts already credited for that period (`skippedCount`), making scheduled batch runs and manual reruns entirely safe without risking duplicate payouts.
+
+3. **Append-Only Audit Logging with Multi-Template Row Expansion:**
+   - Regulatory frameworks require complete traceability of administrative operations (account freezes, closures, rate updates, batch interest executions).
+   - The `/admin/audit` view provides chronological inspection with correlation tracking. Detailed payload state transitions are rendered using Angular Material CDK multi-template data rows (`[multiTemplateDataRows]="true"`), dynamically rendering expandable JSON regions with accessible ARIA state flags (`aria-expanded`).
+
+4. **Automated Ledger Reconciliation — Proving Mathematical Invariants:**
+   - In double-entry banking, ledger integrity is proven through three continuous invariants:
+     1. **Per-Account Invariant:** The stored `balance` of each account strictly matches the sum of all historical debit and credit ledger entries recorded for that account.
+     2. **Per-Transaction Invariant:** Every financial transaction has at least two ledger legs where $\sum \text{Debits} = \sum \text{Credits}$ (net zero per transaction).
+     3. **System-Wide Invariant:** The aggregate sum of all account balances across asset, liability, and equity accounts equals zero ($\sum \text{Balances} = 0$).
+   - The `/admin/reconciliation` module provides an on-demand verification runner that scans all accounts and transactions, displaying an immediate high-visibility validation banner and itemizing any discrepancies if detected.
+
+
 
 
 

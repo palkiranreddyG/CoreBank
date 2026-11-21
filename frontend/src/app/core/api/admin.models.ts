@@ -103,3 +103,87 @@ export interface AdminAccountResponse {
   createdAt: string;
   lastTransactionAt?: string | null;
 }
+
+export interface AdminTransactionItem {
+  id: number;
+  reference: string;
+  type: string;
+  amount: number;
+  createdAt: string;
+  sourceAccount?: string;
+  destinationAccount?: string;
+  sourceMaskedAccount?: string | null;
+  destinationMaskedAccount?: string | null;
+}
+
+export interface InterestReportTotals {
+  creditedCount: number;
+  totalInterest: number;
+  skippedCount: number;
+  failedCount: number;
+}
+
+export interface InterestReportItem {
+  id: number;
+  accountId: number;
+  account?: string;
+  accountNumber?: string;
+  averageDailyBalance: number;
+  rate: number;
+  interestAmount: number;
+  status: string;
+  failureReason?: string;
+}
+
+export interface InterestReportResponse {
+  month: string;
+  accruals?: InterestReportItem[];
+  items?: InterestReportItem[];
+  totals?: InterestReportTotals;
+  creditedCount?: number;
+  skippedCount?: number;
+  failedCount?: number;
+  totalInterest?: number;
+}
+
+export interface InterestConfigResponse {
+  id: number;
+  annualRate: number;
+  effectiveFrom: string;
+  createdAt?: string;
+}
+
+export interface SetInterestConfigRequest {
+  annualRate: number;
+  effectiveFrom: string;
+}
+
+export interface RunInterestRequest {
+  month: string;
+}
+
+export interface InterestRunResult {
+  processed: number;
+  credited: number;
+  skipped: number;
+  failed: number;
+  totalInterest: number;
+}
+
+export interface AdminAuditItem {
+  id: number;
+  actorUserId: number;
+  action: string;
+  entityType?: string;
+  entityId?: string;
+  details?: unknown;
+  correlationId?: string;
+  createdAt: string;
+}
+
+export interface ReconciliationResponse {
+  status: string;
+  accountsChecked: number;
+  transactionsChecked: number;
+  mismatches: string[];
+}
