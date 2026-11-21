@@ -51,7 +51,7 @@ services:
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:-replace_with_256_bit_secure_random_base64_secret_key}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@corebank.local}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change_me_to_strong_admin_password}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:8080,http://localhost:80,http://localhost}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
     ports:
@@ -87,4 +87,5 @@ services:
 volumes:
   postgres_data:
     name: corebank_postgres_data
+
 
