@@ -355,3 +355,33 @@ Module M10b completes the CoreBank Admin Portal with audit reporting, interest c
 
 
 
+
+
+---
+
+## 20. Module M11 — End-to-End Integration, Security Invariants & Gate G2 Closure
+
+Module M11 establishes comprehensive integration verification across the full core banking application stack, closing Gate G2:
+
+1. **Holistic Banking Lifecycle Verification:**
+   - In distributed systems, unit testing isolated modules is necessary but insufficient. True financial confidence requires walking complete customer and administrative workflows end-to-end:
+     1. A customer logs in and views their balance.
+     2. Cash deposit is simulated and immediately credits the ledger.
+     3. A transfer is initiated to a destination account; balances debit and credit synchronously.
+     4. The statement period is fetched; the calculated closing balance matches the live account balance.
+     5. An administrator intervenes, placing an administrative hold (freeze) on the account with a mandatory audit reason.
+     6. Subsequent transfer attempts by the customer are rejected by domain guards.
+     7. The administrator unfreezes the account upon audit clearance.
+     8. System-wide ledger reconciliation executes, proving net-zero balance across all accounts and zero transaction imbalances.
+
+2. **Defense-in-Depth Token Security (In-Memory Access Tokens):**
+   - Web storage (`localStorage` and `sessionStorage`) is accessible to any script executing on the domain. Storing sensitive JWTs in browser storage creates severe XSS token-theft vulnerabilities.
+   - CoreBank adheres to banking security standards by storing access tokens strictly in memory within Angular's `AuthService` signal. Refresh tokens are secured via HTTP-only, `SameSite=Strict` cookies restricted to the `/api/v1/auth` path. Upon browser refresh, silent refresh token rotation transparently re-authenticates the user without exposing tokens to JavaScript storage APIs.
+
+3. **Database Connection Governance in Integration Testing:**
+   - When running large integration test suites against PostgreSQL, each `@SpringBootTest` context creates its own Hikari connection pool. Without explicit limits, dozens of test contexts quickly exhaust database connection slots, causing intermittent `FATAL: remaining connection slots are reserved for roles with the SUPERUSER attribute` failures.
+   - CoreBank configures conservative test pool sizes (`maximum-pool-size: 3`) in `application-test.yml`, ensuring stable, deterministic test execution within default PostgreSQL connection thresholds.
+
+4. **Accessibility & Viewport Resilience (390px Mobile & Desktop):**
+   - Financial applications must remain usable across all form factors. Tables containing dense financial data are wrapped in responsive horizontal overflow containers (`.cb-table-wrapper`) to prevent viewport breaking on mobile screens.
+   - Transaction indicators pair directional colors with accessible signs (`+`/`−`) and text chips (`CR`/`DR`) to satisfy WCAG AA contrast and ensure information is never conveyed by color alone. Confirmation dialogs enforce keyboard focus trapping and aria-live status regions announce asynchronous updates to assistive technologies.

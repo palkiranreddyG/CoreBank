@@ -65,4 +65,43 @@ To run client-side negative tests against a running backend with demo data:
 .\scripts\negative-tests.ps1
 ```
 
+## Testing Guide
+
+### 1. Backend Automated Tests (JUnit 5 & Integration Tests)
+Backend tests execute against the local PostgreSQL test database `corebank_test` loading credentials from `.env`:
+
+```powershell
+.\scripts\test-backend.ps1
+```
+Or directly from the backend directory:
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+### 2. Frontend Automated Tests (Vitest)
+Single-run unit and component tests verifying services, components, guards, pipes, and forms:
+
+```powershell
+cd frontend
+$env:NODE_OPTIONS = "--max-old-space-size=2048"
+npm test
+```
+
+To build the production bundle with strict asset budgets and no leaking sourcemaps:
+```powershell
+cd frontend
+$env:NODE_OPTIONS = "--max-old-space-size=2048"
+npm run build
+```
+
+### 3. End-to-End Tests (Playwright)
+End-to-end integration specifications located in `frontend/e2e/banking-flow.spec.ts` covering complete user and admin lifecycle flows (customer deposit, transfer, history, statement verification, admin account freeze/unfreeze, and double-entry reconciliation):
+
+```powershell
+cd frontend
+npx playwright test --config=e2e/playwright.config.ts
+```
+
+
 

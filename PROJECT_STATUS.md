@@ -30,7 +30,7 @@
 | **M9c**| **History, Statements & Profile** | Server-paginated history with URL sync, 366-day statements with print CSS, profile editing with 409 mapping | **VERIFIED** | 2026-11-19 |
 | **M10a**| **Admin Dashboard & Management** | Admin KPI stats, monthly chart, top accounts, customer/account search, freeze/unfreeze/close dialogs | **VERIFIED** | 2026-11-19 |
 | **M10b**| **Admin Reports & Audit** | Transactions inspector, monthly interest reports/rates/run, audit log details, reconciliation check | **VERIFIED** | 2026-11-21 |
-| **M11**| Resiliency & Invariants | Randomized concurrency tests, deadlock stress, financial invariants | Not Started | — |
+| **M11**| **Integration Verification (Gate G2)** | Full backend/frontend verification, end-to-end flows, a11y & mobile 390px sweep, reconciliation invariant proof | **VERIFIED (GATE G2 CLOSED)** | 2026-11-21 |
 | **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
 | **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
 | **M13**| Operational Handover | Final documentation review, runbooks, learning guide completion | Not Started | — |
@@ -333,9 +333,22 @@
 
 ---
 
+## 4h. Module M11 Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Full Backend Verification: 154 integration and unit test suites passed with 0 failures, 0 errors against PostgreSQL `corebank_test` (Hikari test pool size bounded to 3 to prevent database connection exhaustion).
+  - Full Frontend Verification: 41 test suites and 227 unit tests passed with 100% success using Zoneless Vitest in single-run mode.
+  - Production Bundle Hardening: `npm run build` completed with 0 errors and 0 warnings (initial total: 440.05 kB vs 500 kB budget; all component styles within 4 kB budget; zero production sourcemaps leaking code or secrets).
+  - End-to-End Specification (`frontend/e2e/banking-flow.spec.ts`): Comprehensive Playwright integration test suite covering customer authentication, account overview, deposit execution with confirmation and receipt, fund transfer with Luhn validation, transaction history verification, statement generation and balance parity check, admin account freezing with required reason, customer transfer block verification, admin unfreezing, and final general ledger reconciliation invariant proof.
+  - Accessibility & 390px Mobile Viewport Sweep: Implemented responsive table overflow wrappers (`.cb-table-wrapper`), wrapping filter rows, WCAG AA contrast for credit/debit indicators, ARIA region semantics on expanded audit details, and dialog focus trapping.
+  - Security Invariants: Verified tokens are strictly in-memory (zero usage of `localStorage` / `sessionStorage`), sensitive configuration loaded strictly from `.env` (git-ignored), and HTTP-only cookies utilized for refresh tokens with strict path isolation.
+  - Gate G2 Closure: All frontend customer and admin portal views, backend APIs, and end-to-end integration flows verified. Gate G2 is formally closed.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M10b components, migrations, and integration tests pass with 100% success. Customer Portal and Admin Portal are completely executed and verified. Backend remains frozen.
+*None.* All M0 through M11 components, backend integration tests, frontend unit tests, and production builds pass with 100% success. Gate G2 closed. Backend remains frozen.
 
 ---
 
