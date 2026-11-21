@@ -13,13 +13,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
-      POSTGRES_PASSWORD: ${PGADMIN_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${PGADMIN_PASSWORD:?set PGADMIN_PASSWORD in .env}
       POSTGRES_DB: postgres
       DB_NAME: ${DB_NAME:-corebank_dev}
       DB_USER: ${DB_USER:-corebank_app}
-      DB_PASSWORD: ${DB_PASSWORD:-change_me_to_strong_app_password}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       DB_OWNER_USER: ${DB_OWNER_USER:-corebank_owner}
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-change_me_to_strong_owner_password}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
@@ -46,9 +46,9 @@ services:
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-corebank_dev}
       DB_USER: ${DB_USER:-corebank_app}
-      DB_PASSWORD: ${DB_PASSWORD:-change_me_to_strong_app_password}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       DB_OWNER_USER: ${DB_OWNER_USER:-corebank_owner}
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-change_me_to_strong_owner_password}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:-replace_with_256_bit_secure_random_base64_secret_key}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@corebank.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change_me_to_strong_admin_password}
@@ -87,3 +87,4 @@ services:
 volumes:
   postgres_data:
     name: corebank_postgres_data
+
