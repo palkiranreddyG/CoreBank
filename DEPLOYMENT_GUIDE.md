@@ -111,3 +111,51 @@ When finished testing or developing:
 - Stop the frontend process: press `Ctrl + C` in the frontend terminal window.
 - Ensure no orphaned Java or Node processes remain bound to ports 8080 or 4200.
 
+---
+
+## 7. Containerized Deployment (Docker Compose — Optional)
+
+> [!NOTE]
+> Standard local development uses native PostgreSQL on `localhost:5432`. Docker Compose is provided as an optional, self-contained deployment topology for verification and containerized testing.
+
+CoreBank includes production-ready, multi-stage Dockerfiles for both services:
+- **Backend (`backend/Dockerfile`):** Multi-stage build on Eclipse Temurin JDK 21 (Jammy), runtime on Temurin JRE 21, non-root user (`corebank` UID 10001), memory governance (`-XX:MaxRAMPercentage=70.0`), and Actuator healthchecks.
+- **Frontend (`frontend/Dockerfile`):** Multi-stage build on Node 22 LTS, runtime on unprivileged non-root NGINX (`nginxinc/nginx-unprivileged:alpine`), SPA fallback routing, Gzip compression, strict security headers (CSP, X-Content-Type-Options, Referrer-Policy, frame-ancestors none), and `/api/` reverse proxy via template environment substitution (`BACKEND_URL`).
+
+### Starting the Container Stack
+
+1. Ensure your `.env` file is populated with required credentials (or use `.env.example` as a template).
+2. Start the full application stack in detached mode:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Verify container health status:
+   ```bash
+   docker compose ps
+   ```
+   All three services (`postgres`, `backend`, `frontend`) must report `healthy`.
+
+4. Access the applications:
+   - **Customer & Admin Portal:** `http://localhost:4200` or `http://localhost:80`
+   - **Backend API Direct:** `http://localhost:8080/api/v1/ping`
+   - **Backend Health Check:** `http://localhost:8080/actuator/health`
+
+5. Stop and tear down the container stack:
+   ```bash
+   docker compose down -v
+   ```
+
+---
+
+## 8. Continuous Integration Overview (GitHub Actions)
+
+CoreBank enforces quality and security gates on every push and pull request to `main` via automated GitHub Actions workflows in `.github/workflows/`:
+
+| Workflow | File | Trigger | Scope & Checks |
+|----------|------|---------|----------------|
+| **Backend CI** | `ci-backend.yml` | Push & PR (`backend/**`) | JDK 21, PostgreSQL 17 service container, role/schema bootstrap, full Maven test execution (`mvnw test`) with Maven cache. |
+| **Frontend CI** | `ci-frontend.yml` | Push & PR (`frontend/**`) | Node 22 LTS, npm caching, reproducible install (`npm ci`), production bundle build (`npm run build`), and Vitest single-run test suite (`npm test`). |
+| **Security Analysis** | `security.yml` | Push, PR & Weekly cron | Non-blocking security scans: Aqua Trivy filesystem scan, OWASP Dependency-Check, GitHub Dependency Review, and CodeQL static analysis. |
+| **Docker Build** | `docker.yml` | Push & PR (`Dockerfile`, compose, source) | Validates multi-stage Docker builds for backend and frontend using Buildx without pushing images. |
+
+
