@@ -1,0 +1,87 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/ci-backend.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/ci-backend.yml'
+
+jobs:
+  test:
+    name: Backend Test Suite
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_superuser_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: corebank_test
+      DB_TEST_NAME: corebank_test
+      DB_USER: corebank_app
+      DB_PASSWORD: ci_app_password_987654321
+      DB_OWNER_USER: corebank_owner
+      DB_OWNER_PASSWORD: ci_owner_password_123456789
+      JWT_SECRET: test-jwt-secret-key-must-be-at-least-32-bytes-long-for-hs256-security-compliance-12345
+      SPRING_PROFILES_ACTIVE: test
+      ADMIN_EMAIL: admin@corebank.local
+      ADMIN_PASSWORD: CiAdminPass123!
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Initialize PostgreSQL Roles and Test Database
+        env:
+          PGPASSWORD: ci_superuser_password
+        run: |
+          psql -h localhost -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1 <<-EOSQL
+            CREATE ROLE corebank_owner WITH LOGIN PASSWORD '$DB_OWNER_PASSWORD';
+            CREATE ROLE corebank_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '$DB_PASSWORD';
+            CREATE DATABASE corebank_test OWNER corebank_owner;
+            GRANT CONNECT ON DATABASE corebank_test TO corebank_app;
+          EOSQL
+
+          psql -h localhost -p 5432 -U postgres -d corebank_test -v ON_ERROR_STOP=1 <<-EOSQL
+            GRANT USAGE, CREATE ON SCHEMA public TO corebank_owner;
+            GRANT USAGE ON SCHEMA public TO corebank_app;
+            ALTER DEFAULT PRIVILEGES FOR ROLE corebank_owner IN SCHEMA public
+                GRANT SELECT, INSERT, UPDATE ON TABLES TO corebank_app;
+            ALTER DEFAULT PRIVILEGES FOR ROLE corebank_owner IN SCHEMA public
+                GRANT USAGE, SELECT ON SEQUENCES TO corebank_app;
+            GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO corebank_app;
+            GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO corebank_app;
+            REVOKE DELETE ON ALL TABLES IN SCHEMA public FROM corebank_app;
+          EOSQL
+
+      - name: Run Backend Integration & Unit Tests
+        working-directory: ./backend
+        run: |
+          chmod +x mvnw
+          ./mvnw test -B

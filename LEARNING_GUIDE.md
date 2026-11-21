@@ -385,3 +385,39 @@ Module M11 establishes comprehensive integration verification across the full co
 4. **Accessibility & Viewport Resilience (390px Mobile & Desktop):**
    - Financial applications must remain usable across all form factors. Tables containing dense financial data are wrapped in responsive horizontal overflow containers (`.cb-table-wrapper`) to prevent viewport breaking on mobile screens.
    - Transaction indicators pair directional colors with accessible signs (`+`/`−`) and text chips (`CR`/`DR`) to satisfy WCAG AA contrast and ensure information is never conveyed by color alone. Confirmation dialogs enforce keyboard focus trapping and aria-live status regions announce asynchronous updates to assistive technologies.
+
+
+---
+
+## 21. Module M12a — Containerisation, Non-Root Hardening, and CI/CD Quality Gates
+
+Module M12a packages the backend and frontend into production-grade container images and establishes automated GitHub Actions quality gates:
+
+1. **Multi-Stage Docker Builds & Image Size Optimization:**
+   - Single-stage container images inadvertently package compilers, package managers, local caches, and build tools into the production runtime, inflating image size by gigabytes and dramatically expanding the attack surface.
+   - CoreBank employs multi-stage Docker builds:
+     - **Backend:** A heavy Eclipse Temurin JDK 21 build stage compiles the Spring Boot application using the Maven wrapper and caches dependencies (`.m2`). The resulting executable JAR is extracted into a minimal, stripped-down Eclipse Temurin JRE 21 runtime image.
+     - **Frontend:** A Node 22 Alpine build stage runs `npm ci` and generates optimized production static assets (`dist/corebank-frontend/browser`). The runtime stage transfers only the compiled HTML/JS/CSS bundles into an ultra-lightweight unprivileged NGINX Alpine image.
+
+2. **Least Privilege & Non-Root Container Execution:**
+   - Running container processes as `root` (UID 0) presents a severe privilege escalation risk; if a vulnerability allows container escape, the attacker inherits root capabilities on the host kernel.
+   - CoreBank strictly enforces non-root execution across all runtime containers:
+     - The Spring Boot runtime creates an unprivileged group and user `corebank` (UID/GID 10001) and executes via `USER corebank:corebank`.
+     - The frontend runtime utilizes `nginxinc/nginx-unprivileged:alpine`, which executes natively under the unprivileged `nginx` user (UID 101) and binds to unprivileged port 8080.
+     - Filesystem permissions are locked down so that only designated temporary and PID directories are writable by the container users.
+
+3. **Dynamic Reverse Proxy Configuration via Environment Substitution:**
+   - In modern twelve-factor applications, container images must remain environment-agnostic; baking hardcoded hostnames into frontend assets or NGINX configurations violates portability.
+   - CoreBank's frontend utilizes an NGINX template (`nginx.conf.template`) containing the `${BACKEND_URL}` variable. The unprivileged NGINX image natively runs `envsubst` at startup, dynamically writing `/etc/nginx/conf.d/default.conf` to proxy `/api/` and `/actuator/` requests to whichever backend host or internal service mesh is specified in the container's environment.
+
+4. **Container Healthchecks & Memory Governance:**
+   - Cloud orchestrators (Kubernetes, ECS) and Docker Compose require native container health checks to determine traffic readiness and initiate automated container recycling when deadlocks occur.
+   - The backend image defines a container `HEALTHCHECK` probing `curl -f http://localhost:8080/actuator/health`.
+   - To prevent premature Out-Of-Memory (OOM) termination in memory-constrained environments, `JAVA_OPTS` configures `-XX:MaxRAMPercentage=70.0` and `-XX:+UseG1GC`, allowing the JVM to dynamically detect container cgroup memory limits and scale its heap accordingly.
+
+5. **Multi-Layered CI/CD Quality Gates:**
+   - High-assurance banking systems require automated, reproducible quality gates executed on every pull request and push to `main`:
+     - **Backend CI (`ci-backend.yml`):** Runs the comprehensive integration and unit test suite against an ephemeral PostgreSQL 17 service container with Maven caching.
+     - **Frontend CI (`ci-frontend.yml`):** Validates Node 22 builds, TypeScript compilation, and executes Zoneless Vitest unit tests in single-run mode.
+     - **Security Pipeline (`security.yml`):** Continuously scans codebases for vulnerabilities using Aqua Trivy (filesystem CVE scanner), OWASP Dependency-Check (known CVEs in Maven dependencies), GitHub Dependency Review (PR dependency drift), and CodeQL static analysis.
+     - **Docker Pipeline (`docker.yml`):** Validates that backend and frontend multi-stage container builds succeed across build contexts without pushing artifacts prematurely.

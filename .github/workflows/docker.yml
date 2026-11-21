@@ -1,0 +1,63 @@
+name: Docker Image Verification
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/Dockerfile'
+      - 'backend/.dockerignore'
+      - 'backend/src/**'
+      - 'backend/pom.xml'
+      - 'frontend/Dockerfile'
+      - 'frontend/.dockerignore'
+      - 'frontend/nginx.conf.template'
+      - 'frontend/src/**'
+      - 'frontend/package*.json'
+      - 'docker-compose.yml'
+      - '.github/workflows/docker.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend/Dockerfile'
+      - 'backend/.dockerignore'
+      - 'backend/src/**'
+      - 'backend/pom.xml'
+      - 'frontend/Dockerfile'
+      - 'frontend/.dockerignore'
+      - 'frontend/nginx.conf.template'
+      - 'frontend/src/**'
+      - 'frontend/package*.json'
+      - 'docker-compose.yml'
+      - '.github/workflows/docker.yml'
+
+jobs:
+  build:
+    name: Build Docker Images (No Push)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: false
+          tags: corebank-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Frontend Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          tags: corebank-frontend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

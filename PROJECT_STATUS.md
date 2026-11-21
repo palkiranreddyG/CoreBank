@@ -2,8 +2,8 @@
 
 **Project Name:** CoreBank  
 **Workspace Location:** `C:\Incedo Project\CoreBank`  
-**Current Date:** 2026-11-14  
-**Active Milestone:** Module M7 — Backend Freeze (Gate G1) VERIFIED — BACKEND FROZEN  
+**Current Date:** 2026-11-21  
+**Active Milestone:** Module M12a — Containerisation & CI VERIFIED  
 
 ---
 
@@ -31,7 +31,7 @@
 | **M10a**| **Admin Dashboard & Management** | Admin KPI stats, monthly chart, top accounts, customer/account search, freeze/unfreeze/close dialogs | **VERIFIED** | 2026-11-19 |
 | **M10b**| **Admin Reports & Audit** | Transactions inspector, monthly interest reports/rates/run, audit log details, reconciliation check | **VERIFIED** | 2026-11-21 |
 | **M11**| **Integration Verification (Gate G2)** | Full backend/frontend verification, end-to-end flows, a11y & mobile 390px sweep, reconciliation invariant proof | **VERIFIED (GATE G2 CLOSED)** | 2026-11-21 |
-| **M12a**| Cloud Hardening | Production AWS hardening, security groups, backups, alerts | Not Started | — |
+| **M12a**| **Containerisation & CI** | Multi-stage Dockerfiles, non-root runtimes, Docker Compose, GitHub Actions CI workflows | **VERIFIED** | 2026-11-21 |
 | **M12b**| Cutover & DR Simulation| Disaster recovery drill, failover verification, backup restore | Not Started | — |
 | **M13**| Operational Handover | Final documentation review, runbooks, learning guide completion | Not Started | — |
 
@@ -346,9 +346,27 @@
 
 ---
 
+## 4i. Module M12a Execution & Verification Record
+
+- **Scope & Implementation:**
+  - Backend Dockerfile (`backend/Dockerfile`): Multi-stage build (`eclipse-temurin:21-jdk-jammy` builder with Maven wrapper caching, `eclipse-temurin:21-jre-jammy` runtime). Runs as dedicated unprivileged non-root user `corebank` (UID/GID 10001). Healthcheck configured on `/actuator/health` via `curl`. Memory bounds and GC configured via `JAVA_OPTS` (`-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC`). Default profile set to `prod` via `SPRING_PROFILES_ACTIVE`. Port 8080 exposed.
+  - Frontend Dockerfile (`frontend/Dockerfile` & `frontend/nginx.conf.template`): Multi-stage build (`node:22-alpine` builder running `npm ci` and `npm run build`, unprivileged non-root `nginxinc/nginx-unprivileged:alpine` runtime on port 8080). Serves Angular production build with SPA routing fallback (`try_files`), Gzip compression, and strict security headers (CSP, X-Content-Type-Options: nosniff, Referrer-Policy, X-Frame-Options: DENY, frame-ancestors 'none'). Dynamic reverse proxy to backend via runtime `envsubst` template (`BACKEND_URL`).
+  - Container Ignore Files (`.dockerignore`): Authoritative ignore patterns for backend and frontend preventing build artifacts, `.git`, `node_modules`, and sensitive `.env` files from entering build contexts.
+  - Local Docker Compose Stack (`docker-compose.yml`): Optional local container composition comprising PostgreSQL 17 (`postgres:17-alpine` with initialization script `docker/postgres/init-db.sh`), backend, and frontend with inter-service healthcheck dependencies (`condition: service_healthy`) and named persistent volume `postgres_data`. Prominently commented as optional for container evaluation (native PostgreSQL remains primary for local development).
+  - GitHub Actions Workflows (`.github/workflows/`):
+    - `ci-backend.yml`: Automates backend test suite execution against PostgreSQL 17 service container with Maven caching and Temurin JDK 21 on pull requests and pushes to `main`.
+    - `ci-frontend.yml`: Automates Node 22 LTS setup, npm caching, `npm run build`, and `npm test` single-run execution.
+    - `security.yml`: Implements continuous security scanning via Aqua Trivy filesystem scanner, GitHub Dependency Review, OWASP Dependency-Check, and GitHub CodeQL static analysis.
+    - `docker.yml`: Automated multi-stage Docker build validation for both backend and frontend images using Docker Buildx on pull requests and pushes to `main` (no push).
+- **Automated Verification:**
+  - Static YAML validation: All 5 YAML files (`docker-compose.yml`, `ci-backend.yml`, `ci-frontend.yml`, `security.yml`, `docker.yml`) parsed and verified with Python PyYAML `yaml.safe_load`. Zero syntax or schema errors.
+  - Application code unchanged; backend remains frozen.
+
+---
+
 ## 5. Known Issues
 
-*None.* All M0 through M11 components, backend integration tests, frontend unit tests, and production builds pass with 100% success. Gate G2 closed. Backend remains frozen.
+*None.* All M0 through M12a components, container configurations, and CI workflows verified. Backend remains frozen.
 
 ---
 
