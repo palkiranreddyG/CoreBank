@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { AdminService } from './admin.service';
-import { AdminStats, MonthlySummaryItem, TopAccountItem, AdminPage, AdminCustomerItem, AdminAccountItem, AdminCustomerDetail, AdminAccountResponse } from './admin.models';
+import {
+  AdminStats, MonthlySummaryItem, TopAccountItem,
+  AdminPage, AdminCustomerItem, AdminAccountItem, AdminCustomerDetail, AdminAccountResponse,
+  AdminTransactionItem, InterestConfigResponse, InterestRunResult, AdminAuditItem, ReconciliationResponse,
+} from './admin.models';
 
 describe('AdminService', () => {
   let service: AdminService;
@@ -217,5 +221,57 @@ describe('AdminService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ reason: 'Customer requested account closure' });
     req.flush(mockRes);
+  });
+
+  it('fetches transactions with filters from /api/v1/admin/transactions', () => {
+    const mockPage: AdminPage<AdminTransactionItem> = {
+      content: [{ id: 1, reference: 'TXN001', type: 'DEPOSIT', amount: 5000, createdAt: '2026-11-01T10:00:00Z' }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    };
+    service.getTransactions({ type: 'DEPOSIT', page: 0, size: 20 }).subscribe(res => {
+      expect(res.content.length).toBe(1);
+      expect(res.content[0].type).toBe('DEPOSIT');
+    });
+    const req = httpMock.expectOne(r => r.url === '/api/v1/admin/transactions' && r.params.get('type') === 'DEPOSIT');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockPage);
+  });
+
+  it('fetches interest configs from /api/v1/admin/interest/config', () => {
+    const mockConfigs: InterestConfigResponse[] = [{ id: 1, annualRate: 4.5, effectiveFrom: '2026-01-01' }];
+    service.getInterestConfigs().subscribe(res => { expect(res[0].annualRate).toBe(4.5); });
+    const req = httpMock.expectOne('/api/v1/admin/interest/config');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockConfigs);
+  });
+
+  it('posts run interest to /api/v1/admin/interest/run', () => {
+    const mockResult: InterestRunResult = { processed: 10, credited: 8, skipped: 1, failed: 1, totalInterest: 2500 };
+    service.runInterest({ month: '2026-10' }).subscribe(res => { expect(res.credited).toBe(8); });
+    const req = httpMock.expectOne('/api/v1/admin/interest/run');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ month: '2026-10' });
+    req.flush(mockResult);
+  });
+
+  it('fetches audit logs with filters from /api/v1/admin/audit', () => {
+    const mockPage: AdminPage<AdminAuditItem> = {
+      content: [{ id: 1, actorUserId: 1, action: 'FREEZE_ACCOUNT', createdAt: '2026-11-01T10:00:00Z' }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    };
+    service.getAuditLogs({ action: 'FREEZE_ACCOUNT', page: 0, size: 20 }).subscribe(res => {
+      expect(res.content[0].action).toBe('FREEZE_ACCOUNT');
+    });
+    const req = httpMock.expectOne(r => r.url === '/api/v1/admin/audit' && r.params.get('action') === 'FREEZE_ACCOUNT');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockPage);
+  });
+
+  it('runs reconciliation via GET /api/v1/admin/reconciliation', () => {
+    const mockRecon: ReconciliationResponse = { status: 'OK', accountsChecked: 100, transactionsChecked: 500, mismatches: [] };
+    service.runReconciliation().subscribe(res => { expect(res.status).toBe('OK'); });
+    const req = httpMock.expectOne('/api/v1/admin/reconciliation');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockRecon);
   });
 });
