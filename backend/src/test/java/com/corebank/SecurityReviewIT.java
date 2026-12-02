@@ -54,46 +54,25 @@ class SecurityReviewIT {
     @Autowired JwtTokenProvider jwtTokenProvider;
     @Autowired RateLimitFilter rateLimitFilter;
     @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired TestSupport testSupport;
 
     @BeforeEach
     void resetRateLimiter() {
         rateLimitFilter.clear();
     }
 
-    private String uniqueEmail() {
-        return "sec." + UUID.randomUUID().toString().replace("-", "").substring(0, 10) + "@example.com";
-    }
+    private record RegResult(Long userId, Long customerId, String token, Long primaryAccountId) {}
 
-    private String uniquePhone() {
-        return "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
-    }
-
-    private record RegResult(Long userId, Long customerId, String token) {}
-
-    private RegResult registerCustomer(String name) throws Exception {
-        String email = uniqueEmail();
-        String phone = uniquePhone();
-        String body = """
-            {"email":"%s","password":"StrongPass123!","fullName":"%s","phone":"%s","dateOfBirth":"1990-01-01","address":"Test St"}
-            """.formatted(email, name, phone);
-
-        MvcResult res = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(res.getResponse().getContentAsString());
-        long userId = root.get("userId").asLong();
-        long customerId = root.get("customerId").asLong();
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-        return new RegResult(userId, customerId, token);
+    private RegResult registerCustomer(String name) {
+        TestSupport.TestCustomer c = testSupport.createApprovedCustomer(
+            name.replaceAll("\\s+", "").toLowerCase()
+        );
+        return new RegResult(c.userId(), c.customerId(), c.token(), c.primaryAccountId());
     }
 
     private Long openAccount(String token) throws Exception {
         String body = """
-            {"type":"SAVINGS","currency":"INR","nomineeName":"Test Nominee"}
+            {"type":"CURRENT"}
             """;
         MvcResult res = mockMvc.perform(post("/api/v1/accounts")
                 .header("Authorization", "Bearer " + token)
@@ -161,10 +140,10 @@ class SecurityReviewIT {
     }
 
     // -------------------------------------------------------------------------
-    // 5. Customer A cannot deposit into Customer B's account → 404 / 422
+    // 5. Removed customer deposit endpoint returns 404; branch deposit by customer returns 403
     // -------------------------------------------------------------------------
     @Test
-    @DisplayName("5. Customer A deposit to Customer B account → 404")
+    @DisplayName("5. Customer deposit endpoint removed (404) and customer branch-deposit rejected (403)")
     void crossCustomerDeposit_rejected() throws Exception {
         RegResult alice = registerCustomer("AliceDeposit");
         RegResult bob = registerCustomer("BobDeposit");
@@ -180,6 +159,15 @@ class SecurityReviewIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
             .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/admin/accounts/" + bobAccountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + alice.token())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount":100.00,"paymentMethod":"CASH","receiptReference":"RCPT-SEC-01"}
+                    """))
+            .andExpect(status().isForbidden());
     }
 
     // -------------------------------------------------------------------------
@@ -220,33 +208,29 @@ class SecurityReviewIT {
     }
 
     // -------------------------------------------------------------------------
-    // 8. Deposit to SYSTEM account is rejected
+    // 8. Branch deposit to SYSTEM account is rejected (422)
     // -------------------------------------------------------------------------
     @Test
-    @DisplayName("8. Deposit targeting SYSTEM account → 404 or 422")
+    @DisplayName("8. Branch deposit targeting SYSTEM account → 422")
     void depositToSystemAccount_rejected() throws Exception {
-        RegResult customer = registerCustomer("SystemDepositUser");
-        // Get the SYSTEM account id from DB
+        TestSupport.TestEmployee teller = testSupport.createTeller();
         Long systemAccountId = jdbcTemplate.queryForObject(
             "SELECT id FROM accounts WHERE kind = 'SYSTEM' LIMIT 1", Long.class);
 
         if (systemAccountId == null) {
-            return; // no system account in test DB; skip
+            return;
         }
 
         String body = """
-            {"amount":100.00,"description":"System account attack"}
+            {"amount":100.00,"paymentMethod":"CASH","receiptReference":"RCPT-SYS-01","remarks":"System account attack"}
             """;
 
-        int status = mockMvc.perform(post("/api/v1/accounts/" + systemAccountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + systemAccountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
-            .andReturn().getResponse().getStatus();
-
-        // Should be 404 (not found/not owned) or 422 (business rule violation)
-        assert status == 404 || status == 422 : "Expected 404 or 422 for SYSTEM account deposit, got " + status;
+            .andExpect(status().isUnprocessableEntity());
     }
 
     // -------------------------------------------------------------------------

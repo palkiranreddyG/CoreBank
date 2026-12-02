@@ -62,6 +62,9 @@ class StatementIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TestSupport testSupport;
+
     @Value("${spring.datasource.url}")
     private String dbUrl;
 
@@ -99,93 +102,27 @@ class StatementIT {
         return "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
     }
 
-    private record TestCustomer(Long userId, Long customerId, String token) {}
+    private record TestCustomer(TestSupport.TestCustomer base, Long userId, Long customerId, String token) {}
 
-    private TestCustomer registerCustomer() throws Exception {
-        String email = uniqueEmail();
-        String phone = uniquePhone();
-        String json = """
-            {
-                "email": "%s",
-                "password": "StrongPassword123!",
-                "fullName": "Statement Customer",
-                "phone": "%s",
-                "dateOfBirth": "1992-05-15",
-                "address": "45 MG Road, Bengaluru"
-            }
-            """.formatted(email, phone);
-
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        Long userId = root.get("userId").asLong();
-        Long customerId = root.get("customerId").asLong();
-
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-
-        return new TestCustomer(userId, customerId, token);
+    private TestCustomer registerCustomer() {
+        TestSupport.TestCustomer c = testSupport.createApprovedCustomer("stmt");
+        return new TestCustomer(c, c.userId(), c.customerId(), c.token());
     }
 
-    private Long openAccount(TestCustomer customer, String type) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/accounts")
-                .header("Authorization", "Bearer " + customer.token())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"type":"%s"}
-                    """.formatted(type)))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    private Long openAccount(TestCustomer customer, String type) {
+        return testSupport.openAdditionalAccount(customer.base(), type).id();
     }
 
-    private void performDeposit(TestCustomer customer, Long accountId, BigDecimal amount, String description) throws Exception {
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "amount": %s,
-                        "description": "%s"
-                    }
-                    """.formatted(amount.toPlainString(), description)))
-            .andExpect(status().isCreated());
+    private void performDeposit(TestCustomer customer, Long accountId, BigDecimal amount, String description) {
+        testSupport.branchDeposit(accountId, amount, description);
     }
 
-    private void performWithdrawal(TestCustomer customer, Long accountId, BigDecimal amount, String description) throws Exception {
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "amount": %s,
-                        "description": "%s"
-                    }
-                    """.formatted(amount.toPlainString(), description)))
-            .andExpect(status().isCreated());
+    private void performWithdrawal(TestCustomer customer, Long accountId, BigDecimal amount, String description) {
+        testSupport.branchWithdraw(accountId, amount.toPlainString());
     }
 
-    private void performTransfer(TestCustomer sender, Long fromAccountId, String toAccountNumber, BigDecimal amount, String description) throws Exception {
-        mockMvc.perform(post("/api/v1/transfers")
-                .header("Authorization", "Bearer " + sender.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "fromAccountId": %d,
-                        "toAccountNumber": "%s",
-                        "amount": %s,
-                        "description": "%s"
-                    }
-                    """.formatted(fromAccountId, toAccountNumber, amount.toPlainString(), description)))
-            .andExpect(status().isCreated());
+    private void performTransfer(TestCustomer sender, Long fromAccountId, String toAccountNumber, BigDecimal amount, String description) {
+        testSupport.verifiedTransfer(sender.base(), fromAccountId, toAccountNumber, amount.toPlainString(), description);
     }
 
     // -------------------------------------------------------------------------

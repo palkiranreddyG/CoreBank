@@ -2,11 +2,7 @@ package com.corebank;
 
 import com.corebank.account.AccountRecord;
 import com.corebank.account.AccountRepository;
-import com.corebank.account.LuhnUtils;
-import com.corebank.common.security.JwtTokenProvider;
 import com.corebank.common.security.RateLimitFilter;
-import com.corebank.identity.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,11 +20,9 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,169 +36,119 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class LedgerIT {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
-
-    @Autowired
-    private RateLimitFilter rateLimitFilter;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private AccountRepository accountRepository;
+    @Autowired private RateLimitFilter rateLimitFilter;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private TestSupport testSupport;
 
     @BeforeEach
     void resetRateLimiter() {
         rateLimitFilter.clear();
     }
 
-    private String uniqueEmail() {
-        return "ledger." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+    private String uniqueReceipt(String prefix) {
+        return prefix + "-" + UUID.randomUUID().toString().substring(0, 12);
     }
 
-    private String uniquePhone() {
-        return "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
-    }
+    @Test
+    @DisplayName("0. Removed customer deposit and withdrawal endpoints return 404")
+    void removedCustomerEndpointsReturn404() throws Exception {
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("removed");
+        Long accountId = customer.primaryAccountId();
 
-    private record TestCustomer(Long userId, Long customerId, String token) {}
-
-    private TestCustomer registerCustomer() throws Exception {
-        String email = uniqueEmail();
-        String phone = uniquePhone();
-        String json = """
-            {
-                "email": "%s",
-                "password": "StrongPassword123!",
-                "fullName": "Ledger Customer",
-                "phone": "%s",
-                "dateOfBirth": "1993-04-12",
-                "address": "77 Brigade Road, Bengaluru"
-            }
-            """.formatted(email, phone);
-
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        Long userId = root.get("userId").asLong();
-        Long customerId = root.get("customerId").asLong();
-
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-
-        return new TestCustomer(userId, customerId, token);
-    }
-
-    private Long openAccount(TestCustomer customer, String type) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/accounts")
+        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
                 .header("Authorization", "Bearer " + customer.token())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"type":"%s"}
-                    """.formatted(type)))
-            .andExpect(status().isCreated())
-            .andReturn();
+                    {"amount": 100.00}
+                    """))
+            .andExpect(status().isNotFound());
 
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
+                .header("Authorization", "Bearer " + customer.token())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount": 50.00}
+                    """))
+            .andExpect(status().isNotFound());
     }
 
-    // -------------------------------------------------------------------------
-    // 1. Basic Deposit & Withdrawal Success
-    // -------------------------------------------------------------------------
     @Test
-    @DisplayName("1. Successful cash deposit debits Cash Clearing and credits customer account")
+    @DisplayName("1. Successful branch deposit debits Cash Clearing and credits customer account")
     void successfulDeposit() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger1");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
         String key = UUID.randomUUID().toString();
+        String receipt = uniqueReceipt("DEP");
 
-        MvcResult result = mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        MvcResult result = mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                         "amount": 1500.00,
-                        "description": "Initial cash deposit"
+                        "paymentMethod": "CASH",
+                        "receiptReference": "%s",
+                        "remarks": "Initial cash deposit"
                     }
-                    """))
+                    """.formatted(receipt)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.transactionId").isNumber())
             .andExpect(jsonPath("$.reference").value(org.hamcrest.Matchers.startsWith("TXN-")))
             .andExpect(jsonPath("$.type").value("DEPOSIT"))
             .andExpect(jsonPath("$.amount").value(1500.00))
             .andExpect(jsonPath("$.balanceAfter").value(1500.00))
+            .andExpect(jsonPath("$.paymentMethod").value("CASH"))
+            .andExpect(jsonPath("$.receiptReference").value(receipt))
+            .andExpect(jsonPath("$.performedBy").value(teller.userId()))
             .andReturn();
 
         Long txnId = objectMapper.readTree(result.getResponse().getContentAsString()).get("transactionId").asLong();
 
-        // Verify balance in DB
         AccountRecord acc = accountRepository.findById(accountId).orElseThrow();
         assertThat(acc.balance()).isEqualByComparingTo(new BigDecimal("1500.00"));
 
-        // Verify ledger entries in DB
         Integer entryCount = jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM ledger_entries WHERE transaction_id = ?",
-            Integer.class,
-            txnId
-        );
+            "SELECT count(*) FROM ledger_entries WHERE transaction_id = ?", Integer.class, txnId);
         assertThat(entryCount).isEqualTo(2);
 
-        // Verify double-entry balance: 1 DEBIT on Cash Clearing, 1 CREDIT on Customer
         BigDecimal debitSum = jdbcTemplate.queryForObject(
             "SELECT sum(amount) FROM ledger_entries WHERE transaction_id = ? AND direction = 'DEBIT'",
-            BigDecimal.class,
-            txnId
-        );
+            BigDecimal.class, txnId);
         BigDecimal creditSum = jdbcTemplate.queryForObject(
             "SELECT sum(amount) FROM ledger_entries WHERE transaction_id = ? AND direction = 'CREDIT'",
-            BigDecimal.class,
-            txnId
-        );
+            BigDecimal.class, txnId);
         assertThat(debitSum).isEqualByComparingTo(new BigDecimal("1500.00"));
         assertThat(creditSum).isEqualByComparingTo(new BigDecimal("1500.00"));
     }
 
     @Test
-    @DisplayName("2. Successful withdrawal debits customer account and credits Cash Clearing")
+    @DisplayName("2. Successful branch withdrawal debits customer account and credits Cash Clearing")
     void successfulWithdrawal() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "CURRENT");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger2");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = testSupport.openAdditionalAccount(customer, "CURRENT").id();
 
-        // Deposit 2000 first
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 2000.00}
-                    """))
-            .andExpect(status().isCreated());
+        testSupport.branchDeposit(accountId, "2000.00");
 
-        // Withdraw 750
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                         "amount": 750.00,
-                        "description": "ATM withdrawal"
+                        "paymentMethod": "CHEQUE",
+                        "receiptReference": "%s",
+                        "remarks": "Counter cheque withdrawal"
                     }
-                    """))
+                    """.formatted(uniqueReceipt("WDR"))))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
             .andExpect(jsonPath("$.amount").value(750.00))
@@ -214,226 +158,183 @@ class LedgerIT {
         assertThat(acc.balance()).isEqualByComparingTo(new BigDecimal("1250.00"));
     }
 
-    // -------------------------------------------------------------------------
-    // 2. Failure Cases & Invariant Rollbacks
-    // -------------------------------------------------------------------------
     @Test
-    @DisplayName("3. Insufficient funds rejects withdrawal with 422 and leaves ledger unchanged")
+    @DisplayName("3. Insufficient funds rejects branch withdrawal with 422 and leaves ledger unchanged")
     void insufficientFundsRejection() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger3");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
 
-        // Deposit 100
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 100.00}
-                    """))
-            .andExpect(status().isCreated());
+        testSupport.branchDeposit(accountId, "100.00");
 
         int initialEntries = jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM ledger_entries WHERE account_id = ?",
-            Integer.class,
-            accountId
-        );
+            "SELECT count(*) FROM ledger_entries WHERE account_id = ?", Integer.class, accountId);
 
         String failKey = UUID.randomUUID().toString();
 
-        // Attempt withdrawal of 150 -> 422
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", failKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 150.00}
-                    """))
+                    {
+                        "amount": 150.00,
+                        "paymentMethod": "CASH",
+                        "receiptReference": "%s"
+                    }
+                    """.formatted(uniqueReceipt("WDR"))))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("INSUFFICIENT_FUNDS"));
 
-        // Balance remains 100.00
         AccountRecord acc = accountRepository.findById(accountId).orElseThrow();
         assertThat(acc.balance()).isEqualByComparingTo(new BigDecimal("100.00"));
 
-        // Ledger entries unchanged
         int finalEntries = jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM ledger_entries WHERE account_id = ?",
-            Integer.class,
-            accountId
-        );
+            "SELECT count(*) FROM ledger_entries WHERE account_id = ?", Integer.class, accountId);
         assertThat(finalEntries).isEqualTo(initialEntries);
 
-        // Rollback verification: idempotency record for failKey rolled back
         int idempCount = jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM idempotency_records WHERE idempotency_key = ?",
-            Integer.class,
-            failKey
-        );
+            "SELECT count(*) FROM idempotency_records WHERE idempotency_key = ?", Integer.class, failKey);
         assertThat(idempCount).isEqualTo(0);
     }
 
     @Test
     @DisplayName("4. Invalid amounts (0, negative, 3 decimals, over max) are rejected with 400")
     void invalidAmountsRejected() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger4");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
 
-        // Zero amount
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 0}
-                    """))
-            .andExpect(status().isBadRequest());
-
-        // Negative amount
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": -50.00}
-                    """))
-            .andExpect(status().isBadRequest());
-
-        // 3 decimals
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 10.555}
-                    """))
-            .andExpect(status().isBadRequest());
-
-        // Over max limit (200,000.00)
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 200000.01}
-                    """))
-            .andExpect(status().isBadRequest());
+        for (String amt : List.of("0", "-50.00", "10.555", "200000.01")) {
+            mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                    .header("Authorization", "Bearer " + teller.token())
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"amount": %s, "paymentMethod": "CASH", "receiptReference": "%s"}
+                        """.formatted(amt, uniqueReceipt("INV"))))
+                .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
-    @DisplayName("5. Non-active accounts (FROZEN and CLOSED) reject transactions with 422")
+    @DisplayName("5. Non-active accounts (FROZEN and CLOSED) reject branch transactions with 422")
     void nonActiveAccountsRejectTransactions() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger5");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
 
-        // Freeze account
         jdbcTemplate.update("UPDATE accounts SET status = 'FROZEN' WHERE id = ?", accountId);
 
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 100.00}
-                    """))
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("FRZ"))))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("ACCOUNT_INACTIVE"));
 
-        // Close account
         jdbcTemplate.update("UPDATE accounts SET status = 'CLOSED', closed_at = now() WHERE id = ?", accountId);
 
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 50.00}
-                    """))
+                    {"amount": 50.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("CLS"))))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("ACCOUNT_INACTIVE"));
     }
 
     @Test
-    @DisplayName("6. Transactions on another customer's account or system account return 404")
-    void unauthorizedAccountAccessReturns404() throws Exception {
-        TestCustomer custA = registerCustomer();
-        TestCustomer custB = registerCustomer();
+    @DisplayName("6. Customer cannot invoke branch endpoints (403); non-existent returns 404; system account returns 422")
+    void unauthorizedAndSystemAccountRejected() throws Exception {
+        TestSupport.TestCustomer custA = testSupport.createApprovedCustomer("ledger6a");
+        TestSupport.TestCustomer custB = testSupport.createApprovedCustomer("ledger6b");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
 
-        Long bAccountId = openAccount(custB, "SAVINGS");
-
-        // Customer A attempts deposit on Customer B's account
-        mockMvc.perform(post("/api/v1/accounts/" + bAccountId + "/deposits")
+        // Customer calling branch deposit -> 403
+        mockMvc.perform(post("/api/v1/admin/accounts/" + custB.primaryAccountId() + "/branch-deposits")
                 .header("Authorization", "Bearer " + custA.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 100.00}
-                    """))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"));
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("UNA"))))
+            .andExpect(status().isForbidden());
 
-        // Customer attempts deposit on system cash clearing account
-        Long sysId = jdbcTemplate.queryForObject(
-            "SELECT id FROM accounts WHERE kind = 'SYSTEM' LIMIT 1",
-            Long.class
-        );
-        mockMvc.perform(post("/api/v1/accounts/" + sysId + "/deposits")
-                .header("Authorization", "Bearer " + custA.token())
+        // Teller targeting non-existent account -> 404
+        mockMvc.perform(post("/api/v1/admin/accounts/999999999/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 100.00}
-                    """))
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("NF"))))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"));
+
+        // Teller targeting SYSTEM account -> 422
+        Long sysId = jdbcTemplate.queryForObject("SELECT id FROM accounts WHERE kind = 'SYSTEM' LIMIT 1", Long.class);
+        mockMvc.perform(post("/api/v1/admin/accounts/" + sysId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("SYS"))))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("SYSTEM_ACCOUNT_NOT_ALLOWED"));
     }
 
-    // -------------------------------------------------------------------------
-    // 3. Idempotency Tests
-    // -------------------------------------------------------------------------
     @Test
     @DisplayName("7. Missing or invalid Idempotency-Key returns 400 Bad Request")
     void missingOrInvalidIdempotencyKeyReturns400() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger7");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
 
-        // Missing header
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 100.00}
-                    """))
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("MIK"))))
             .andExpect(status().isBadRequest());
 
-        // Invalid UUID format
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", "not-a-valid-uuid")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 100.00}
-                    """))
+                    {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("IIK"))))
             .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("8. Replaying with identical key returns cached 200 response without second transaction")
     void duplicateIdempotencyKeyReturnsReplay() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger8");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
         String key = UUID.randomUUID().toString();
+        String receipt = uniqueReceipt("RPL");
 
         String payload = """
             {
                 "amount": 500.00,
-                "description": "Salary deposit"
+                "paymentMethod": "DD",
+                "receiptReference": "%s",
+                "remarks": "Salary DD deposit"
             }
-            """;
+            """.formatted(receipt);
 
-        // Initial request -> 201 Created
-        MvcResult firstResult = mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        MvcResult firstResult = mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload))
@@ -441,13 +342,11 @@ class LedgerIT {
             .andReturn();
 
         Long txnId1 = objectMapper.readTree(firstResult.getResponse().getContentAsString()).get("transactionId").asLong();
-
         int txnCountBefore = jdbcTemplate.queryForObject("SELECT count(*) FROM transactions", Integer.class);
         int ledgerCountBefore = jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_entries", Integer.class);
 
-        // Replay with identical key and payload -> 200 OK + Idempotent-Replay header
-        MvcResult replayResult = mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        MvcResult replayResult = mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload))
@@ -458,39 +357,35 @@ class LedgerIT {
         Long txnId2 = objectMapper.readTree(replayResult.getResponse().getContentAsString()).get("transactionId").asLong();
         assertThat(txnId2).isEqualTo(txnId1);
 
-        // Verify no second transaction or ledger entries were created
-        int txnCountAfter = jdbcTemplate.queryForObject("SELECT count(*) FROM transactions", Integer.class);
-        int ledgerCountAfter = jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_entries", Integer.class);
-
-        assertThat(txnCountAfter).isEqualTo(txnCountBefore);
-        assertThat(ledgerCountAfter).isEqualTo(ledgerCountBefore);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM transactions", Integer.class)).isEqualTo(txnCountBefore);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ledger_entries", Integer.class)).isEqualTo(ledgerCountBefore);
     }
 
     @Test
     @DisplayName("9. Reusing an idempotency key with different request parameters returns 422 IDEMPOTENCY_KEY_REUSED")
     void reusingKeyWithDifferentParametersFails() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger9");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
         String key = UUID.randomUUID().toString();
+        String receipt = uniqueReceipt("DIF");
 
-        // 1st request with 300.00
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 300.00}
-                    """))
+                    {"amount": 300.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(receipt)))
             .andExpect(status().isCreated());
 
-        // 2nd request with SAME key but 400.00 -> 422
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 400.00}
-                    """))
+                    {"amount": 400.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(receipt)))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
     }
@@ -498,63 +393,43 @@ class LedgerIT {
     @Test
     @DisplayName("10. Daily withdrawal limit (100,000.00) is enforced per business day")
     void dailyWithdrawalLimitEnforced() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "CURRENT");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger10");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = testSupport.openAdditionalAccount(customer, "CURRENT").id();
 
-        // Deposit 150,000
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
+        testSupport.branchDeposit(accountId, "150000.00");
+
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 150000.00}
-                    """))
+                    {"amount": 70000.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("W1"))))
             .andExpect(status().isCreated());
 
-        // Withdraw 70,000 -> OK (cumulative: 70,000)
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
+        mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                .header("Authorization", "Bearer " + teller.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"amount": 70000.00}
-                    """))
-            .andExpect(status().isCreated());
-
-        // Attempt to withdraw another 40,000 -> 70,000 + 40,000 = 110,000 > 100,000 -> 422
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 40000.00}
-                    """))
+                    {"amount": 40000.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                    """.formatted(uniqueReceipt("W2"))))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("DAILY_WITHDRAWAL_LIMIT_EXCEEDED"));
 
-        // Balance remains 80,000
         AccountRecord acc = accountRepository.findById(accountId).orElseThrow();
         assertThat(acc.balance()).isEqualByComparingTo(new BigDecimal("80000.00"));
     }
 
-    // -------------------------------------------------------------------------
-    // 4. Concurrency & Stress Tests
-    // -------------------------------------------------------------------------
     @Test
-    @DisplayName("11. 20 concurrent withdrawals allow exactly N successes; balance never negative")
+    @DisplayName("11. 20 concurrent branch withdrawals allow exactly N successes; balance never negative")
     void concurrentWithdrawalsNSuccesses() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "CURRENT");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger11");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = testSupport.openAdditionalAccount(customer, "CURRENT").id();
 
-        // Initial deposit: 500.00 (permits exactly 5 withdrawals of 100.00)
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"amount": 500.00}
-                    """))
-            .andExpect(status().isCreated());
+        testSupport.branchDeposit(accountId, "500.00");
 
         int totalRequests = 20;
         ExecutorService executor = Executors.newFixedThreadPool(10);
@@ -565,20 +440,20 @@ class LedgerIT {
         AtomicInteger failures = new AtomicInteger(0);
 
         for (int i = 0; i < totalRequests; i++) {
+            final String receipt = uniqueReceipt("CW" + i);
             executor.submit(() -> {
                 try {
                     startLatch.await();
-                    MvcResult res = mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                            .header("Authorization", "Bearer " + customer.token())
+                    MvcResult res = mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-withdrawals")
+                            .header("Authorization", "Bearer " + teller.token())
                             .header("Idempotency-Key", UUID.randomUUID().toString())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                {"amount": 100.00}
-                                """))
+                                {"amount": 100.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                                """.formatted(receipt)))
                         .andReturn();
 
-                    int code = res.getResponse().getStatus();
-                    if (code == 201) {
+                    if (res.getResponse().getStatus() == 201) {
                         successes.incrementAndGet();
                     } else {
                         failures.incrementAndGet();
@@ -591,58 +466,51 @@ class LedgerIT {
             });
         }
 
-        // Release all threads simultaneously
         startLatch.countDown();
         doneLatch.await();
         executor.shutdown();
 
-        // Exactly 5 must succeed
         assertThat(successes.get()).isEqualTo(5);
         assertThat(failures.get()).isEqualTo(15);
 
-        // Final balance must be exactly 0.00 and never negative
         AccountRecord acc = accountRepository.findById(accountId).orElseThrow();
         assertThat(acc.balance()).isEqualByComparingTo(BigDecimal.ZERO);
 
-        // Invariant: balance == sum of credits - sum of debits in ledger_entries
         BigDecimal totalDebits = jdbcTemplate.queryForObject(
             "SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE account_id = ? AND direction = 'DEBIT'",
-            BigDecimal.class,
-            accountId
-        );
+            BigDecimal.class, accountId);
         BigDecimal totalCredits = jdbcTemplate.queryForObject(
             "SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE account_id = ? AND direction = 'CREDIT'",
-            BigDecimal.class,
-            accountId
-        );
+            BigDecimal.class, accountId);
         assertThat(totalCredits.subtract(totalDebits)).isEqualByComparingTo(acc.balance());
     }
 
     @Test
     @DisplayName("12. Concurrent duplicate requests with same key produce exactly one transaction")
     void concurrentDuplicateRequestsSameKey() throws Exception {
-        TestCustomer customer = registerCustomer();
-        Long accountId = openAccount(customer, "SAVINGS");
+        TestSupport.TestCustomer customer = testSupport.createApprovedCustomer("ledger12");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        Long accountId = customer.primaryAccountId();
         String sharedKey = UUID.randomUUID().toString();
+        String receipt = uniqueReceipt("CDUP");
 
         int threads = 5;
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch doneLatch = new CountDownLatch(threads);
-
         List<Integer> statusCodes = new ArrayList<>();
 
         for (int i = 0; i < threads; i++) {
             executor.submit(() -> {
                 try {
                     startLatch.await();
-                    MvcResult res = mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                            .header("Authorization", "Bearer " + customer.token())
+                    MvcResult res = mockMvc.perform(post("/api/v1/admin/accounts/" + accountId + "/branch-deposits")
+                            .header("Authorization", "Bearer " + teller.token())
                             .header("Idempotency-Key", sharedKey)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                {"amount": 250.00}
-                                """))
+                                {"amount": 250.00, "paymentMethod": "CASH", "receiptReference": "%s"}
+                                """.formatted(receipt)))
                         .andReturn();
                     synchronized (statusCodes) {
                         statusCodes.add(res.getResponse().getStatus());
@@ -658,21 +526,15 @@ class LedgerIT {
         doneLatch.await();
         executor.shutdown();
 
-        // Exactly one created (201), others are replays (200) or concurrent conflicts (409)
         long createdCount = statusCodes.stream().filter(c -> c == 201).count();
         assertThat(createdCount).isEqualTo(1);
 
-        // Verify only ONE transaction created in DB for this key
         int idempTxnCount = jdbcTemplate.queryForObject(
             "SELECT count(*) FROM idempotency_records WHERE idempotency_key = ? AND status = 'COMPLETED'",
-            Integer.class,
-            sharedKey
-        );
+            Integer.class, sharedKey);
         assertThat(idempTxnCount).isEqualTo(1);
 
-        // Balance is exactly 250.00
         AccountRecord acc = accountRepository.findById(accountId).orElseThrow();
         assertThat(acc.balance()).isEqualByComparingTo(new BigDecimal("250.00"));
     }
 }
-

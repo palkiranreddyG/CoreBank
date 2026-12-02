@@ -100,12 +100,12 @@ class SchemaCoreIT {
     // 1. Migration applied — roles seeded
     // -------------------------------------------------------------------------
     @Test
-    @DisplayName("1. V1 migration applied and CUSTOMER/ADMIN roles seeded")
+    @DisplayName("1. V1+V5 migrations applied and CUSTOMER/ADMIN/TELLER roles seeded")
     void v1MigrationAppliedAndRolesSeeded() {
         List<String> names = jdbc.queryForList(
             "SELECT name FROM roles ORDER BY id", String.class
         );
-        assertThat(names).containsExactly("CUSTOMER", "ADMIN");
+        assertThat(names).containsExactly("CUSTOMER", "ADMIN", "TELLER");
     }
 
     // -------------------------------------------------------------------------

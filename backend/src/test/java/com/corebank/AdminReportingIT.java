@@ -59,111 +59,42 @@ class AdminReportingIT {
     @Autowired
     private AuditService auditService;
 
+    @Autowired
+    private TestSupport testSupport;
+
     @BeforeEach
     void resetRateLimiter() {
         rateLimitFilter.clear();
     }
 
     private String getAdminToken() {
-        var adminUser = userRepository.findByEmail("admin@corebank.local")
-            .orElseThrow(() -> new IllegalStateException("Admin user not found"));
-        return jwtTokenProvider.generateAccessToken(adminUser.id(), adminUser.email(), adminUser.roles());
+        return testSupport.getAdmin().token();
     }
 
-    private record TestCustomer(Long userId, Long customerId, String token, String email, String phone, String fullName) {}
+    private record TestCustomer(TestSupport.TestCustomer base, Long userId, Long customerId, String token, String email, String phone, String fullName) {}
 
-    private TestCustomer registerCustomer(String prefix) throws Exception {
-        String email = prefix.toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
-        String phone = "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
-        String fullName = prefix + " Customer " + UUID.randomUUID().toString().substring(0, 4);
-
-        String json = """
-            {
-                "email": "%s",
-                "password": "StrongPassword123!",
-                "fullName": "%s",
-                "phone": "%s",
-                "dateOfBirth": "1990-01-01",
-                "address": "100 MG Road, Bengaluru"
-            }
-            """.formatted(email, fullName, phone);
-
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        Long userId = root.get("userId").asLong();
-        Long customerId = root.get("customerId").asLong();
-
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-
-        return new TestCustomer(userId, customerId, token, email, phone, fullName);
+    private TestCustomer registerCustomer(String prefix) {
+        TestSupport.TestCustomer c = testSupport.createApprovedCustomer(prefix.toLowerCase());
+        return new TestCustomer(c, c.userId(), c.customerId(), c.token(), c.email(), c.phone(), c.fullName());
     }
 
     private record AccountInfo(Long id, String accountNumber) {}
 
-    private AccountInfo openAccount(TestCustomer customer, String type) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/accounts")
-                .header("Authorization", "Bearer " + customer.token())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "type": "%s"
-                    }
-                    """.formatted(type)))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new AccountInfo(root.get("id").asLong(), root.get("accountNumber").asText());
+    private AccountInfo openAccount(TestCustomer customer, String type) {
+        var acc = testSupport.openAdditionalAccount(customer.base(), type);
+        return new AccountInfo(acc.id(), acc.accountNumber());
     }
 
-    private void deposit(TestCustomer customer, Long accountId, BigDecimal amount) throws Exception {
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "amount": %s,
-                        "description": "Test Deposit"
-                    }
-                    """.formatted(amount.toPlainString())))
-            .andExpect(status().isCreated());
+    private void deposit(TestCustomer customer, Long accountId, BigDecimal amount) {
+        testSupport.branchDeposit(accountId, amount, "Test Deposit");
     }
 
-    private void withdraw(TestCustomer customer, Long accountId, BigDecimal amount) throws Exception {
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/withdrawals")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "amount": %s,
-                        "description": "Test Withdrawal"
-                    }
-                    """.formatted(amount.toPlainString())))
-            .andExpect(status().isCreated());
+    private void withdraw(TestCustomer customer, Long accountId, BigDecimal amount) {
+        testSupport.branchWithdraw(accountId, amount.toPlainString());
     }
 
-    private void transfer(TestCustomer customer, Long sourceAccountId, String destinationAccountNumber, BigDecimal amount) throws Exception {
-        mockMvc.perform(post("/api/v1/transfers")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "fromAccountId": %d,
-                        "toAccountNumber": "%s",
-                        "amount": %s,
-                        "description": "Test Transfer"
-                    }
-                    """.formatted(sourceAccountId, destinationAccountNumber, amount.toPlainString())))
-            .andExpect(status().isCreated());
+    private void transfer(TestCustomer customer, Long sourceAccountId, String destinationAccountNumber, BigDecimal amount) {
+        testSupport.verifiedTransfer(customer.base(), sourceAccountId, destinationAccountNumber, amount.toPlainString(), "Test Transfer");
     }
 
     // =========================================================================
@@ -215,7 +146,7 @@ class AdminReportingIT {
     void customerSearchAndMasking() throws Exception {
         String adminToken = getAdminToken();
         TestCustomer cust = registerCustomer("AliceWonder");
-        openAccount(cust, "SAVINGS");
+        // KYC approval already auto-opened 1 SAVINGS account; open 1 CURRENT -> total 2
         openAccount(cust, "CURRENT");
 
         // Partial name search
@@ -302,8 +233,9 @@ class AdminReportingIT {
     void transactionSearchAndFilters() throws Exception {
         String adminToken = getAdminToken();
         TestCustomer cust = registerCustomer("CharlieTxn");
+        TestCustomer custDst = registerCustomer("CharlieDst");
         AccountInfo acc1 = openAccount(cust, "SAVINGS");
-        AccountInfo acc2 = openAccount(cust, "SAVINGS");
+        AccountInfo acc2 = openAccount(custDst, "SAVINGS");
 
         deposit(cust, acc1.id(), new BigDecimal("1500.00"));
         transfer(cust, acc1.id(), acc2.accountNumber(), new BigDecimal("500.00"));
@@ -335,8 +267,9 @@ class AdminReportingIT {
     void monthlySummaryReport() throws Exception {
         String adminToken = getAdminToken();
         TestCustomer cust = registerCustomer("DaveMonth");
+        TestCustomer custDst = registerCustomer("DaveDst");
         AccountInfo acc1 = openAccount(cust, "SAVINGS");
-        AccountInfo acc2 = openAccount(cust, "CURRENT");
+        AccountInfo acc2 = openAccount(custDst, "CURRENT");
 
         deposit(cust, acc1.id(), new BigDecimal("2000.00"));
         withdraw(cust, acc1.id(), new BigDecimal("300.00"));

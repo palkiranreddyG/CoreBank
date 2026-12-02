@@ -62,6 +62,9 @@ class InterestIT {
     @Autowired
     private InterestRepository interestRepository;
 
+    @Autowired
+    private TestSupport testSupport;
+
     @Value("${spring.datasource.url}")
     private String dbUrl;
 
@@ -83,68 +86,22 @@ class InterestIT {
     }
 
     private String getAdminToken() {
-        var adminUser = userRepository.findByEmail("admin@corebank.local")
-            .orElseThrow(() -> new IllegalStateException("Admin bootstrap user not found"));
-        return jwtTokenProvider.generateAccessToken(adminUser.id(), adminUser.email(), adminUser.roles());
+        return testSupport.getAdmin().token();
     }
 
-    private record TestCustomer(Long userId, Long customerId, String token) {}
+    private record TestCustomer(TestSupport.TestCustomer base, Long userId, Long customerId, String token) {}
 
-    private TestCustomer registerCustomer() throws Exception {
-        String email = "interest." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
-        String phone = "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
-        String json = """
-            {
-                "email": "%s",
-                "password": "StrongPassword123!",
-                "fullName": "Interest Test Customer",
-                "phone": "%s",
-                "dateOfBirth": "1990-01-01",
-                "address": "123 Banking Street, Mumbai"
-            }
-            """.formatted(email, phone);
-
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        Long userId = root.get("userId").asLong();
-        Long customerId = root.get("customerId").asLong();
-
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-
-        return new TestCustomer(userId, customerId, token);
+    private TestCustomer registerCustomer() {
+        TestSupport.TestCustomer c = testSupport.createApprovedCustomer("interest");
+        return new TestCustomer(c, c.userId(), c.customerId(), c.token());
     }
 
-    private Long openAccount(TestCustomer customer, String type) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/accounts")
-                .header("Authorization", "Bearer " + customer.token())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"type":"%s"}
-                    """.formatted(type)))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    private Long openAccount(TestCustomer customer, String type) {
+        return testSupport.openAdditionalAccount(customer.base(), type).id();
     }
 
-    private void performDeposit(TestCustomer customer, Long accountId, BigDecimal amount, String description) throws Exception {
-        mockMvc.perform(post("/api/v1/accounts/" + accountId + "/deposits")
-                .header("Authorization", "Bearer " + customer.token())
-                .header("Idempotency-Key", UUID.randomUUID().toString())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                        "amount": %s,
-                        "description": "%s"
-                    }
-                    """.formatted(amount.toPlainString(), description)))
-            .andExpect(status().isCreated());
+    private void performDeposit(TestCustomer customer, Long accountId, BigDecimal amount, String description) {
+        testSupport.branchDeposit(accountId, amount, description);
     }
 
     private void updatePostedAtAsOwner(Long entryId, OffsetDateTime postedAt) {

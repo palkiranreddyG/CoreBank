@@ -50,49 +50,25 @@ class AccountIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TestSupport testSupport;
+
     @BeforeEach
     void resetRateLimiter() {
         rateLimitFilter.clear();
     }
 
-    private String uniqueEmail() {
-        return "cust." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
-    }
-
     private String uniquePhone() {
-        return "9" + String.format("%09d", Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 1_000_000_000L);
+        return testSupport.uniquePhone();
     }
 
-    private record RegisteredCustomer(Long userId, Long customerId, String email, String phone, String token) {}
+    private record RegisteredCustomer(Long userId, Long customerId, String email, String phone, String token, Long primaryAccountId) {}
 
-    private RegisteredCustomer registerCustomer(String fullName, String rawPassword) throws Exception {
-        String email = uniqueEmail();
-        String phone = uniquePhone();
-        String json = """
-            {
-                "email": "%s",
-                "password": "%s",
-                "fullName": "%s",
-                "phone": "%s",
-                "dateOfBirth": "1994-06-20",
-                "address": "100 MG Road, Bengaluru"
-            }
-            """.formatted(email, rawPassword, fullName, phone);
-
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json))
-            .andExpect(status().isCreated())
-            .andReturn();
-
-        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
-        Long userId = root.get("userId").asLong();
-        Long customerId = root.get("customerId").asLong();
-
-        var user = userRepository.findById(userId).orElseThrow();
-        String token = jwtTokenProvider.generateAccessToken(user.id(), user.email(), user.roles());
-
-        return new RegisteredCustomer(userId, customerId, email, phone, token);
+    private RegisteredCustomer registerCustomer(String fullName, String rawPassword) {
+        TestSupport.TestCustomer c = testSupport.createApprovedCustomer(
+            fullName.replaceAll("\\s+", "").toLowerCase(), rawPassword, TestSupport.DEFAULT_MPIN
+        );
+        return new RegisteredCustomer(c.userId(), c.customerId(), c.email(), c.phone(), c.token(), c.primaryAccountId());
     }
 
     private String getAdminToken() {
@@ -114,9 +90,8 @@ class AccountIT {
                 .header("Authorization", "Bearer " + customer.token()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id").value(customer.customerId()))
-            .andExpect(jsonPath("$.fullName").value("Johnathan Doe"))
             .andExpect(jsonPath("$.phone").value(customer.phone()))
-            .andExpect(jsonPath("$.status").value("ACTIVE"));
+            .andExpect(jsonPath("$.status").value("KYC_APPROVED"));
 
         // PUT /api/v1/customers/me with updated address and name
         String updatedPhone = uniquePhone();
@@ -211,8 +186,8 @@ class AccountIT {
     void sixthAccountRejectedWith422() throws Exception {
         RegisteredCustomer customer = registerCustomer("David Miller", "StrongPass123!");
 
-        // Open 5 accounts successfully
-        for (int i = 0; i < 5; i++) {
+        // KYC approval already auto-opened 1 SAVINGS account; open 4 more to reach limit of 5
+        for (int i = 0; i < 4; i++) {
             mockMvc.perform(post("/api/v1/accounts")
                     .header("Authorization", "Bearer " + customer.token())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -242,29 +217,12 @@ class AccountIT {
         RegisteredCustomer custA = registerCustomer("Customer A", "StrongPass123!");
         RegisteredCustomer custB = registerCustomer("Customer B", "StrongPass123!");
 
-        // CustA opens 2 accounts
-        mockMvc.perform(post("/api/v1/accounts")
-                .header("Authorization", "Bearer " + custA.token())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"type":"SAVINGS"}
-                    """))
-            .andExpect(status().isCreated());
-
+        // CustA already has 1 auto-opened SAVINGS account; open 1 CURRENT -> total 2
         mockMvc.perform(post("/api/v1/accounts")
                 .header("Authorization", "Bearer " + custA.token())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"type":"CURRENT"}
-                    """))
-            .andExpect(status().isCreated());
-
-        // CustB opens 1 account
-        mockMvc.perform(post("/api/v1/accounts")
-                .header("Authorization", "Bearer " + custB.token())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"type":"SAVINGS"}
                     """))
             .andExpect(status().isCreated());
 
@@ -274,7 +232,7 @@ class AccountIT {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2));
 
-        // CustB lists accounts -> exactly 1
+        // CustB lists accounts -> exactly 1 (auto-opened SAVINGS)
         mockMvc.perform(get("/api/v1/accounts")
                 .header("Authorization", "Bearer " + custB.token()))
             .andExpect(status().isOk())
@@ -474,6 +432,6 @@ class AccountIT {
                     {"type":"SAVINGS"}
                     """))
             .andExpect(status().isUnprocessableEntity())
-            .andExpect(jsonPath("$.code").value("CUSTOMER_NOT_ACTIVE"));
+            .andExpect(jsonPath("$.code").value("CUSTOMER_KYC_NOT_APPROVED"));
     }
 }

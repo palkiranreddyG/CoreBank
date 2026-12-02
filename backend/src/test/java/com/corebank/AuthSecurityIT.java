@@ -52,9 +52,13 @@ class AuthSecurityIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private TestMailSender testMailSender;
+
     @BeforeEach
     void resetRateLimiter() {
         rateLimitFilter.clear();
+        testMailSender.clear();
     }
 
     private String uniqueEmail() {
@@ -112,6 +116,14 @@ class AuthSecurityIT {
                 .content(json))
             .andExpect(status().isCreated());
 
+        String otp = testMailSender.getLastOtp(email);
+        mockMvc.perform(post("/api/v1/auth/verify-email")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"email":"%s","otp":"%s"}
+                    """.formatted(email, otp)))
+            .andExpect(status().isOk());
+
         return email;
     }
 
@@ -141,7 +153,8 @@ class AuthSecurityIT {
             .andExpect(jsonPath("$.customerId").isNumber())
             .andExpect(jsonPath("$.email").value(email.toLowerCase()))
             .andExpect(jsonPath("$.fullName").value("Rajesh Kumar"))
-            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.status").value("PENDING_EMAIL"))
+            .andExpect(jsonPath("$.devOtp").doesNotExist())
             .andExpect(jsonPath("$.password").doesNotExist())
             .andExpect(jsonPath("$.passwordHash").doesNotExist())
             .andReturn();
