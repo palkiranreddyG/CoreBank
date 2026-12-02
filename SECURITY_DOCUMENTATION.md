@@ -161,3 +161,32 @@ The cloud deployment topology on AWS implements multi-layered perimeter defense 
 3. **Web Application Firewall (WAF) & Rate Limiting:**
    - *Current Implementation:* Built-in in-memory sliding window rate limiter on auth routes (10 req/min/IP).
    - *Production Roadmap:* Attach AWS WAF to CloudFront with AWS Managed Rules (Core Rule Set, SQL Injection, Known Bad Inputs) and edge rate-based throttling rules.
+
+---
+
+## 9. Module 1 (v2) Security Controls & Residual Risks
+
+### 9.1 Role Authorization Matrix (`CUSTOMER`, `TELLER`, `ADMIN`)
+Enforced via both Spring Security URL rules (`SecurityConfig`) and `@PreAuthorize` method security:
+
+| Capability / Endpoint Group | `CUSTOMER` | `TELLER` | `ADMIN` |
+|---|---|---|---|
+| Customer profile, accounts, transfers, MPIN, KYC submit, beneficiaries | Owner-only (`404` other) | `403` | `403` |
+| Notifications (`GET`, `read`, `read-all`) | Owner-only (`404` other) | Owner-only | Owner-only |
+| Transaction receipt (`GET /transactions/{ref}`) | Sender/Recipient only (`404` other) | Allowed | Allowed |
+| Customer/Account/Transaction search (`GET /admin/...`) | `403` | Allowed | Allowed |
+| KYC queue & document view (`GET /admin/kyc/submissions...`) | `403` | Allowed (`nosniff`, `attachment`) | Allowed |
+| Branch deposits & withdrawals (`POST /admin/accounts/{id}/branch-*`) | `403` | Allowed | Allowed |
+| KYC approve / reject (`POST /admin/kyc/{id}/approve\|reject`) | `403` | `403` | Allowed |
+| Account freeze / unfreeze / close (`POST /admin/accounts/{id}/freeze\|unfreeze\|close`) | `403` | `403` | Allowed |
+| Interest config/run, Audit logs, Reports, Reconciliation | `403` | `403` | Allowed |
+
+### 9.2 Simulated Email OTP & MPIN Hardening
+- **Simulated Email OTP:** 6-digit codes are BCrypt-hashed at rest (`email_otps`), expire in 10 minutes, lock verification after 5 wrong attempts, and limit resends to 3/hour. Only `DevSimulatedMailSender` (`dev`/`demo` profiles) logs or returns `devOtp`; `SilentMailSender` (`prod`) never logs OTP values. Login is blocked with generic `401` while `PENDING_EMAIL`.
+- **Transaction MPIN:** 6-digit BCrypt-hashed in `user_mpins`, never logged and never included in idempotency request hashes. Weak/trivial patterns (`000000`, `123456`, repeated/sequential digits) are rejected. Three consecutive failures lock MPIN usage for 30 minutes (`429 MPIN_LOCKED`); a successful verification resets the counter.
+- **Password Rotation:** `POST /api/v1/security/change-password` validates current password, enforces password policy, revokes all active refresh token families, and writes audit + notification records.
+
+### 9.3 Recipient Verification Anti-Enumeration & Residual Privacy Risk
+- **Controls:** `POST /api/v1/transfers/verify-recipient` validates 12-digit Luhn syntax, performs symmetric DB/crypto work with a 20 ms timing floor, returns identical `422 RECIPIENT_UNAVAILABLE` responses across all unavailable cases (unknown, frozen, closed, system, self, unapproved), enforces per-user (10/min, 60/hr) and per-IP (30/min) rate limits, and blocks lookups for 30 minutes at 20 failed lookups/hr. Verified lookups issue a 5-min, single-use, caller-bound, SHA-256-hashed token.
+- **Residual Privacy Risk:** To prevent misdirected transfers, a verified lookup for an eligible recipient deliberately discloses `registeredName` and `maskedAccountNumber` (`****1234`) to an authenticated, KYC-approved customer who already possesses the exact 12-digit Luhn account number. Within the configured rate limits (10/min, 60/hr), an authenticated attacker with valid account numbers can resolve account holder names. Mitigation in production relies on distributed rate limiting (Redis/WAF) and anomaly monitoring on `RECIPIENT_LOOKUP_SUCCESS` / `RECIPIENT_LOOKUP_FAILED` audit events.
+

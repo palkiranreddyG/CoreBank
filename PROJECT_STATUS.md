@@ -388,4 +388,14 @@
 
 ## 6. Change Requests
 
-*None.* No modifications have been made to any prior module specifications.
+### CR-01: v2 Banking Workflow (Module 1 v2 — Backend Freeze Lifted & Verified)
+- **Date:** 2026-12-02
+- **Scope:** Lift backend freeze for Module 1 (v2): TELLER role & authorization matrix; branch deposit/withdrawal replacing customer deposit/withdraw endpoints; anti-enumeration recipient verification with rate limits and verification tokens; 6-digit BCrypt MPIN with lockout; simulated email OTP onboarding & KYC state machine with document upload and auto-open first SAVINGS account on approval; beneficiaries, atomic notifications, transaction receipts, and password change; tests, DemoDataRunner, negative-tests.ps1, OpenAPI & docs.
+- **Verification:**
+  - Full backend suite executed twice consecutively against native PostgreSQL `corebank_test`: **164/164 tests passed** (0 failures, 0 errors, including `LedgerInvariantIT`, concurrency tests, `OnboardingOtpKycIT`, `AuthorizationMatrixIT`, `BranchOperationsIT`, and `TransferSecurityAndFeaturesIT`).
+  - `DemoDataRunner` verified idempotently with reconciliation `OK` (`accounts=3395, transactions=8384`).
+  - `scripts/negative-tests.ps1` verified **13/13** negative security assertions against live backend; `docs/openapi.json` regenerated.
+  - Logging audit confirmed zero OTP/MPIN/token leaks outside `DevSimulatedMailSender` (`dev`/`demo` profiles only).
+- **Checkpoint:**
+  - Done: Change Request logged; V5 migration; 1. Roles & Authorization; 2. Branch Operations; 3. Recipient Verification; 4. MPIN; 5. Onboarding, OTP & KYC; 6. Beneficiaries, Notifications, Receipts, Security Settings; 7. Tests (164/164 twice), Seed, OpenAPI, negative-tests (13/13); 8. Docs & Module 1 (v2) verified.
+  - Pending: None.

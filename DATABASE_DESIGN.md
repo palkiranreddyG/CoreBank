@@ -313,3 +313,34 @@ ON ledger_entries (account_id, posted_at, entry_id);
 ```
 
 This index matches the exact partitioning and ordering keys of the window function (`PARTITION BY account_id ORDER BY posted_at, entry_id`), enabling PostgreSQL's query planner to perform a direct index scan and eliminate the `Sort` node entirely (reducing execution cost from 16.61 to 0.55 in plan benchmarks).
+
+---
+
+## 10. Module 1 (v2) Schema Extensions (`V5__v2_banking_workflows.sql`)
+
+Migration `V5__v2_banking_workflows.sql` extends the schema while keeping `transactions` and `ledger_entries` strictly immutable:
+
+- **Role Seed:** Inserts `(3, 'TELLER')` into `roles`.
+- **Users & Customers:** Expands `users.status` (`PENDING_EMAIL`, `ACTIVE`, `LOCKED`, `DISABLED`) and `customers.status` (`PENDING_EMAIL`, `EMAIL_VERIFIED`, `PROFILE_COMPLETE`, `KYC_PENDING`, `KYC_APPROVED`, `KYC_REJECTED`, `ACTIVE`, `SUSPENDED`, `CLOSED`); adds `occupation` and `income_band` to `customers`.
+- **New Tables:**
+  - `email_otps`: 6-digit simulated OTP BCrypt hashes (`otp_hash`), `expires_at`, `attempt_count`, `is_resend`, `consumed_at`.
+  - `kyc_submissions`: Simulated synthetic KYC records with `document_type`, `masked_document_number`, `document_number_hash`, optional `document_data BYTEA` (<= 1 MB), `status`, `rejection_reason`, `reviewed_by`.
+  - `branch_operations`: Employee branch deposit/withdrawal metadata (`transaction_id`, `operation_type`, `payment_method`, `receipt_reference`, `remarks`, `performed_by`) with `UNIQUE(operation_type, receipt_reference)`.
+  - `recipient_verification_tokens`: SHA-256 `token_hash`, `caller_user_id`, `recipient_account_id`, `expires_at`, `used_at`.
+  - `user_mpins`: `user_id` PK, BCrypt `mpin_hash`, `failed_attempts`, `locked_until`.
+  - `beneficiaries`: `customer_id`, `beneficiary_account_id`, `nickname`, `deleted_at` (partial unique index `WHERE deleted_at IS NULL`).
+  - `notifications`: `user_id`, `type`, `title`, `message`, `read_at`, `created_at` written in the same DB transaction as domain events.
+- **Privileges:** `corebank_app` granted `SELECT, INSERT, UPDATE` (no `DELETE`, and `branch_operations` is `SELECT, INSERT` only).
+
+```mermaid
+erDiagram
+    USERS ||--o{ EMAIL_OTPS : "verifies_email"
+    USERS ||--o| USER_MPINS : "has_mpin"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+    USERS ||--o{ RECIPIENT_VERIFICATION_TOKENS : "requests"
+    CUSTOMERS ||--o{ KYC_SUBMISSIONS : "submits"
+    CUSTOMERS ||--o{ BENEFICIARIES : "saves"
+    ACCOUNTS ||--o{ BENEFICIARIES : "targets"
+    TRANSACTIONS ||--o| BRANCH_OPERATIONS : "annotated_by"
+```
+

@@ -227,6 +227,35 @@ This document records the foundational architectural decisions, rationale, conte
 - **Status:** Accepted
 - **Decision:** Store access tokens strictly in memory signals (never in `localStorage`/`sessionStorage`); manage session persistence via browser-managed HttpOnly refresh cookies with `withCredentials: true`; deduplicate concurrent 401 errors using a single-flight refresh queue before replaying failed requests.
 
+---
+
+## ADR-021: TELLER Role & Dual Enforcement (URL + Method Security)
+
+- **Status:** Accepted
+- **Decision:** Introduce a `TELLER` role (`roles.id = 3`) granted read access to customer/account/transaction/KYC queues and write access to branch counter deposits/withdrawals, while reserving KYC decisions, account lifecycle mutations (freeze/unfreeze/close), interest runs, audit logs, reports, and reconciliation strictly to `ADMIN`. Enforce both in `SecurityConfig` URL rules and `@PreAuthorize` annotations.
+
+---
+
+## ADR-022: Simulated Onboarding OTP & Simulated KYC State Machine
+
+- **Status:** Accepted
+- **Decision:** Model registration -> simulated email OTP (`PENDING_EMAIL` -> `EMAIL_VERIFIED`) -> profile completion (`PROFILE_COMPLETE`) -> simulated KYC (`KYC_PENDING` -> `KYC_APPROVED` | `KYC_REJECTED`) -> auto-opened first `SAVINGS` account. Abstract email dispatch behind `MailSender` so OTPs are logged/exposed only under `dev`/`demo` profiles. Store optional KYC documents (<= 1 MB, PNG/JPG/PDF magic-byte verified) in PostgreSQL `BYTEA` (`kyc_submissions`) to preserve transactional atomicity and avoid local filesystem state drift.
+
+---
+
+## ADR-023: Branch Operations Without Pending Ledger State
+
+- **Status:** Accepted
+- **Decision:** Replace customer self-service deposit/withdrawal endpoints with employee branch operations (`POST /api/v1/admin/accounts/{id}/branch-deposits` and `/branch-withdrawals`) posting directly to `CASH_CLEARING` as `POSTED` transactions without introducing a `PENDING` ledger state. Store instrument metadata (`paymentMethod`, `receiptReference`, `remarks`) in `branch_operations` linked to `transactions(id)` so `transactions` and `ledger_entries` remain immutable and reconciliation invariants remain unchanged.
+
+---
+
+## ADR-024: Anti-Enumeration Recipient Verification & Independent-Transaction Failure Tracking
+
+- **Status:** Accepted
+- **Decision:** Require a 5-minute single-use caller-bound `verificationToken` (SHA-256 hashed in `recipient_verification_tokens`) and a 6-digit BCrypt-hashed MPIN for transfers. Return uniform `422 RECIPIENT_UNAVAILABLE` responses with symmetric DB work across all unavailable account states. Persist MPIN failure counters, OTP attempt increments, and rejected transfer audit logs via `Propagation.REQUIRES_NEW` so security lockouts and audit trails cannot be bypassed by outer transaction rollbacks.
+
+
 
 
 

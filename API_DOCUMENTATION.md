@@ -493,4 +493,47 @@ All endpoints require `ROLE_ADMIN` authority via Bearer JWT, support parameteriz
 - **Method / Path:** `GET /api/v1/admin/audit?actor={actorUserId}&action={action}&from={from}&to={to}&page={page}&size={size}`
   - Append-only audit events ordered newest first with stored JSON details and correlation IDs.
 
+---
+
+## 11. Module 1 (v2) — Roles, Branch Operations, Onboarding, Security & Notifications
+
+### 11.1 Removed Endpoints
+- `POST /api/v1/accounts/{id}/deposits` — **Removed** (returns `404 Not Found`). Replaced by employee branch deposits.
+- `POST /api/v1/accounts/{id}/withdrawals` — **Removed** (returns `404 Not Found`). Replaced by employee branch withdrawals.
+
+### 11.2 Onboarding, Simulated Email OTP & Profile Completion
+- `POST /api/v1/auth/register` — Public. Creates user and customer in `PENDING_EMAIL` status and dispatches a simulated 6-digit OTP (BCrypt-hashed, 10-min expiry). Login is blocked until verified. Under `dev`/`demo` profiles only, `devOtp` is returned in JSON and `X-Dev-Otp` header.
+- `POST /api/v1/auth/verify-email` — Public. Body: `{email, otp}`. Max 5 attempts. Transitions user to `ACTIVE` and customer to `EMAIL_VERIFIED`.
+- `POST /api/v1/auth/resend-otp` — Public. Body: `{email}`. Limited to 3 resends per hour (`429 RATE_LIMIT_EXCEEDED`).
+- `PUT /api/v1/customers/me/profile-completion` — `ROLE_CUSTOMER`. Body: `{address, occupation, incomeBand}`. Transitions customer from `EMAIL_VERIFIED` to `PROFILE_COMPLETE`.
+
+### 11.3 Simulated KYC Workflow
+> **Simulated KYC Notice:** All KYC document types (`AADHAAR`, `PAN`, `PASSPORT`, `DRIVING_LICENCE`) and reviews are simulated locally. No external or government APIs are called.
+- `POST /api/v1/kyc/submissions` — `ROLE_CUSTOMER`. Accepts `multipart/form-data` (`documentType`, `documentNumber`, optional `file` <= 1 MB validated by PNG/JPG/PDF magic bytes) or `application/json`. Stores masked document number + SHA-256 hash; transitions customer to `KYC_PENDING`.
+- `GET /api/v1/kyc/status` — `ROLE_CUSTOMER`. Returns current customer KYC status and latest submission summary (`simulated: true`).
+- `GET /api/v1/admin/kyc/submissions?status&page&size` — `ROLE_TELLER` or `ROLE_ADMIN`. View paginated KYC queue.
+- `GET /api/v1/admin/kyc/submissions/{id}/document` — `ROLE_TELLER` or `ROLE_ADMIN`. Serves uploaded bytes with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
+- `POST /api/v1/admin/kyc/{id}/approve` — `ROLE_ADMIN` only. Sets `KYC_APPROVED`, auto-opens the customer's first `SAVINGS` account, audits, and notifies customer.
+- `POST /api/v1/admin/kyc/{id}/reject` — `ROLE_ADMIN` only. Body: `{reason}` (>= 5 chars). Sets `KYC_REJECTED` (resubmission allowed), audits, and notifies customer.
+
+### 11.4 Branch Counter Operations (`ROLE_TELLER` or `ROLE_ADMIN`)
+- `POST /api/v1/admin/accounts/{id}/branch-deposits` — Requires `Idempotency-Key`. Body: `{amount, paymentMethod: CASH|CHEQUE|DD, receiptReference (3-40 chars, unique per operation type), remarks?}`. Account must be `ACTIVE` and belong to a `KYC_APPROVED` customer. Records metadata in `branch_operations`, posts immutable double-entry ledger entries against `CASH_CLEARING`, audits, and notifies customer.
+- `POST /api/v1/admin/accounts/{id}/branch-withdrawals` — Same contract and rules as branch deposits, plus sufficient funds and daily withdrawal limit enforcement.
+
+### 11.5 Recipient Verification, MPIN, Transfers & Beneficiaries (`ROLE_CUSTOMER`)
+- `POST /api/v1/transfers/verify-recipient` — Body: `{accountNumber}`. Validates 12-digit format + Luhn (`422 INVALID_ACCOUNT_NUMBER`). Returns `{registeredName, maskedAccountNumber, verificationToken}` (5-min TTL, single-use, caller-bound) ONLY for an `ACTIVE` customer account of a `KYC_APPROVED` customer (not self). All unavailable cases return identical `422 RECIPIENT_UNAVAILABLE`. Rate limits: 10/min and 60/hr per user, 30/min per IP, and 20 failures/hr triggers a 30-min `429` block.
+- `POST /api/v1/transfers` — Requires `Idempotency-Key`. Body: `{fromAccountId, toAccountNumber, amount, description?, verificationToken, mpin}`. Validates KYC approval, 6-digit MPIN, single-use recipient verification token, ascending row locks, balances, and daily limit; writes atomic sender/recipient notifications.
+- `POST /api/v1/security/mpin` — Sets 6-digit BCrypt-hashed MPIN (requires `KYC_APPROVED` and no existing MPIN; rejects weak/trivial patterns).
+- `PUT /api/v1/security/mpin` — Body: `{currentMpin, password, newMpin}`. 3 wrong MPINs lock MPIN use for 30 minutes (`429 MPIN_LOCKED`).
+- `POST /api/v1/security/change-password` — Any authenticated user. Body: `{currentPassword, newPassword}`. Enforces password policy, revokes all refresh tokens, audits, and notifies user.
+- `POST /api/v1/beneficiaries` — Body: `{verificationToken, nickname}`. Max 20 active beneficiaries per customer; no duplicates (`409`).
+- `GET /api/v1/beneficiaries` — Returns masked account numbers (`****1234`), registered names, and nicknames.
+- `DELETE /api/v1/beneficiaries/{id}` — Owner-only soft delete (`204 No Content`, `404` otherwise).
+
+### 11.6 Notifications & Transaction Receipts
+- `GET /api/v1/notifications?unread&page&size` — Owner-only paginated notifications written atomically inside event transactions.
+- `GET /api/v1/notifications/unread-count` — Returns `{"unreadCount": N}`.
+- `POST /api/v1/notifications/{id}/read` — Owner-only (`404` otherwise).
+- `POST /api/v1/notifications/read-all` — Marks all caller notifications read.
+- `GET /api/v1/transactions/{reference}` — Transaction receipt visible only to sender, recipient, or employee (`TELLER`/`ADMIN`); returns `404` otherwise.
 

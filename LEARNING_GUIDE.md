@@ -449,3 +449,15 @@ Module M12b establishes the operational runbook and automation scripts for deplo
    - Infrastructure automation scripts in `infrastructure/aws/` enforce fail-safe governance:
      - Every script supports `-WhatIf` / dry-run execution to inspect planned changes without spending money or altering state.
      - Destructive operations require explicit, typed confirmation strings (`DESTROY-COREBANK-AWS` for teardown, `CONFIRM` for resource provisioning), preventing accidental cloud resource deletion or unexpected billing charges.
+
+---
+
+## 23. Module 1 (v2) — Banking Workflows, Onboarding & Security
+
+Module 1 (v2) upgrades CoreBank from a basic ledger prototype into realistic retail banking workflows:
+
+1. **Why Tellers Handle Cash, Not Customers Directly:** In real banks, customers cannot credit themselves with arbitrary cash via an API. Removing `POST /accounts/{id}/deposits` and `/withdrawals` and routing counter cash/cheque/DD through `TELLER`-accessible branch endpoints ensures an employee (`performed_by`) and a unique `receiptReference` are tied to every cash movement, while keeping `transactions` and `ledger_entries` immutable by storing counter metadata in `branch_operations`.
+2. **Defense Against Account Enumeration:** If `/transfers/verify-recipient` returned "Account frozen" vs "Not found" vs "Your own account", an attacker could probe account numbers to map customer statuses. Returning the exact same `422 RECIPIENT_UNAVAILABLE` body with symmetric database work, per-user/IP rate limits, and a 20-failure lockout prevents enumeration while still letting legitimate senders verify the recipient's name before sending money.
+3. **Why Security Counters Use `REQUIRES_NEW` Transactions:** When a transfer fails because of a wrong MPIN, the outer `@Transactional` method rolls back (so no ledger entries or balances change). If the MPIN failure counter lived in the same transaction, it would roll back too, allowing infinite brute-force attempts! Using `Propagation.REQUIRES_NEW` commits the failed attempt counter and rejection audit log independently.
+4. **Atomic Notifications:** By writing rows to `notifications` inside the same transaction (`Propagation.MANDATORY` or `REQUIRED`) as KYC decisions, branch operations, and transfers, a failed or rolled-back operation never sends a false "Money Sent" notification.
+
