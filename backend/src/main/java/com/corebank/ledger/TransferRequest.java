@@ -19,6 +19,11 @@ public record TransferRequest(
     @NotNull(message = "amount is required")
     BigDecimal amount,
 
-    String description
-) {}
+    String description,
 
+    @NotBlank(message = "verificationToken is required")
+    String verificationToken,
+
+    @NotBlank(message = "mpin is required")
+    String mpin
+) {}

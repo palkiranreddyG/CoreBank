@@ -6,14 +6,19 @@ import com.corebank.account.LuhnUtils;
 import com.corebank.audit.AuditService;
 import com.corebank.common.error.BusinessException;
 import com.corebank.common.error.ConflictException;
+import com.corebank.common.error.FieldErrorItem;
+import com.corebank.common.error.FieldValidationException;
 import com.corebank.common.error.NotFoundException;
 import com.corebank.common.money.Money;
 import com.corebank.common.security.CurrentUser;
 import com.corebank.customer.CustomerRecord;
 import com.corebank.customer.CustomerRepository;
+import com.corebank.identity.MpinService;
+import com.corebank.notification.NotificationService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +51,9 @@ public class LedgerService {
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
     private final AuditService auditService;
+    private final NotificationService notificationService;
+    private final MpinService mpinService;
+    private final RecipientVerificationService recipientVerificationService;
     private final ObjectMapper objectMapper;
     private final SecureRandom secureRandom;
 
@@ -59,6 +67,9 @@ public class LedgerService {
             AccountRepository accountRepository,
             CustomerRepository customerRepository,
             AuditService auditService,
+            NotificationService notificationService,
+            MpinService mpinService,
+            RecipientVerificationService recipientVerificationService,
             ObjectMapper objectMapper,
             @Value("${corebank.limits.max-transaction:200000.00}") BigDecimal maxTransactionLimit,
             @Value("${corebank.limits.daily-withdrawal:100000.00}") BigDecimal dailyWithdrawalLimit,
@@ -68,12 +79,333 @@ public class LedgerService {
         this.accountRepository = accountRepository;
         this.customerRepository = customerRepository;
         this.auditService = auditService;
+        this.notificationService = notificationService;
+        this.mpinService = mpinService;
+        this.recipientVerificationService = recipientVerificationService;
         this.objectMapper = objectMapper;
         this.secureRandom = new SecureRandom();
         this.maxTransactionLimit = maxTransactionLimit;
         this.dailyWithdrawalLimit = dailyWithdrawalLimit;
         this.dailyTransferLimit = dailyTransferLimit;
         this.businessZone = ZoneId.of(businessZoneStr != null ? businessZoneStr : "Asia/Kolkata");
+    }
+
+    @Transactional
+    public BranchExecutionResult executeBranchDeposit(
+            CurrentUser employee,
+            Long accountId,
+            String rawIdempotencyKey,
+            BranchOperationRequest request) {
+        return executeBranchOperation(employee, accountId, rawIdempotencyKey, TransactionType.DEPOSIT, request);
+    }
+
+    @Transactional
+    public BranchExecutionResult executeBranchWithdrawal(
+            CurrentUser employee,
+            Long accountId,
+            String rawIdempotencyKey,
+            BranchOperationRequest request) {
+        return executeBranchOperation(employee, accountId, rawIdempotencyKey, TransactionType.WITHDRAWAL, request);
+    }
+
+    private BranchExecutionResult executeBranchOperation(
+            CurrentUser employee,
+            Long accountId,
+            String rawIdempotencyKey,
+            TransactionType type,
+            BranchOperationRequest request) {
+
+        if (employee == null) {
+            throw new NotFoundException("EMPLOYEE_NOT_FOUND", "Authenticated employee not found.");
+        }
+
+        String idempotencyKey = validateAndNormalizeIdempotencyKey(rawIdempotencyKey);
+        PaymentMethod paymentMethod = parsePaymentMethod(request.paymentMethod());
+        String receiptReference = request.receiptReference() != null ? request.receiptReference().trim() : "";
+        if (receiptReference.length() < 3 || receiptReference.length() > 40) {
+            throw new FieldValidationException(java.util.List.of(
+                new FieldErrorItem("receiptReference", "receiptReference must be between 3 and 40 characters.")
+            ));
+        }
+        String remarks = request.remarks() != null ? request.remarks().trim() : null;
+
+        String action = (type == TransactionType.DEPOSIT) ? "branch-deposits" : "branch-withdrawals";
+        String normalizedBody = "amount=" + (request.amount() != null ? request.amount().toPlainString() : "null") +
+            ";method=" + paymentMethod.name() +
+            ";receipt=" + receiptReference +
+            ";remarks=" + (remarks != null ? remarks : "null");
+        String requestHash = computeSha256("POST:/api/v1/admin/accounts/" + accountId + "/" + action + ":" + normalizedBody);
+
+        Optional<BranchTransactionResponse> replay = checkOrInsertIdempotency(
+            employee.userId(), idempotencyKey, requestHash, BranchTransactionResponse.class);
+        if (replay.isPresent()) {
+            return new BranchExecutionResult(replay.get(), true);
+        }
+
+        ledgerRepository.setLockTimeout("5s");
+
+        AccountRecord targetAccount = accountRepository.findById(accountId)
+            .orElseThrow(() -> new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + accountId));
+
+        if ("SYSTEM".equalsIgnoreCase(targetAccount.kind()) || targetAccount.customerId() == null) {
+            throw new BusinessException("SYSTEM_ACCOUNT_NOT_ALLOWED", "Branch operations cannot be performed on system accounts.");
+        }
+
+        CustomerRecord customer = customerRepository.findById(targetAccount.customerId())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));
+
+        if (!"KYC_APPROVED".equalsIgnoreCase(customer.status())) {
+            throw new BusinessException(
+                "CUSTOMER_KYC_NOT_APPROVED",
+                "Customer KYC status is " + customer.status() + "; branch operations require KYC_APPROVED."
+            );
+        }
+
+        if (ledgerRepository.existsBranchOperationByTypeAndReceipt(type.name(), receiptReference)) {
+            throw new ConflictException(
+                "DUPLICATE_RECEIPT_REFERENCE",
+                "Receipt reference '" + receiptReference + "' has already been used for a " + type.name() + "."
+            );
+        }
+
+        CashPostingResult posted = postCashLedgerMovement(
+            targetAccount,
+            type,
+            request.amount(),
+            remarks,
+            employee.userId()
+        );
+
+        try {
+            ledgerRepository.insertBranchOperation(
+                posted.txnId(),
+                targetAccount.id(),
+                type.name(),
+                paymentMethod.name(),
+                receiptReference,
+                remarks,
+                employee.userId()
+            );
+        } catch (DuplicateKeyException ex) {
+            throw new ConflictException(
+                "DUPLICATE_RECEIPT_REFERENCE",
+                "Receipt reference '" + receiptReference + "' has already been used for a " + type.name() + "."
+            );
+        }
+
+        auditService.record(
+            employee.userId(),
+            "BRANCH_" + type.name(),
+            "ACCOUNT",
+            targetAccount.id().toString(),
+            Map.of(
+                "reference", posted.reference(),
+                "amount", posted.amount().toString(),
+                "balanceAfter", posted.customerBalanceAfter().toString(),
+                "paymentMethod", paymentMethod.name(),
+                "receiptReference", receiptReference,
+                "performedBy", employee.userId().toString()
+            )
+        );
+
+        String maskedAcct = "****" + targetAccount.accountNumber().substring(targetAccount.accountNumber().length() - 4);
+        String verb = type == TransactionType.DEPOSIT ? "credited" : "debited";
+        notificationService.notifyInTransaction(
+            customer.userId(),
+            "BRANCH_" + type.name(),
+            type == TransactionType.DEPOSIT ? "Branch Deposit Credited" : "Branch Withdrawal Debited",
+            "INR " + posted.amount() + " " + verb + " on account " + maskedAcct +
+                " via " + paymentMethod.name() + " (Ref: " + receiptReference + ")."
+        );
+
+        BranchTransactionResponse response = new BranchTransactionResponse(
+            posted.txnId(),
+            posted.reference(),
+            type.name(),
+            posted.amount(),
+            posted.customerBalanceAfter(),
+            paymentMethod.name(),
+            receiptReference,
+            remarks,
+            employee.userId(),
+            posted.createdAt()
+        );
+
+        completeIdempotency(employee.userId(), idempotencyKey, posted.txnId(), response);
+        return new BranchExecutionResult(response, false);
+    }
+
+    private PaymentMethod parsePaymentMethod(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new FieldValidationException(java.util.List.of(
+                new FieldErrorItem("paymentMethod", "paymentMethod must be CASH, CHEQUE, or DD.")
+            ));
+        }
+        try {
+            return PaymentMethod.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new FieldValidationException(java.util.List.of(
+                new FieldErrorItem("paymentMethod", "paymentMethod must be CASH, CHEQUE, or DD.")
+            ));
+        }
+    }
+
+    private record CashPostingResult(
+        Long txnId,
+        String reference,
+        BigDecimal amount,
+        BigDecimal customerBalanceAfter,
+        OffsetDateTime createdAt
+    ) {}
+
+    private CashPostingResult postCashLedgerMovement(
+            AccountRecord targetAccount,
+            TransactionType type,
+            BigDecimal rawAmount,
+            String description,
+            Long initiatedByUserId) {
+
+        AccountRecord cashClearing = ledgerRepository.findSystemAccountByNumber(CASH_CLEARING_ACCOUNT_NUMBER)
+            .orElseThrow(() -> new IllegalStateException("System cash clearing account " + CASH_CLEARING_ACCOUNT_NUMBER + " not found."));
+
+        Long firstId = Math.min(targetAccount.id(), cashClearing.id());
+        Long secondId = Math.max(targetAccount.id(), cashClearing.id());
+
+        ledgerRepository.findAccountByIdForUpdate(firstId).orElseThrow();
+        ledgerRepository.findAccountByIdForUpdate(secondId).orElseThrow();
+
+        AccountRecord lockedCustomerAcc = ledgerRepository.findAccountByIdForUpdate(targetAccount.id()).orElseThrow();
+        AccountRecord lockedCashClearing = ledgerRepository.findAccountByIdForUpdate(cashClearing.id()).orElseThrow();
+
+        if (!"ACTIVE".equalsIgnoreCase(lockedCustomerAcc.status())) {
+            throw new BusinessException(
+                "ACCOUNT_INACTIVE",
+                "Cannot perform transactions on non-active account. Status: " + lockedCustomerAcc.status()
+            );
+        }
+
+        Money money = Money.of(rawAmount, maxTransactionLimit);
+
+        if (type == TransactionType.WITHDRAWAL) {
+            if (lockedCustomerAcc.balance().compareTo(money.amount()) < 0) {
+                throw new BusinessException(
+                    "INSUFFICIENT_FUNDS",
+                    "Insufficient funds for withdrawal. Available: " + lockedCustomerAcc.balance() + ", requested: " + money.amount()
+                );
+            }
+
+            OffsetDateTime startOfDay = LocalDate.now(businessZone).atStartOfDay(businessZone).toOffsetDateTime();
+            BigDecimal priorWithdrawalsToday = ledgerRepository.getDailyWithdrawalSum(lockedCustomerAcc.id(), startOfDay);
+            if (priorWithdrawalsToday.add(money.amount()).compareTo(dailyWithdrawalLimit) > 0) {
+                throw new BusinessException(
+                    "DAILY_WITHDRAWAL_LIMIT_EXCEEDED",
+                    "Daily withdrawal limit of " + dailyWithdrawalLimit + " exceeded. Total withdrawn today: " + priorWithdrawalsToday
+                );
+            }
+        }
+
+        BigDecimal customerNewBal;
+        BigDecimal cashClearingNewBal;
+        Long debitAccountId;
+        BigDecimal debitBalanceAfter;
+        Long creditAccountId;
+        BigDecimal creditBalanceAfter;
+
+        if (type == TransactionType.DEPOSIT) {
+            cashClearingNewBal = lockedCashClearing.balance().subtract(money.amount());
+            customerNewBal = lockedCustomerAcc.balance().add(money.amount());
+            debitAccountId = lockedCashClearing.id();
+            debitBalanceAfter = cashClearingNewBal;
+            creditAccountId = lockedCustomerAcc.id();
+            creditBalanceAfter = customerNewBal;
+        } else {
+            customerNewBal = lockedCustomerAcc.balance().subtract(money.amount());
+            cashClearingNewBal = lockedCashClearing.balance().add(money.amount());
+            debitAccountId = lockedCustomerAcc.id();
+            debitBalanceAfter = customerNewBal;
+            creditAccountId = lockedCashClearing.id();
+            creditBalanceAfter = cashClearingNewBal;
+        }
+
+        String reference = generateTransactionReference();
+        Long txnId = ledgerRepository.createTransaction(
+            reference,
+            type.name(),
+            money.amount(),
+            description != null ? description.trim() : null,
+            initiatedByUserId
+        );
+
+        ledgerRepository.createLedgerEntry(txnId, debitAccountId, LedgerDirection.DEBIT.name(), money.amount(), debitBalanceAfter);
+        ledgerRepository.createLedgerEntry(txnId, creditAccountId, LedgerDirection.CREDIT.name(), money.amount(), creditBalanceAfter);
+
+        ledgerRepository.updateAccountBalance(lockedCustomerAcc.id(), customerNewBal);
+        ledgerRepository.updateAccountBalance(lockedCashClearing.id(), cashClearingNewBal);
+
+        return new CashPostingResult(txnId, reference, money.amount(), customerNewBal, OffsetDateTime.now());
+    }
+
+    private <T> Optional<T> checkOrInsertIdempotency(
+            Long userId,
+            String idempotencyKey,
+            String requestHash,
+            Class<T> responseType) {
+        Optional<IdempotencyRecord> optExisting =
+            ledgerRepository.findIdempotencyRecordForUpdate(userId, idempotencyKey);
+
+        if (optExisting.isPresent()) {
+            IdempotencyRecord existing = optExisting.get();
+            if (existing.expiresAt().isAfter(OffsetDateTime.now())) {
+                return evaluateExistingIdempotency(existing, requestHash, responseType);
+            }
+        } else {
+            boolean inserted = ledgerRepository.insertIdempotencyInProgress(
+                userId,
+                idempotencyKey,
+                requestHash,
+                OffsetDateTime.now().plusHours(24)
+            );
+            if (!inserted) {
+                IdempotencyRecord concurrent = ledgerRepository.findIdempotencyRecordForUpdate(
+                    userId,
+                    idempotencyKey
+                ).orElseThrow();
+                return evaluateExistingIdempotency(concurrent, requestHash, responseType);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private <T> Optional<T> evaluateExistingIdempotency(
+            IdempotencyRecord record,
+            String requestHash,
+            Class<T> responseType) {
+        if (!record.requestHash().equals(requestHash)) {
+            throw new BusinessException(
+                "IDEMPOTENCY_KEY_REUSED",
+                "Idempotency key has already been used with different request parameters."
+            );
+        }
+        if ("COMPLETED".equals(record.status())) {
+            try {
+                return Optional.of(objectMapper.readValue(record.responseBody(), responseType));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Failed to deserialize cached idempotency response", e);
+            }
+        }
+        throw new ConflictException(
+            "CONCURRENT_REQUEST",
+            "A request with this idempotency key is currently in progress."
+        );
+    }
+
+    private void completeIdempotency(Long userId, String idempotencyKey, Long txnId, Object response) {
+        try {
+            String responseJson = objectMapper.writeValueAsString(response);
+            ledgerRepository.updateIdempotencyCompleted(userId, idempotencyKey, txnId, 201, responseJson);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to serialize transaction response for idempotency", e);
+        }
     }
 
     @Transactional
@@ -120,88 +452,21 @@ public class LedgerService {
             throw new NotFoundException("CUSTOMER_NOT_FOUND", "Authenticated customer not found.");
         }
 
-        // 1. Validate Idempotency-Key
         String idempotencyKey = validateAndNormalizeIdempotencyKey(rawIdempotencyKey);
-
-        // 2. Compute request hash
         String action = (type == TransactionType.DEPOSIT) ? "deposits" : "withdrawals";
         String path = "/api/v1/accounts/" + accountId + "/" + action;
         String normalizedBody = "amount=" + (rawAmount != null ? rawAmount.toPlainString() : "null") +
                                 ";desc=" + (description != null ? description.trim() : "null");
         String requestHash = computeSha256("POST:" + path + ":" + normalizedBody);
 
-        // 3. Evaluate Idempotency Record
-        Optional<IdempotencyRecord> optExisting =
-            ledgerRepository.findIdempotencyRecordForUpdate(currentUser.userId(), idempotencyKey);
-
-        if (optExisting.isPresent()) {
-            IdempotencyRecord existing = optExisting.get();
-            if (existing.expiresAt().isAfter(OffsetDateTime.now())) {
-                if (!existing.requestHash().equals(requestHash)) {
-                    throw new BusinessException(
-                        "IDEMPOTENCY_KEY_REUSED",
-                        "Idempotency key has already been used with different request parameters."
-                    );
-                }
-                if ("COMPLETED".equals(existing.status())) {
-                    try {
-                        TransactionResponse response = objectMapper.readValue(
-                            existing.responseBody(),
-                            TransactionResponse.class
-                        );
-                        return new LedgerExecutionResult(response, true);
-                    } catch (JsonProcessingException e) {
-                        throw new IllegalStateException("Failed to deserialize cached idempotency response", e);
-                    }
-                }
-                if ("IN_PROGRESS".equals(existing.status())) {
-                    throw new ConflictException(
-                        "CONCURRENT_REQUEST",
-                        "A request with this idempotency key is currently in progress."
-                    );
-                }
-            }
-        } else {
-            boolean inserted = ledgerRepository.insertIdempotencyInProgress(
-                currentUser.userId(),
-                idempotencyKey,
-                requestHash,
-                OffsetDateTime.now().plusHours(24)
-            );
-            if (!inserted) {
-                // Concurrent insert occurred; acquire lock and evaluate
-                IdempotencyRecord concurrent = ledgerRepository.findIdempotencyRecordForUpdate(
-                    currentUser.userId(),
-                    idempotencyKey
-                ).orElseThrow();
-                if (!concurrent.requestHash().equals(requestHash)) {
-                    throw new BusinessException(
-                        "IDEMPOTENCY_KEY_REUSED",
-                        "Idempotency key has already been used with different request parameters."
-                    );
-                }
-                if ("COMPLETED".equals(concurrent.status())) {
-                    try {
-                        TransactionResponse response = objectMapper.readValue(
-                            concurrent.responseBody(),
-                            TransactionResponse.class
-                        );
-                        return new LedgerExecutionResult(response, true);
-                    } catch (JsonProcessingException e) {
-                        throw new IllegalStateException("Failed to deserialize cached idempotency response", e);
-                    }
-                }
-                throw new ConflictException(
-                    "CONCURRENT_REQUEST",
-                    "A request with this idempotency key is currently in progress."
-                );
-            }
+        Optional<TransactionResponse> replay = checkOrInsertIdempotency(
+            currentUser.userId(), idempotencyKey, requestHash, TransactionResponse.class);
+        if (replay.isPresent()) {
+            return new LedgerExecutionResult(replay.get(), true);
         }
 
-        // 4. Set transaction lock timeout (5 seconds)
         ledgerRepository.setLockTimeout("5s");
 
-        // 5. Pre-validate account ownership and non-system target
         CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));
 
@@ -214,146 +479,31 @@ public class LedgerService {
             throw new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + accountId);
         }
 
-        // 6. Look up Cash Clearing account (000000000001)
-        AccountRecord cashClearing = ledgerRepository.findSystemAccountByNumber(CASH_CLEARING_ACCOUNT_NUMBER)
-            .orElseThrow(() -> new IllegalStateException("System cash clearing account " + CASH_CLEARING_ACCOUNT_NUMBER + " not found."));
+        CashPostingResult posted = postCashLedgerMovement(
+            targetAccount, type, rawAmount, description, currentUser.userId());
 
-        // 7. Lock rows in deterministic ascending ID order
-        Long firstId = Math.min(targetAccount.id(), cashClearing.id());
-        Long secondId = Math.max(targetAccount.id(), cashClearing.id());
-
-        ledgerRepository.findAccountByIdForUpdate(firstId).orElseThrow();
-        ledgerRepository.findAccountByIdForUpdate(secondId).orElseThrow();
-
-        AccountRecord lockedCustomerAcc = ledgerRepository.findAccountByIdForUpdate(targetAccount.id()).orElseThrow();
-        AccountRecord lockedCashClearing = ledgerRepository.findAccountByIdForUpdate(cashClearing.id()).orElseThrow();
-
-        // 8. Validate AFTER locking
-        if (!"ACTIVE".equalsIgnoreCase(lockedCustomerAcc.status())) {
-            throw new BusinessException(
-                "ACCOUNT_INACTIVE",
-                "Cannot perform transactions on non-active account. Status: " + lockedCustomerAcc.status()
-            );
-        }
-
-        Money money = Money.of(rawAmount, maxTransactionLimit);
-
-        if (type == TransactionType.WITHDRAWAL) {
-            // Sufficient funds check
-            if (lockedCustomerAcc.balance().compareTo(money.amount()) < 0) {
-                throw new BusinessException(
-                    "INSUFFICIENT_FUNDS",
-                    "Insufficient funds for withdrawal. Available: " + lockedCustomerAcc.balance() + ", requested: " + money.amount()
-                );
-            }
-
-            // Daily withdrawal limit check
-            OffsetDateTime startOfDay = LocalDate.now(businessZone).atStartOfDay(businessZone).toOffsetDateTime();
-            BigDecimal priorWithdrawalsToday = ledgerRepository.getDailyWithdrawalSum(lockedCustomerAcc.id(), startOfDay);
-            if (priorWithdrawalsToday.add(money.amount()).compareTo(dailyWithdrawalLimit) > 0) {
-                throw new BusinessException(
-                    "DAILY_WITHDRAWAL_LIMIT_EXCEEDED",
-                    "Daily withdrawal limit of " + dailyWithdrawalLimit + " exceeded. Total withdrawn today: " + priorWithdrawalsToday
-                );
-            }
-        }
-
-        // 9. Calculate new balances and double-entry legs
-        BigDecimal customerNewBal;
-        BigDecimal cashClearingNewBal;
-        Long debitAccountId;
-        BigDecimal debitBalanceAfter;
-        Long creditAccountId;
-        BigDecimal creditBalanceAfter;
-
-        if (type == TransactionType.DEPOSIT) {
-            // Cash clearing DEBIT, Customer account CREDIT
-            cashClearingNewBal = lockedCashClearing.balance().subtract(money.amount());
-            customerNewBal = lockedCustomerAcc.balance().add(money.amount());
-
-            debitAccountId = lockedCashClearing.id();
-            debitBalanceAfter = cashClearingNewBal;
-
-            creditAccountId = lockedCustomerAcc.id();
-            creditBalanceAfter = customerNewBal;
-        } else {
-            // Customer account DEBIT, Cash clearing CREDIT
-            customerNewBal = lockedCustomerAcc.balance().subtract(money.amount());
-            cashClearingNewBal = lockedCashClearing.balance().add(money.amount());
-
-            debitAccountId = lockedCustomerAcc.id();
-            debitBalanceAfter = customerNewBal;
-
-            creditAccountId = lockedCashClearing.id();
-            creditBalanceAfter = cashClearingNewBal;
-        }
-
-        // 10. Persist Transaction and Ledger Entries
-        String reference = generateTransactionReference();
-        Long txnId = ledgerRepository.createTransaction(
-            reference,
-            type.name(),
-            money.amount(),
-            description != null ? description.trim() : null,
-            currentUser.userId()
-        );
-
-        ledgerRepository.createLedgerEntry(
-            txnId,
-            debitAccountId,
-            LedgerDirection.DEBIT.name(),
-            money.amount(),
-            debitBalanceAfter
-        );
-
-        ledgerRepository.createLedgerEntry(
-            txnId,
-            creditAccountId,
-            LedgerDirection.CREDIT.name(),
-            money.amount(),
-            creditBalanceAfter
-        );
-
-        // Update balances and timestamps
-        ledgerRepository.updateAccountBalance(lockedCustomerAcc.id(), customerNewBal);
-        ledgerRepository.updateAccountBalance(lockedCashClearing.id(), cashClearingNewBal);
-
-        // Audit transaction
         auditService.record(
             currentUser.userId(),
             type.name(),
             "ACCOUNT",
-            lockedCustomerAcc.id().toString(),
+            targetAccount.id().toString(),
             Map.of(
-                "reference", reference,
-                "amount", money.amount().toString(),
-                "balanceAfter", customerNewBal.toString()
+                "reference", posted.reference(),
+                "amount", posted.amount().toString(),
+                "balanceAfter", posted.customerBalanceAfter().toString()
             )
         );
 
-        // 11. Complete Idempotency Record
         TransactionResponse response = new TransactionResponse(
-            txnId,
-            reference,
+            posted.txnId(),
+            posted.reference(),
             type.name(),
-            money.amount(),
-            customerNewBal,
-            OffsetDateTime.now()
+            posted.amount(),
+            posted.customerBalanceAfter(),
+            posted.createdAt()
         );
 
-        try {
-            String responseJson = objectMapper.writeValueAsString(response);
-            ledgerRepository.updateIdempotencyCompleted(
-                currentUser.userId(),
-                idempotencyKey,
-                txnId,
-                201,
-                responseJson
-            );
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize transaction response for idempotency", e);
-        }
-
+        completeIdempotency(currentUser.userId(), idempotencyKey, posted.txnId(), response);
         return new LedgerExecutionResult(response, false);
     }
 
@@ -370,181 +520,172 @@ public class LedgerService {
         // 1. Validate Idempotency-Key
         String idempotencyKey = validateAndNormalizeIdempotencyKey(rawIdempotencyKey);
 
-        // 2. Compute request hash
+        // 2. Compute request hash (never include raw MPIN)
         String normalizedBody = "fromAccountId=" + request.fromAccountId() +
             ";to=" + (request.toAccountNumber() != null ? request.toAccountNumber().trim() : "null") +
             ";amount=" + (request.amount() != null ? request.amount().toPlainString() : "null") +
-            ";desc=" + (request.description() != null ? request.description().trim() : "null");
+            ";desc=" + (request.description() != null ? request.description().trim() : "null") +
+            ";token=" + (request.verificationToken() != null ? request.verificationToken().trim() : "null");
         String requestHash = computeSha256("POST:/api/v1/transfers:" + normalizedBody);
 
         // 3. Evaluate Idempotency Record
-        Optional<IdempotencyRecord> optExisting =
-            ledgerRepository.findIdempotencyRecordForUpdate(currentUser.userId(), idempotencyKey);
-
-        if (optExisting.isPresent()) {
-            IdempotencyRecord existing = optExisting.get();
-            if (existing.expiresAt().isAfter(OffsetDateTime.now())) {
-                if (!existing.requestHash().equals(requestHash)) {
-                    throw new BusinessException(
-                        "IDEMPOTENCY_KEY_REUSED",
-                        "Idempotency key has already been used with different request parameters."
-                    );
-                }
-                if ("COMPLETED".equals(existing.status())) {
-                    try {
-                        TransferResponse response = objectMapper.readValue(
-                            existing.responseBody(), TransferResponse.class);
-                        return new TransferExecutionResult(response, true);
-                    } catch (JsonProcessingException e) {
-                        throw new IllegalStateException("Failed to deserialize cached idempotency response", e);
-                    }
-                }
-                if ("IN_PROGRESS".equals(existing.status())) {
-                    throw new ConflictException("CONCURRENT_REQUEST",
-                        "A request with this idempotency key is currently in progress.");
-                }
-            }
-        } else {
-            boolean inserted = ledgerRepository.insertIdempotencyInProgress(
-                currentUser.userId(), idempotencyKey, requestHash, OffsetDateTime.now().plusHours(24));
-            if (!inserted) {
-                IdempotencyRecord concurrent = ledgerRepository.findIdempotencyRecordForUpdate(
-                    currentUser.userId(), idempotencyKey).orElseThrow();
-                if (!concurrent.requestHash().equals(requestHash)) {
-                    throw new BusinessException("IDEMPOTENCY_KEY_REUSED",
-                        "Idempotency key has already been used with different request parameters.");
-                }
-                if ("COMPLETED".equals(concurrent.status())) {
-                    try {
-                        TransferResponse response = objectMapper.readValue(
-                            concurrent.responseBody(), TransferResponse.class);
-                        return new TransferExecutionResult(response, true);
-                    } catch (JsonProcessingException e) {
-                        throw new IllegalStateException("Failed to deserialize cached idempotency response", e);
-                    }
-                }
-                throw new ConflictException("CONCURRENT_REQUEST",
-                    "A request with this idempotency key is currently in progress.");
-            }
+        Optional<TransferResponse> replay = checkOrInsertIdempotency(
+            currentUser.userId(), idempotencyKey, requestHash, TransferResponse.class);
+        if (replay.isPresent()) {
+            return new TransferExecutionResult(replay.get(), true);
         }
 
-        // 4. Set lock timeout
-        ledgerRepository.setLockTimeout("5s");
-
-        // 5. Validate destination account number format (12 digits + Luhn)
-        String toAccountNumber = request.toAccountNumber() != null ? request.toAccountNumber().trim() : "";
-        if (!toAccountNumber.matches("^[0-9]{12}$") || !LuhnUtils.validateLuhn(toAccountNumber)) {
-            throw new BusinessException("INVALID_ACCOUNT", "Destination account number is invalid.");
-        }
-
-        // 6. Resolve destination account (no lock — ID resolution only)
-        AccountRecord dstAccount = accountRepository.findByAccountNumber(toAccountNumber)
-            .orElseThrow(() -> new BusinessException("INVALID_ACCOUNT", "Destination account is invalid."));
-        if ("SYSTEM".equalsIgnoreCase(dstAccount.kind())) {
-            throw new BusinessException("INVALID_ACCOUNT", "Destination account is invalid.");
-        }
-
-        // 7. Resolve customer and source account
-        CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
-            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));
-
-        AccountRecord srcAccountCheck = accountRepository.findById(request.fromAccountId())
-            .orElseThrow(() -> new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + request.fromAccountId()));
-        if ("SYSTEM".equalsIgnoreCase(srcAccountCheck.kind()) ||
-            srcAccountCheck.customerId() == null ||
-            !srcAccountCheck.customerId().equals(customer.id())) {
-            throw new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + request.fromAccountId());
-        }
-
-        // 8. Reject transfer to self
-        if (srcAccountCheck.id().equals(dstAccount.id())) {
-            throw new BusinessException("INVALID_ACCOUNT", "Source and destination accounts must differ.");
-        }
-
-        // 9. Lock both rows in ascending ID order (deadlock prevention)
-        Long srcId = srcAccountCheck.id();
-        Long dstId = dstAccount.id();
-        Long firstId = Math.min(srcId, dstId);
-        Long secondId = Math.max(srcId, dstId);
-        ledgerRepository.findAccountByIdForUpdate(firstId).orElseThrow();
-        ledgerRepository.findAccountByIdForUpdate(secondId).orElseThrow();
-
-        // Re-fetch locked records
-        AccountRecord lockedSrc = ledgerRepository.findAccountByIdForUpdate(srcId).orElseThrow();
-        AccountRecord lockedDst = ledgerRepository.findAccountByIdForUpdate(dstId).orElseThrow();
-
-        // 10. Validate AFTER locking
-        if (!"ACTIVE".equalsIgnoreCase(lockedSrc.status())) {
-            throw new BusinessException("ACCOUNT_INACTIVE",
-                "Source account is not active. Status: " + lockedSrc.status());
-        }
-        if (!"ACTIVE".equalsIgnoreCase(lockedDst.status())) {
-            throw new BusinessException("ACCOUNT_INACTIVE",
-                "Destination account is not active. Status: " + lockedDst.status());
-        }
-
-        // 11. Validate amount
-        Money money = Money.of(request.amount(), maxTransactionLimit);
-
-        // 12. Sufficient funds
-        if (lockedSrc.balance().compareTo(money.amount()) < 0) {
-            throw new BusinessException("INSUFFICIENT_FUNDS",
-                "Insufficient funds. Available: " + lockedSrc.balance() + ", requested: " + money.amount());
-        }
-
-        // 13. Daily transfer limit
-        OffsetDateTime startOfDay = LocalDate.now(businessZone).atStartOfDay(businessZone).toOffsetDateTime();
-        BigDecimal priorTransfersToday = ledgerRepository.getDailyTransferSum(lockedSrc.id(), startOfDay);
-        if (priorTransfersToday.add(money.amount()).compareTo(dailyTransferLimit) > 0) {
-            throw new BusinessException("DAILY_TRANSFER_LIMIT_EXCEEDED",
-                "Daily transfer limit of " + dailyTransferLimit + " exceeded. Transferred today: " + priorTransfersToday);
-        }
-
-        // 14. Compute new balances
-        BigDecimal srcNewBal = lockedSrc.balance().subtract(money.amount());
-        BigDecimal dstNewBal = lockedDst.balance().add(money.amount());
-
-        // 15. Persist transaction and ledger entries
-        String reference = generateTransactionReference();
-        Long txnId = ledgerRepository.createTransaction(
-            reference, "TRANSFER", money.amount(),
-            request.description() != null ? request.description().trim() : null,
-            currentUser.userId());
-
-        ledgerRepository.createLedgerEntry(txnId, srcId, LedgerDirection.DEBIT.name(), money.amount(), srcNewBal);
-        ledgerRepository.createLedgerEntry(txnId, dstId, LedgerDirection.CREDIT.name(), money.amount(), dstNewBal);
-
-        ledgerRepository.updateAccountBalance(srcId, srcNewBal);
-        ledgerRepository.updateAccountBalance(dstId, dstNewBal);
-
-        // 16. Audit
-        auditService.record(
-            currentUser.userId(), "TRANSFER", "ACCOUNT", srcId.toString(),
-            Map.of(
-                "reference", reference,
-                "amount", money.amount().toString(),
-                "fromAccountId", srcId.toString(),
-                "toAccountId", dstId.toString(),
-                "balanceAfter", srcNewBal.toString()
-            )
-        );
-
-        // 17. Build response — mask destination to last 4 digits
-        String last4 = toAccountNumber.substring(toAccountNumber.length() - 4);
-        TransferResponse response = new TransferResponse(
-            txnId, reference, "TRANSFER", money.amount(),
-            srcId, "****" + last4, srcNewBal, OffsetDateTime.now());
-
-        // 18. Complete idempotency record
         try {
-            String responseJson = objectMapper.writeValueAsString(response);
-            ledgerRepository.updateIdempotencyCompleted(
-                currentUser.userId(), idempotencyKey, txnId, 201, responseJson);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize transfer response for idempotency", e);
-        }
+            // 4. Set lock timeout
+            ledgerRepository.setLockTimeout("5s");
 
-        return new TransferExecutionResult(response, false);
+            // 5. Resolve caller customer and verify KYC approved
+            CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
+                .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));
+            if (!"KYC_APPROVED".equalsIgnoreCase(customer.status())) {
+                throw new BusinessException("CUSTOMER_KYC_NOT_APPROVED",
+                    "Customer KYC must be approved before initiating transfers.");
+            }
+
+            // 6. Verify 6-digit MPIN (handles attempt tracking & 30-min lockout)
+            mpinService.verifyMpin(currentUser.userId(), request.mpin());
+
+            // 7. Validate destination account number format (12 digits + Luhn)
+            String toAccountNumber = request.toAccountNumber() != null ? request.toAccountNumber().trim() : "";
+            if (!toAccountNumber.matches("^[0-9]{12}$") || !LuhnUtils.validateLuhn(toAccountNumber)) {
+                throw new BusinessException("INVALID_ACCOUNT", "Destination account number is invalid.");
+            }
+
+            // 8. Resolve destination account (no lock — ID resolution only)
+            AccountRecord dstAccount = accountRepository.findByAccountNumber(toAccountNumber)
+                .orElseThrow(() -> new BusinessException("INVALID_ACCOUNT", "Destination account is invalid."));
+            if ("SYSTEM".equalsIgnoreCase(dstAccount.kind()) || dstAccount.customerId() == null) {
+                throw new BusinessException("INVALID_ACCOUNT", "Destination account is invalid.");
+            }
+
+            // 9. Validate and consume short-lived caller-bound recipient verification token
+            recipientVerificationService.validateAndConsumeToken(
+                currentUser.userId(), dstAccount.id(), request.verificationToken());
+
+            // 10. Resolve source account ownership
+            AccountRecord srcAccountCheck = accountRepository.findById(request.fromAccountId())
+                .orElseThrow(() -> new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + request.fromAccountId()));
+            if ("SYSTEM".equalsIgnoreCase(srcAccountCheck.kind()) ||
+                srcAccountCheck.customerId() == null ||
+                !srcAccountCheck.customerId().equals(customer.id())) {
+                throw new NotFoundException("ACCOUNT_NOT_FOUND", "Account not found: " + request.fromAccountId());
+            }
+
+            // 11. Reject transfer to self
+            if (srcAccountCheck.id().equals(dstAccount.id())) {
+                throw new BusinessException("INVALID_ACCOUNT", "Source and destination accounts must differ.");
+            }
+
+            // 12. Lock both rows in ascending ID order (deadlock prevention)
+            Long srcId = srcAccountCheck.id();
+            Long dstId = dstAccount.id();
+            Long firstId = Math.min(srcId, dstId);
+            Long secondId = Math.max(srcId, dstId);
+            ledgerRepository.findAccountByIdForUpdate(firstId).orElseThrow();
+            ledgerRepository.findAccountByIdForUpdate(secondId).orElseThrow();
+
+            AccountRecord lockedSrc = ledgerRepository.findAccountByIdForUpdate(srcId).orElseThrow();
+            AccountRecord lockedDst = ledgerRepository.findAccountByIdForUpdate(dstId).orElseThrow();
+
+            // 13. Validate AFTER locking
+            if (!"ACTIVE".equalsIgnoreCase(lockedSrc.status())) {
+                throw new BusinessException("ACCOUNT_INACTIVE",
+                    "Source account is not active. Status: " + lockedSrc.status());
+            }
+            if (!"ACTIVE".equalsIgnoreCase(lockedDst.status())) {
+                throw new BusinessException("ACCOUNT_INACTIVE",
+                    "Destination account is not active. Status: " + lockedDst.status());
+            }
+
+            CustomerRecord dstCustomer = customerRepository.findById(lockedDst.customerId())
+                .orElseThrow(() -> new BusinessException("RECIPIENT_UNAVAILABLE", "Recipient account is unavailable."));
+            if (!"KYC_APPROVED".equalsIgnoreCase(dstCustomer.status())) {
+                throw new BusinessException("RECIPIENT_UNAVAILABLE", "Recipient account is unavailable.");
+            }
+
+            // 14. Validate amount & sufficient funds
+            Money money = Money.of(request.amount(), maxTransactionLimit);
+            if (lockedSrc.balance().compareTo(money.amount()) < 0) {
+                throw new BusinessException("INSUFFICIENT_FUNDS",
+                    "Insufficient funds. Available: " + lockedSrc.balance() + ", requested: " + money.amount());
+            }
+
+            // 15. Daily transfer limit
+            OffsetDateTime startOfDay = LocalDate.now(businessZone).atStartOfDay(businessZone).toOffsetDateTime();
+            BigDecimal priorTransfersToday = ledgerRepository.getDailyTransferSum(lockedSrc.id(), startOfDay);
+            if (priorTransfersToday.add(money.amount()).compareTo(dailyTransferLimit) > 0) {
+                throw new BusinessException("DAILY_TRANSFER_LIMIT_EXCEEDED",
+                    "Daily transfer limit of " + dailyTransferLimit + " exceeded. Transferred today: " + priorTransfersToday);
+            }
+
+            // 16. Compute new balances
+            BigDecimal srcNewBal = lockedSrc.balance().subtract(money.amount());
+            BigDecimal dstNewBal = lockedDst.balance().add(money.amount());
+
+            // 17. Persist transaction and ledger entries
+            String reference = generateTransactionReference();
+            Long txnId = ledgerRepository.createTransaction(
+                reference, "TRANSFER", money.amount(),
+                request.description() != null ? request.description().trim() : null,
+                currentUser.userId());
+
+            ledgerRepository.createLedgerEntry(txnId, srcId, LedgerDirection.DEBIT.name(), money.amount(), srcNewBal);
+            ledgerRepository.createLedgerEntry(txnId, dstId, LedgerDirection.CREDIT.name(), money.amount(), dstNewBal);
+
+            ledgerRepository.updateAccountBalance(srcId, srcNewBal);
+            ledgerRepository.updateAccountBalance(dstId, dstNewBal);
+
+            // 18. Audit
+            auditService.record(
+                currentUser.userId(), "TRANSFER", "ACCOUNT", srcId.toString(),
+                Map.of(
+                    "reference", reference,
+                    "amount", money.amount().toString(),
+                    "fromAccountId", srcId.toString(),
+                    "toAccountId", dstId.toString(),
+                    "balanceAfter", srcNewBal.toString()
+                )
+            );
+
+            // 19. Atomic notifications for sender and recipient
+            String maskedDst = "****" + toAccountNumber.substring(toAccountNumber.length() - 4);
+            String maskedSrc = "****" + lockedSrc.accountNumber().substring(lockedSrc.accountNumber().length() - 4);
+            notificationService.notifyInTransaction(
+                customer.userId(),
+                "TRANSFER_SENT",
+                "Transfer Sent",
+                "INR " + money.amount() + " sent from " + maskedSrc + " to " + maskedDst + " (Ref: " + reference + ")."
+            );
+            notificationService.notifyInTransaction(
+                dstCustomer.userId(),
+                "TRANSFER_RECEIVED",
+                "Transfer Received",
+                "INR " + money.amount() + " received into " + maskedDst + " from " + maskedSrc + " (Ref: " + reference + ")."
+            );
+
+            // 20. Build response and complete idempotency record
+            TransferResponse response = new TransferResponse(
+                txnId, reference, "TRANSFER", money.amount(),
+                srcId, maskedDst, srcNewBal, OffsetDateTime.now());
+
+            completeIdempotency(currentUser.userId(), idempotencyKey, txnId, response);
+            return new TransferExecutionResult(response, false);
+        } catch (RuntimeException ex) {
+            String reason = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+            auditService.recordIndependent(
+                currentUser.userId(),
+                "TRANSFER_REJECTED",
+                "ACCOUNT",
+                String.valueOf(request.fromAccountId()),
+                Map.of("reason", reason)
+            );
+            throw ex;
+        }
     }
 
     private String validateAndNormalizeIdempotencyKey(String key) {
