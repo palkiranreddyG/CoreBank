@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
@@ -55,6 +57,14 @@ public class AuditService {
         } catch (Exception e) {
             log.error("Failed to persist audit log entry: action={}, entityType={}, entityId={}", action, entityType, entityId, e);
         }
+    }
+
+    /**
+     * Records an audit event in an independent transaction so security/rejection logs persist even if the caller rolls back.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordIndependent(Long actorUserId, String action, String entityType, String entityId, Map<String, Object> details) {
+        record(actorUserId, action, entityType, entityId, details);
     }
 
     /**
