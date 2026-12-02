@@ -198,5 +198,38 @@ public class LedgerRepository {
             idempotencyKey
         );
     }
+
+    public boolean existsBranchOperationByTypeAndReceipt(String operationType, String receiptReference) {
+        Integer count = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM branch_operations WHERE operation_type = ? AND receipt_reference = ?",
+            Integer.class,
+            operationType,
+            receiptReference
+        );
+        return count != null && count > 0;
+    }
+
+    public Long insertBranchOperation(
+            Long transactionId,
+            Long accountId,
+            String operationType,
+            String paymentMethod,
+            String receiptReference,
+            String remarks,
+            Long performedBy) {
+        return jdbc.queryForObject(
+            "INSERT INTO branch_operations (transaction_id, account_id, operation_type, payment_method, " +
+            "receipt_reference, remarks, performed_by, created_at) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, now()) RETURNING id",
+            Long.class,
+            transactionId,
+            accountId,
+            operationType,
+            paymentMethod,
+            receiptReference,
+            remarks,
+            performedBy
+        );
+    }
 }
 
