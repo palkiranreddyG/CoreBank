@@ -1,19 +1,25 @@
 package com.corebank.identity;
 
 import com.corebank.audit.AuditService;
+import com.corebank.common.error.BusinessException;
 import com.corebank.common.error.ConflictException;
 import com.corebank.common.error.FieldErrorItem;
 import com.corebank.common.error.FieldValidationException;
+import com.corebank.common.error.NotFoundException;
+import com.corebank.common.error.RateLimitException;
+import com.corebank.common.security.CurrentUser;
 import com.corebank.common.security.JwtTokenProvider;
+import com.corebank.customer.CustomerRepository;
+import com.corebank.notification.NotificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,32 +48,53 @@ public class AuthService {
 
     private static final String DUMMY_HASH = "$2a$12$e8Y7z7rG8t3q4R3W8e9z0u1x2y3z4a5b6c7d8e9f0g1h2i3j4k5l6";
     private static final String REFRESH_COOKIE_NAME = "refreshToken";
+    private static final int OTP_EXPIRY_MINUTES = 10;
+    private static final int OTP_MAX_ATTEMPTS = 5;
+    private static final int OTP_MAX_RESENDS_PER_HOUR = 3;
 
     private final UserRepository userRepository;
+    private final CustomerRepository customerRepository;
+    private final EmailOtpRepository otpRepository;
+    private final EmailOtpAttemptService otpAttemptService;
+    private final MailSender mailSender;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordPolicyValidator passwordPolicyValidator;
     private final AuditService auditService;
+    private final NotificationService notificationService;
     private final PasswordEncoder passwordEncoder;
     private final SecureRandom secureRandom;
     private final boolean cookieSecure;
+    private final boolean exposeDevOtp;
     private final List<String> allowedOrigins;
 
     public AuthService(
             UserRepository userRepository,
+            CustomerRepository customerRepository,
+            EmailOtpRepository otpRepository,
+            EmailOtpAttemptService otpAttemptService,
+            MailSender mailSender,
             JwtTokenProvider jwtTokenProvider,
             PasswordPolicyValidator passwordPolicyValidator,
             AuditService auditService,
+            NotificationService notificationService,
+            PasswordEncoder passwordEncoder,
             Environment env,
             @Value("${cors.allowed-origins:http://localhost:4200}") String allowedOriginsStr) {
         this.userRepository = userRepository;
+        this.customerRepository = customerRepository;
+        this.otpRepository = otpRepository;
+        this.otpAttemptService = otpAttemptService;
+        this.mailSender = mailSender;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordPolicyValidator = passwordPolicyValidator;
         this.auditService = auditService;
-        this.passwordEncoder = new BCryptPasswordEncoder(12);
+        this.notificationService = notificationService;
+        this.passwordEncoder = passwordEncoder;
         this.secureRandom = new SecureRandom();
 
-        boolean isDevOrTest = env.acceptsProfiles(org.springframework.core.env.Profiles.of("dev", "test"));
+        boolean isDevOrTest = env.acceptsProfiles(Profiles.of("dev", "test"));
         this.cookieSecure = !isDevOrTest;
+        this.exposeDevOtp = env.acceptsProfiles(Profiles.of("dev", "demo"));
 
         this.allowedOrigins = Arrays.stream(allowedOriginsStr.split(","))
             .map(String::trim)
@@ -115,7 +142,7 @@ public class AuthService {
         }
 
         String hash = passwordEncoder.encode(request.password());
-        Long userId = userRepository.createUser(email, hash, "ACTIVE");
+        Long userId = userRepository.createUser(email, hash, "PENDING_EMAIL");
         userRepository.addRoleToUser(userId, "CUSTOMER");
 
         Long customerId = userRepository.createCustomer(
@@ -123,8 +150,13 @@ public class AuthService {
             request.fullName().trim(),
             phone,
             dob,
-            request.address() != null ? request.address().trim() : null
+            request.address() != null ? request.address().trim() : null,
+            "PENDING_EMAIL"
         );
+
+        String otpCode = generateSixDigitOtp();
+        otpRepository.insert(userId, passwordEncoder.encode(otpCode), OffsetDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES), false);
+        mailSender.sendVerificationOtp(email, otpCode);
 
         auditService.record(
             userId,
@@ -142,8 +174,119 @@ public class AuthService {
             phone,
             dob,
             request.address(),
-            "ACTIVE"
+            "PENDING_EMAIL",
+            exposeDevOtp ? otpCode : null
         );
+    }
+
+    @Transactional
+    public void verifyEmail(VerifyEmailRequest request) {
+        String email = request.email().trim().toLowerCase();
+        String otp = request.otp() != null ? request.otp().trim() : "";
+
+        UserRecord user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new BusinessException("INVALID_OTP", "Invalid or expired verification code."));
+
+        if (!"PENDING_EMAIL".equalsIgnoreCase(user.status())) {
+            throw new BusinessException("EMAIL_ALREADY_VERIFIED", "Email address is already verified.");
+        }
+
+        EmailOtpRecord record = otpRepository.findLatestUnconsumedByUserId(user.id())
+            .orElseThrow(() -> new BusinessException("INVALID_OTP", "Invalid or expired verification code."));
+
+        if (record.expiresAt().isBefore(OffsetDateTime.now())) {
+            throw new BusinessException("OTP_EXPIRED", "Verification code has expired. Please request a new code.");
+        }
+
+        if (record.attemptCount() >= OTP_MAX_ATTEMPTS) {
+            throw new BusinessException("OTP_MAX_ATTEMPTS", "Maximum verification attempts exceeded. Please request a new code.");
+        }
+
+        if (!otp.matches("^[0-9]{6}$") || !passwordEncoder.matches(otp, record.otpHash())) {
+            otpAttemptService.recordFailedAttempt(record.id());
+            auditService.recordIndependent(user.id(), "OTP_VERIFY_FAILED", "USER", user.id().toString(), Map.of());
+            throw new BusinessException("INVALID_OTP", "Invalid or expired verification code.");
+        }
+
+        otpRepository.markConsumed(record.id());
+        userRepository.updateUserStatus(user.id(), "ACTIVE");
+        customerRepository.updateStatusByUserId(user.id(), "EMAIL_VERIFIED");
+        auditService.record(user.id(), "EMAIL_VERIFIED", "USER", user.id().toString(), Map.of("email", email));
+    }
+
+    @Transactional
+    public ResendOtpResponse resendOtp(ResendOtpRequest request) {
+        String email = request.email().trim().toLowerCase();
+        var optUser = userRepository.findByEmail(email);
+
+        if (optUser.isPresent()) {
+            UserRecord user = optUser.get();
+            if ("PENDING_EMAIL".equalsIgnoreCase(user.status())) {
+                int recentResends = otpRepository.countResendsInLastHour(user.id());
+                if (recentResends >= OTP_MAX_RESENDS_PER_HOUR) {
+                    throw new RateLimitException("OTP_RESEND_LIMIT_EXCEEDED", "Too many OTP resend requests. Please try again later.");
+                }
+                otpRepository.invalidatePendingOtps(user.id());
+                String otpCode = generateSixDigitOtp();
+                otpRepository.insert(user.id(), passwordEncoder.encode(otpCode), OffsetDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES), true);
+                mailSender.sendVerificationOtp(user.email(), otpCode);
+                auditService.record(user.id(), "OTP_RESENT", "USER", user.id().toString(), Map.of());
+                return new ResendOtpResponse(
+                    "ok",
+                    "If the account is pending verification, a verification code has been sent.",
+                    exposeDevOtp ? otpCode : null
+                );
+            }
+        }
+
+        return new ResendOtpResponse(
+            "ok",
+            "If the account is pending verification, a verification code has been sent.",
+            null
+        );
+    }
+
+    @Transactional
+    public void changePassword(CurrentUser currentUser, ChangePasswordRequest request) {
+        if (currentUser == null) {
+            throw new NotFoundException("USER_NOT_FOUND", "Authenticated user not found.");
+        }
+
+        UserRecord user = userRepository.findById(currentUser.userId())
+            .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found."));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.passwordHash())) {
+            auditService.recordIndependent(
+                currentUser.userId(),
+                "PASSWORD_CHANGE_FAILED",
+                "USER",
+                currentUser.userId().toString(),
+                Map.of("reason", "INVALID_CURRENT_PASSWORD")
+            );
+            throw new BusinessException("INVALID_CURRENT_PASSWORD", "Current password is incorrect.");
+        }
+
+        if (!passwordPolicyValidator.isValid(request.newPassword())) {
+            throw new FieldValidationException(List.of(
+                new FieldErrorItem("newPassword", "Password must be at least 10 characters and include uppercase, lowercase, and numeric digits.")
+            ));
+        }
+
+        String newHash = passwordEncoder.encode(request.newPassword());
+        userRepository.updatePasswordHash(user.id(), newHash);
+        userRepository.revokeAllRefreshTokensForUser(user.id());
+
+        auditService.record(user.id(), "PASSWORD_CHANGED", "USER", user.id().toString(), Map.of());
+        notificationService.notifyInTransaction(
+            user.id(),
+            "PASSWORD_CHANGED",
+            "Password Changed",
+            "Your account password was changed and active sessions were signed out."
+        );
+    }
+
+    private String generateSixDigitOtp() {
+        return String.format("%06d", secureRandom.nextInt(1_000_000));
     }
 
     @Transactional(noRollbackFor = BadCredentialsException.class)
@@ -159,8 +302,8 @@ public class AuthService {
 
         UserRecord user = optUser.get();
 
-        if ("DISABLED".equalsIgnoreCase(user.status())) {
-            auditService.record(user.id(), "LOGIN_FAILURE", "USER", user.id().toString(), Map.of("reason", "DISABLED"));
+        if ("DISABLED".equalsIgnoreCase(user.status()) || "PENDING_EMAIL".equalsIgnoreCase(user.status())) {
+            auditService.record(user.id(), "LOGIN_FAILURE", "USER", user.id().toString(), Map.of("reason", user.status().toUpperCase()));
             throw new BadCredentialsException("Invalid email or password");
         }
 

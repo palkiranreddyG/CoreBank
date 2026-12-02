@@ -13,6 +13,8 @@ public record CustomerProfileResponse(
     String phone,
     LocalDate dateOfBirth,
     String address,
+    String occupation,
+    String incomeBand,
     String status,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt
@@ -25,10 +27,11 @@ public record CustomerProfileResponse(
             record.phone(),
             record.dateOfBirth(),
             record.address(),
+            record.occupation(),
+            record.incomeBand(),
             record.status(),
             record.createdAt(),
             record.updatedAt()
         );
     }
 }
-

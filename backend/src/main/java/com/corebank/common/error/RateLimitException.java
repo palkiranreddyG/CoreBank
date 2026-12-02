@@ -8,8 +8,12 @@ public class RateLimitException extends RuntimeException {
     private final String code;
 
     public RateLimitException(String message) {
+        this("RATE_LIMIT_EXCEEDED", message);
+    }
+
+    public RateLimitException(String code, String message) {
         super(message);
-        this.code = "RATE_LIMIT_EXCEEDED";
+        this.code = code;
     }
 
     public String getCode() {

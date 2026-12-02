@@ -23,7 +23,7 @@ public class CustomerRepository {
     public Optional<CustomerRecord> findByUserId(Long userId) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT id, user_id, full_name, phone, date_of_birth, address, status, created_at, updated_at " +
+                "SELECT id, user_id, full_name, phone, date_of_birth, address, occupation, income_band, status, created_at, updated_at " +
                 "FROM customers WHERE user_id = ?",
                 (rs, rowNum) -> new CustomerRecord(
                     rs.getLong("id"),
@@ -32,6 +32,8 @@ public class CustomerRepository {
                     rs.getString("phone"),
                     rs.getObject("date_of_birth", LocalDate.class),
                     rs.getString("address"),
+                    rs.getString("occupation"),
+                    rs.getString("income_band"),
                     rs.getString("status"),
                     rs.getObject("created_at", OffsetDateTime.class),
                     rs.getObject("updated_at", OffsetDateTime.class)
@@ -46,7 +48,7 @@ public class CustomerRepository {
     public Optional<CustomerRecord> findById(Long id) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT id, user_id, full_name, phone, date_of_birth, address, status, created_at, updated_at " +
+                "SELECT id, user_id, full_name, phone, date_of_birth, address, occupation, income_band, status, created_at, updated_at " +
                 "FROM customers WHERE id = ?",
                 (rs, rowNum) -> new CustomerRecord(
                     rs.getLong("id"),
@@ -55,6 +57,8 @@ public class CustomerRepository {
                     rs.getString("phone"),
                     rs.getObject("date_of_birth", LocalDate.class),
                     rs.getString("address"),
+                    rs.getString("occupation"),
+                    rs.getString("income_band"),
                     rs.getString("status"),
                     rs.getObject("created_at", OffsetDateTime.class),
                     rs.getObject("updated_at", OffsetDateTime.class)
@@ -83,6 +87,33 @@ public class CustomerRepository {
             phone,
             address,
             customerId
+        );
+    }
+
+    public void updateProfileCompletion(Long customerId, String address, String occupation, String incomeBand, String status) {
+        jdbc.update(
+            "UPDATE customers SET address = ?, occupation = ?, income_band = ?, status = ?, updated_at = now() WHERE id = ?",
+            address,
+            occupation,
+            incomeBand,
+            status,
+            customerId
+        );
+    }
+
+    public void updateStatus(Long customerId, String status) {
+        jdbc.update(
+            "UPDATE customers SET status = ?, updated_at = now() WHERE id = ?",
+            status,
+            customerId
+        );
+    }
+
+    public void updateStatusByUserId(Long userId, String status) {
+        jdbc.update(
+            "UPDATE customers SET status = ?, updated_at = now() WHERE user_id = ?",
+            status,
+            userId
         );
     }
 }

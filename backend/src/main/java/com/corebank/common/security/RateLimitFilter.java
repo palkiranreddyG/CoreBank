@@ -32,12 +32,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final int MAX_REQUESTS_PER_MINUTE = 10;
     private static final long WINDOW_MILLIS = 60_000L;
 
-    private final boolean trustProxy;
+    private final ClientIpResolver clientIpResolver;
     private final ConcurrentHashMap<String, ConcurrentLinkedDeque<Long>> requestLog = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public RateLimitFilter(@Value("${corebank.security.trust-proxy:false}") boolean trustProxy) {
-        this.trustProxy = trustProxy;
+    public RateLimitFilter(ClientIpResolver clientIpResolver) {
+        this.clientIpResolver = clientIpResolver;
     }
 
     @Override
@@ -46,7 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
         if (isRateLimitedPath(path)) {
-            String clientIp = getClientIp(request);
+            String clientIp = clientIpResolver.resolve(request);
             if (isRateLimited(clientIp)) {
                 writeRateLimitError(response);
                 return;
@@ -60,16 +60,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return "/api/v1/auth/login".equals(path)
             || "/api/v1/auth/register".equals(path)
             || "/api/v1/auth/refresh".equals(path);
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        if (trustProxy) {
-            String xForwardedFor = request.getHeader("X-Forwarded-For");
-            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-                return xForwardedFor.split(",")[0].trim();
-            }
-        }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
     }
 
     private boolean isRateLimited(String clientIp) {

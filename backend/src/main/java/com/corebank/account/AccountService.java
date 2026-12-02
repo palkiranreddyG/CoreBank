@@ -8,6 +8,7 @@ import com.corebank.common.error.NotFoundException;
 import com.corebank.common.security.CurrentUser;
 import com.corebank.customer.CustomerRecord;
 import com.corebank.customer.CustomerRepository;
+import com.corebank.notification.NotificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,14 +25,17 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
     private final AuditService auditService;
+    private final NotificationService notificationService;
 
     public AccountService(
             AccountRepository accountRepository,
             CustomerRepository customerRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            NotificationService notificationService) {
         this.accountRepository = accountRepository;
         this.customerRepository = customerRepository;
         this.auditService = auditService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -43,10 +47,10 @@ public class AccountService {
         CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found for user."));
 
-        if (!"ACTIVE".equalsIgnoreCase(customer.status())) {
+        if (!"KYC_APPROVED".equalsIgnoreCase(customer.status())) {
             throw new BusinessException(
-                "CUSTOMER_NOT_ACTIVE",
-                "Customer status is " + customer.status() + "; accounts can only be opened for active customers."
+                "CUSTOMER_KYC_NOT_APPROVED",
+                "Customer status is " + customer.status() + "; accounts can only be opened after KYC approval."
             );
         }
 
@@ -56,6 +60,20 @@ public class AccountService {
             ));
         }
 
+        String normalizedType = request.type().trim().toUpperCase();
+        return createCustomerAccount(currentUser.userId(), customer, normalizedType);
+    }
+
+    @Transactional
+    public AccountResponse openInitialSavingsAccountForKyc(Long actorUserId, CustomerRecord customer) {
+        int existing = accountRepository.countNonClosedAccountsByCustomerId(customer.id());
+        if (existing > 0) {
+            return AccountResponse.from(accountRepository.findByCustomerId(customer.id()).get(0), true);
+        }
+        return createCustomerAccount(actorUserId, customer, "SAVINGS");
+    }
+
+    private AccountResponse createCustomerAccount(Long actorUserId, CustomerRecord customer, String normalizedType) {
         int activeCount = accountRepository.countNonClosedAccountsByCustomerId(customer.id());
         if (activeCount >= 5) {
             throw new BusinessException(
@@ -64,7 +82,6 @@ public class AccountService {
             );
         }
 
-        String normalizedType = request.type().trim().toUpperCase();
         Long sequenceValue = accountRepository.getNextAccountNumberSequence();
         String accountNumber = LuhnUtils.generateAccountNumber(sequenceValue);
 
@@ -79,11 +96,11 @@ public class AccountService {
         );
 
         auditService.record(
-            currentUser.userId(),
+            actorUserId,
             "ACCOUNT_OPENED",
             "ACCOUNT",
             accountId.toString(),
-            Map.of("accountNumber", accountNumber, "type", normalizedType)
+            Map.of("accountNumber", accountNumber, "type", normalizedType, "customerId", customer.id().toString())
         );
 
         AccountRecord created = accountRepository.findById(accountId)
@@ -165,6 +182,23 @@ public class AccountService {
                 "newStatus", targetStatus.name()
             )
         );
+
+        if (account.customerId() != null) {
+            customerRepository.findById(account.customerId()).ifPresent(customer -> {
+                String masked = "****" + account.accountNumber().substring(account.accountNumber().length() - 4);
+                String title = switch (targetStatus) {
+                    case FROZEN -> "Account Frozen";
+                    case ACTIVE -> "Account Unfrozen";
+                    case CLOSED -> "Account Closed";
+                };
+                notificationService.notifyInTransaction(
+                    customer.userId(),
+                    "ACCOUNT_" + targetStatus.name(),
+                    title,
+                    "Your account " + masked + " status changed from " + currentStatus.name() + " to " + targetStatus.name() + "."
+                );
+            });
+        }
 
         AccountRecord updated = accountRepository.findById(account.id())
             .orElseThrow(() -> new NotFoundException("ACCOUNT_NOT_FOUND", "Updated account not found: " + accountId));

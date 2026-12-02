@@ -51,6 +51,13 @@ corebank:
     enabled: ${INTEREST_ENABLED:true}
   security:
     trust-proxy: ${TRUST_PROXY:false}
+    recipient-verify:
+      user-per-minute: ${RECIPIENT_VERIFY_USER_PER_MIN:10}
+      user-per-hour: ${RECIPIENT_VERIFY_USER_PER_HOUR:60}
+      ip-per-minute: ${RECIPIENT_VERIFY_IP_PER_MIN:30}
+      max-failures-per-hour: ${RECIPIENT_VERIFY_MAX_FAILURES_HOUR:20}
+      failure-lock-minutes: ${RECIPIENT_VERIFY_FAILURE_LOCK_MIN:30}
+      token-ttl-minutes: ${RECIPIENT_VERIFY_TOKEN_TTL_MIN:5}
 
 security:
   jwt:

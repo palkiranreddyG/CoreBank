@@ -118,12 +118,12 @@ public class UserRepository {
         );
     }
 
-    public Long createCustomer(Long userId, String fullName, String phone, LocalDate dob, String address) {
+    public Long createCustomer(Long userId, String fullName, String phone, LocalDate dob, String address, String status) {
         return jdbc.queryForObject(
-            "INSERT INTO customers (user_id, full_name, phone, date_of_birth, address) " +
-            "VALUES (?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO customers (user_id, full_name, phone, date_of_birth, address, status) " +
+            "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
             Long.class,
-            userId, fullName, phone, dob, address
+            userId, fullName, phone, dob, address, status
         );
     }
 
@@ -208,6 +208,27 @@ public class UserRepository {
         jdbc.update(
             "UPDATE refresh_tokens SET revoked_at = now() WHERE family_id = ? AND revoked_at IS NULL",
             familyId
+        );
+    }
+
+    public void revokeAllRefreshTokensForUser(Long userId) {
+        jdbc.update(
+            "UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ? AND revoked_at IS NULL",
+            userId
+        );
+    }
+
+    public void updatePasswordHash(Long userId, String passwordHash) {
+        jdbc.update(
+            "UPDATE users SET password_hash = ?, updated_at = now() WHERE id = ?",
+            passwordHash, userId
+        );
+    }
+
+    public void updateUserStatus(Long userId, String status) {
+        jdbc.update(
+            "UPDATE users SET status = ?, updated_at = now() WHERE id = ?",
+            status, userId
         );
     }
 }

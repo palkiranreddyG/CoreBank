@@ -26,12 +26,12 @@ public class AdminBootstrapRunner implements ApplicationRunner {
     public AdminBootstrapRunner(
             UserRepository userRepository,
             PasswordPolicyValidator passwordPolicyValidator,
-            AuthService authService,
+            PasswordEncoder passwordEncoder,
             @Value("${admin.email:${ADMIN_EMAIL:}}") String adminEmail,
             @Value("${admin.password:${ADMIN_PASSWORD:}}") String adminPassword) {
         this.userRepository = userRepository;
         this.passwordPolicyValidator = passwordPolicyValidator;
-        this.passwordEncoder = authService.getPasswordEncoder();
+        this.passwordEncoder = passwordEncoder;
         this.adminEmail = adminEmail != null ? adminEmail.trim() : "";
         this.adminPassword = adminPassword != null ? adminPassword : "";
     }

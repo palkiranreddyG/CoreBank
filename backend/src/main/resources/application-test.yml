@@ -10,6 +10,14 @@ corebank:
     max-transaction: 200000.00
     daily-withdrawal: 100000.00
     daily-transfer: 100000.00
+  security:
+    recipient-verify:
+      user-per-minute: 10
+      user-per-hour: 60
+      ip-per-minute: 30
+      max-failures-per-hour: 20
+      failure-lock-minutes: 30
+      token-ttl-minutes: 5
 
 security:
   jwt:

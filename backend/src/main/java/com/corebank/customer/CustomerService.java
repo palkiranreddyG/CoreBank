@@ -1,6 +1,7 @@
 package com.corebank.customer;
 
 import com.corebank.audit.AuditService;
+import com.corebank.common.error.BusinessException;
 import com.corebank.common.error.ConflictException;
 import com.corebank.common.error.FieldErrorItem;
 import com.corebank.common.error.FieldValidationException;
@@ -92,6 +93,47 @@ public class CustomerService {
         CustomerRecord updated = customerRepository.findById(customer.id())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Updated customer profile not found."));
 
+        return CustomerProfileResponse.from(updated);
+    }
+
+    @Transactional
+    public CustomerProfileResponse completeProfile(CurrentUser currentUser, ProfileCompletionRequest request) {
+        if (currentUser == null) {
+            throw new NotFoundException("CUSTOMER_NOT_FOUND", "Authenticated customer profile not found.");
+        }
+
+        CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found for user."));
+
+        String status = customer.status();
+        if (!"EMAIL_VERIFIED".equalsIgnoreCase(status)
+                && !"PROFILE_COMPLETE".equalsIgnoreCase(status)
+                && !"KYC_REJECTED".equalsIgnoreCase(status)) {
+            throw new BusinessException(
+                "INVALID_CUSTOMER_STATUS",
+                "Profile completion is not allowed in current status: " + status
+            );
+        }
+
+        String nextStatus = "EMAIL_VERIFIED".equalsIgnoreCase(status) ? "PROFILE_COMPLETE" : status;
+        customerRepository.updateProfileCompletion(
+            customer.id(),
+            request.address().trim(),
+            request.occupation().trim(),
+            request.incomeBand().trim(),
+            nextStatus
+        );
+
+        auditService.record(
+            currentUser.userId(),
+            "CUSTOMER_PROFILE_COMPLETED",
+            "CUSTOMER",
+            customer.id().toString(),
+            Map.of("status", nextStatus, "occupation", request.occupation().trim(), "incomeBand", request.incomeBand().trim())
+        );
+
+        CustomerRecord updated = customerRepository.findById(customer.id())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Updated customer profile not found."));
         return CustomerProfileResponse.from(updated);
     }
 }

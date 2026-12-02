@@ -13,8 +13,9 @@ public record CustomerRecord(
     String phone,
     LocalDate dateOfBirth,
     String address,
+    String occupation,
+    String incomeBand,
     String status,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt
 ) {}
-

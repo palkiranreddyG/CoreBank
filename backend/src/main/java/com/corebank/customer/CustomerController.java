@@ -35,5 +35,12 @@ public class CustomerController {
         CustomerProfileResponse updated = customerService.updateProfile(currentUser, request);
         return ResponseEntity.ok(updated);
     }
+
+    @PutMapping("/me/profile-completion")
+    public ResponseEntity<CustomerProfileResponse> completeMyProfile(@Valid @RequestBody ProfileCompletionRequest request) {
+        CurrentUser currentUser = CurrentUser.getCurrentUser();
+        CustomerProfileResponse updated = customerService.completeProfile(currentUser, request);
+        return ResponseEntity.ok(updated);
+    }
 }
 

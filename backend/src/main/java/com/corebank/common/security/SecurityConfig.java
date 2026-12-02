@@ -9,11 +9,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -65,13 +68,28 @@ public class SecurityConfig {
                 .accessDeniedHandler(customAccessDeniedHandler())
             )
             .authorizeHttpRequests(auth -> {
-                auth.requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll();
+                auth.requestMatchers(
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/login",
+                    "/api/v1/auth/refresh",
+                    "/api/v1/auth/logout",
+                    "/api/v1/auth/verify-email",
+                    "/api/v1/auth/resend-otp"
+                ).permitAll();
                 auth.requestMatchers("/api/v1/ping", "/actuator/health").permitAll();
 
                 if (isDev) {
                     auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                 }
 
+                // Employee (TELLER or ADMIN) endpoints
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/customers", "/api/v1/admin/customers/**").hasAnyRole("TELLER", "ADMIN");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts").hasAnyRole("TELLER", "ADMIN");
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/admin/accounts/*/branch-deposits", "/api/v1/admin/accounts/*/branch-withdrawals").hasAnyRole("TELLER", "ADMIN");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/transactions").hasAnyRole("TELLER", "ADMIN");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/kyc/submissions", "/api/v1/admin/kyc/submissions/**").hasAnyRole("TELLER", "ADMIN");
+
+                // All remaining /api/v1/admin/** endpoints require ADMIN
                 auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
                 auth.anyRequest().authenticated();
             })
@@ -93,6 +111,11 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean
