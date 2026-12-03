@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,6 +27,13 @@ public class SecuritySettingsController {
     public SecuritySettingsController(MpinService mpinService, AuthService authService) {
         this.mpinService = mpinService;
         this.authService = authService;
+    }
+
+    @GetMapping("/mpin/status")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<Map<String, Boolean>> getMpinStatus() {
+        CurrentUser currentUser = CurrentUser.getCurrentUser();
+        return ResponseEntity.ok(Map.of("mpinSet", mpinService.isMpinSet(currentUser.userId())));
     }
 
     @PostMapping("/mpin")

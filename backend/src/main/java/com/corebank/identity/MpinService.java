@@ -57,6 +57,10 @@ public class MpinService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    public boolean isMpinSet(Long userId) {
+        return userId != null && mpinRepository.findByUserId(userId).isPresent();
+    }
+
     @Transactional
     public void setMpin(CurrentUser currentUser, String rawMpin) {
         if (currentUser == null) {

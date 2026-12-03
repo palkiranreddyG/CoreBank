@@ -21,6 +21,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/register.component').then(m => m.RegisterComponent),
   },
+  {
+    path: 'verify-email',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/verify-email.component').then(m => m.VerifyEmailComponent),
+  },
 
   // 403 Forbidden
   {
@@ -81,6 +87,27 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/customer/statements/statements.component').then(
             m => m.CustomerStatementsComponent
+          ),
+      },
+      {
+        path: 'beneficiaries',
+        loadComponent: () =>
+          import('./features/customer/beneficiaries/beneficiaries.component').then(
+            m => m.CustomerBeneficiariesComponent
+          ),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/customer/notifications/notifications.component').then(
+            m => m.CustomerNotificationsComponent
+          ),
+      },
+      {
+        path: 'security',
+        loadComponent: () =>
+          import('./features/customer/security/security.component').then(
+            m => m.CustomerSecurityComponent
           ),
       },
       {

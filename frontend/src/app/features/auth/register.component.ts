@@ -15,14 +15,11 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService, NotificationService, ApiError } from '../../core';
+import { OnboardingStateService } from '../../core/services/onboarding-state.service';
 
-/** Custom validator: Must be at least 18 years old */
 export function minAgeValidator(minYears: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
@@ -40,7 +37,6 @@ export function minAgeValidator(minYears: number): ValidatorFn {
   };
 }
 
-/** Custom validator: Confirm password matches */
 export function matchValuesValidator(matchTo: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const parent = control.parent;
@@ -57,9 +53,6 @@ export function matchValuesValidator(matchTo: string): ValidatorFn {
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
   ],
@@ -72,6 +65,7 @@ export class RegisterComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly notification = inject(NotificationService);
+  private readonly onboardingState = inject(OnboardingStateService);
   private readonly el = inject(ElementRef);
 
   readonly hidePassword = signal(true);
@@ -99,7 +93,6 @@ export class RegisterComponent {
     confirmPassword: ['', [Validators.required, matchValuesValidator('password')]],
   });
 
-  // Password checklist state signals
   readonly passwordValue = signal('');
 
   constructor() {
@@ -144,16 +137,16 @@ export class RegisterComponent {
         address: val.address || undefined,
       })
       .subscribe({
-        next: () => {
+        next: res => {
           this.isSubmitting.set(false);
-          this.notification.success('Account created successfully. Please sign in.');
-          this.router.navigate(['/login']);
+          this.onboardingState.setPendingVerification(res.email || val.email, res.devOtp);
+          this.notification.success('Account created. Enter your verification code.');
+          this.router.navigate(['/verify-email']);
         },
         error: (err: ApiError | Error) => {
           this.isSubmitting.set(false);
           const apiErr = err as ApiError;
 
-          // Map backend field errors to form controls
           if (apiErr.fieldErrors && apiErr.fieldErrors.length > 0) {
             for (const fe of apiErr.fieldErrors) {
               const control = this.form.get(fe.field);

@@ -1,6 +1,8 @@
 package com.corebank.ledger;
 
+import com.corebank.common.security.ClientIpResolver;
 import com.corebank.common.security.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,9 +26,11 @@ import java.util.List;
 public class BeneficiaryController {
 
     private final BeneficiaryService beneficiaryService;
+    private final ClientIpResolver clientIpResolver;
 
-    public BeneficiaryController(BeneficiaryService beneficiaryService) {
+    public BeneficiaryController(BeneficiaryService beneficiaryService, ClientIpResolver clientIpResolver) {
         this.beneficiaryService = beneficiaryService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping
@@ -40,6 +44,14 @@ public class BeneficiaryController {
     public ResponseEntity<List<BeneficiaryResponse>> list() {
         CurrentUser currentUser = CurrentUser.getCurrentUser();
         return ResponseEntity.ok(beneficiaryService.listBeneficiaries(currentUser));
+    }
+
+    @PostMapping("/{id}/prepare-transfer")
+    public ResponseEntity<PrepareBeneficiaryTransferResponse> prepareTransfer(
+            @PathVariable Long id,
+            HttpServletRequest httpRequest) {
+        CurrentUser currentUser = CurrentUser.getCurrentUser();
+        return ResponseEntity.ok(beneficiaryService.prepareTransfer(currentUser, id, clientIpResolver.resolve(httpRequest)));
     }
 
     @DeleteMapping("/{id}")

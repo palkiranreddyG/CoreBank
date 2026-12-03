@@ -399,3 +399,8 @@
 - **Checkpoint:**
   - Done: Change Request logged; V5 migration; 1. Roles & Authorization; 2. Branch Operations; 3. Recipient Verification; 4. MPIN; 5. Onboarding, OTP & KYC; 6. Beneficiaries, Notifications, Receipts, Security Settings; 7. Tests (164/164 twice), Seed, OpenAPI, negative-tests (13/13); 8. Docs & Module 1 (v2) verified.
   - Pending: None.
+
+### Module 2 (v2) — Customer Portal Redesign & Complete v2 Experience (In Progress)
+- **Checkpoint:**
+  - Done: Part A Visual Audit (`docs/design/before/`, `docs/design/DESIGN_DIRECTION.md`); Part B Design System (`DESIGN.md`, `styles.scss`, `@fontsource-variable/source-serif-4`, rebuilt shared components, `StepperComponent`, `MpinInputComponent`, `BalanceVisibilityService`, v2 core API services + 2 backend defect fixes verified 165/165).
+  - Pending: Part C (Customer portal screens & v2 API integration); Part D (After screenshots & 2+ polish iterations); Part E (Vitest & Playwright e2e); Docs, commits & tag.

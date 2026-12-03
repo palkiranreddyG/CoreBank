@@ -1,160 +1,177 @@
 import {
-  Component, ChangeDetectionStrategy, inject, signal, computed, OnInit, DestroyRef
+  Component,
+  ChangeDetectionStrategy,
+  inject,
+  signal,
+  computed,
+  OnInit,
+  DestroyRef,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LoadingSkeletonComponent } from '../../../shared/components/loading-skeleton/loading-skeleton.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
-import { NotificationService } from '../../../core/services/notification.service';
+import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
+
 import { CustomersService } from '../../../core/api/customers.service';
 import { CustomerProfile, UpdateCustomerProfileRequest } from '../../../core/api/customer.models';
+import { AuthService } from '../../../core/auth/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
 
 @Component({
   selector: 'app-customer-profile',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule, ReactiveFormsModule, DatePipe,
-    MatIconModule, MatButtonModule,
-    PageHeaderComponent, LoadingSkeletonComponent, ErrorStateComponent,
+    CommonModule,
+    ReactiveFormsModule,
+    DatePipe,
+    RouterLink,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    PageHeaderComponent,
+    LoadingSkeletonComponent,
+    ErrorStateComponent,
+    StatusChipComponent,
   ],
   template: `
-    <app-page-header eyebrow="Customer" title="My Profile" subtitle="View and update your personal information" />
+    <div class="profile-container cb-page-enter">
+      <app-page-header
+        eyebrow="Identity"
+        title="My Profile"
+        subtitle="View and update your personal contact information">
+        <div actions>
+          <a routerLink="/app/security" class="cb-btn cb-btn--secondary cb-btn--sm">
+            <mat-icon aria-hidden="true">shield</mat-icon>
+            <span>Security &amp; MPIN</span>
+          </a>
+        </div>
+      </app-page-header>
 
-    <div class="profile-container">
-      <!-- Loading -->
       @if (loading()) {
-        <app-loading-skeleton type="line" [rows]="6" />
+        <app-loading-skeleton type="card" [rows]="2" />
       }
 
-      <!-- Error loading profile -->
       @if (!loading() && loadError()) {
         <app-error-state title="Could not load profile" [message]="loadError()!" (retry)="loadProfile()" />
       }
 
-      <!-- Profile form -->
       @if (!loading() && !loadError() && profile(); as p) {
         <div class="profile-layout">
-          <!-- Read-only info card -->
-          <section class="profile-info-card" aria-label="Account information">
-            <h2 class="profile-section-title">Account Details</h2>
+          <aside class="cb-card profile-meta" aria-label="Account summary">
+            <h2 class="section-title">Account Summary</h2>
             <dl class="profile-dl">
               <div class="profile-dl__row">
                 <dt>Email</dt>
-                <dd>{{ p.userId ? '' : '' }}{{ authEmail() }}</dd>
+                <dd>{{ authEmail() || '—' }}</dd>
               </div>
               <div class="profile-dl__row">
                 <dt>Status</dt>
-                <dd>
-                  <span class="status-chip-inline status-chip-inline--{{ p.status.toLowerCase() }}">
-                    {{ p.status }}
-                  </span>
-                </dd>
+                <dd><app-status-chip [status]="p.status" /></dd>
               </div>
               <div class="profile-dl__row">
-                <dt>Member since</dt>
+                <dt>Member Since</dt>
                 <dd>{{ p.createdAt | date:'dd MMMM yyyy' }}</dd>
               </div>
               @if (p.dateOfBirth) {
                 <div class="profile-dl__row">
-                  <dt>Date of birth</dt>
+                  <dt>Date of Birth</dt>
                   <dd>{{ p.dateOfBirth | date:'dd MMMM yyyy' }}</dd>
                 </div>
               }
+              @if (p.occupation) {
+                <div class="profile-dl__row">
+                  <dt>Occupation</dt>
+                  <dd>{{ p.occupation }}</dd>
+                </div>
+              }
+              @if (p.incomeBand) {
+                <div class="profile-dl__row">
+                  <dt>Income Band</dt>
+                  <dd>{{ p.incomeBand }}</dd>
+                </div>
+              }
             </dl>
-          </section>
+          </aside>
 
-          <!-- Edit form -->
-          <section class="profile-form-card" aria-label="Edit profile">
-            <h2 class="profile-section-title">Personal Information</h2>
+          <section class="cb-card profile-form-card" aria-label="Edit personal information">
+            <h2 class="section-title">Personal Information</h2>
 
             @if (saveError()) {
-              <div class="status-banner status-banner--error" role="alert" aria-live="assertive">
-                <mat-icon class="status-banner__icon">error_outline</mat-icon>
-                <div class="status-banner__content">
-                  <strong>Update Failed</strong>
-                  <p>{{ saveError() }}</p>
-                </div>
+              <div class="cb-banner cb-banner--error" role="alert">
+                <mat-icon aria-hidden="true">error_outline</mat-icon>
+                <span>{{ saveError() }}</span>
               </div>
             }
 
-            <form [formGroup]="form" (ngSubmit)="saveProfile()" novalidate class="profile-form">
-              <!-- Full name -->
-              <div class="form-group">
-                <label for="fullName" class="form-label">
-                  Full Name <span class="required-indicator" aria-hidden="true">*</span>
-                </label>
+            <form [formGroup]="form" (ngSubmit)="saveProfile()" class="profile-form" novalidate>
+              <div class="cb-field">
+                <label class="cb-label" for="profName">Full Name <span class="required-indicator">*</span></label>
                 <input
-                  id="fullName"
+                  id="profName"
                   type="text"
+                  class="cb-input"
+                  [class.cb-input--invalid]="form.controls.fullName.invalid && form.controls.fullName.touched"
                   formControlName="fullName"
-                  class="form-input"
-                  [class.form-input--invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
-                  autocomplete="name" />
-                @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
-                  <span class="form-error" role="alert">
-                    @if (form.controls.fullName.hasError('required')) { Full name is required. }
-                    @else if (form.controls.fullName.hasError('maxlength')) { Cannot exceed 120 characters. }
-                  </span>
+                  maxlength="120" />
+                @if (form.controls.fullName.invalid && form.controls.fullName.touched) {
+                  <span class="cb-error-text">Full name is required (max 120 characters).</span>
                 }
               </div>
 
-              <!-- Phone -->
-              <div class="form-group">
-                <label for="phone" class="form-label">
-                  Phone <span class="required-indicator" aria-hidden="true">*</span>
-                </label>
+              <div class="cb-field">
+                <label class="cb-label" for="profPhone">Phone <span class="required-indicator">*</span></label>
                 <input
-                  id="phone"
+                  id="profPhone"
                   type="tel"
+                  class="cb-input cb-tabular"
+                  [class.cb-input--invalid]="form.controls.phone.invalid && form.controls.phone.touched"
                   formControlName="phone"
-                  class="form-input"
-                  [class.form-input--invalid]="form.controls.phone.touched && form.controls.phone.invalid"
-                  autocomplete="tel" />
-                @if (form.controls.phone.touched && form.controls.phone.invalid) {
-                  <span class="form-error" role="alert">
-                    @if (form.controls.phone.hasError('required')) { Phone number is required. }
-                    @else if (form.controls.phone.hasError('minlength') || form.controls.phone.hasError('maxlength')) { Must be 7–20 characters. }
-                    @else if (form.controls.phone.hasError('phoneConflict')) { {{ form.controls.phone.getError('phoneConflict') }} }
-                  </span>
+                  maxlength="20" />
+                @if (form.controls.phone.hasError('phoneConflict')) {
+                  <span class="cb-error-text">{{ form.controls.phone.getError('phoneConflict') }}</span>
+                } @else if (form.controls.phone.invalid && form.controls.phone.touched) {
+                  <span class="cb-error-text">Phone number must be between 7 and 20 characters.</span>
                 }
               </div>
 
-              <!-- Address -->
-              <div class="form-group">
-                <label for="address" class="form-label">Address</label>
+              <div class="cb-field">
+                <label class="cb-label" for="profAddress">Address</label>
                 <textarea
-                  id="address"
+                  id="profAddress"
+                  class="cb-textarea"
+                  [class.cb-input--invalid]="form.controls.address.invalid && form.controls.address.touched"
                   formControlName="address"
-                  class="form-input form-textarea"
                   rows="3"
-                  [class.form-input--invalid]="form.controls.address.touched && form.controls.address.invalid"
-                  autocomplete="street-address"></textarea>
-                @if (form.controls.address.touched && form.controls.address.hasError('maxlength')) {
-                  <span class="form-error" role="alert">Cannot exceed 300 characters.</span>
+                  maxlength="300"></textarea>
+                @if (form.controls.address.invalid && form.controls.address.touched) {
+                  <span class="cb-error-text">Address cannot exceed 300 characters.</span>
                 }
               </div>
 
               <div class="form-actions">
-                <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving() || form.pristine" class="save-btn">
+                <button
+                  type="submit"
+                  class="cb-btn cb-btn--primary"
+                  [disabled]="saving() || form.invalid || !form.dirty">
                   @if (saving()) {
-                    <span class="btn-content">
-                      <mat-icon class="spin-icon">refresh</mat-icon>
-                      <span>Saving…</span>
-                    </span>
+                    <mat-spinner diameter="16" />
+                    <span>Saving…</span>
                   } @else {
-                    <span class="btn-content">
-                      <mat-icon>save</mat-icon>
-                      <span>Save Changes</span>
-                    </span>
+                    <span>Save Changes</span>
                   }
                 </button>
-                <button mat-stroked-button type="button" (click)="resetForm()" [disabled]="form.pristine">
+                <button
+                  type="button"
+                  class="cb-btn cb-btn--secondary"
+                  [disabled]="saving() || !form.dirty"
+                  (click)="resetForm()">
                   Cancel
                 </button>
               </div>
@@ -166,33 +183,23 @@ import { CustomerProfile, UpdateCustomerProfileRequest } from '../../../core/api
   `,
   styles: [`
     :host { display: block; }
-    .profile-container { padding: var(--cb-space-lg) var(--cb-space-xl); max-width: 900px; margin: 0 auto; }
-    .profile-layout { display: grid; grid-template-columns: 1fr 2fr; gap: var(--cb-space-xl); align-items: start; }
-    .profile-info-card, .profile-form-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-xl); }
-    .profile-section-title { font-size: 16px; font-weight: 500; color: var(--cb-ink); margin: 0 0 var(--cb-space-lg) 0; }
+    .profile-layout { display: grid; grid-template-columns: 320px 1fr; gap: var(--cb-space-xl); align-items: start; @media (max-width: 820px) { grid-template-columns: 1fr; } }
+    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin-bottom: 14px; }
     .profile-dl { margin: 0; }
-    .profile-dl__row { display: flex; flex-direction: column; gap: 2px; padding: var(--cb-space-sm) 0; border-bottom: 1px solid var(--cb-border); }
-    .profile-dl__row:last-child { border-bottom: none; }
-    .profile-dl__row dt { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-    .profile-dl__row dd { font-size: 14px; color: var(--cb-ink); margin: 0; }
-    .status-chip-inline { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
-    .status-chip-inline--active { background: var(--cb-success-bg); color: var(--cb-success); }
-    .status-chip-inline--frozen { background: var(--cb-warning-bg); color: #7a4600; }
-    .status-chip-inline--suspended { background: var(--cb-error-bg); color: var(--cb-error); }
-    .profile-form { display: flex; flex-direction: column; gap: var(--cb-space-lg); }
-    .form-actions { display: flex; gap: var(--cb-space-md); padding-top: var(--cb-space-sm); }
-    .form-textarea { resize: vertical; min-height: 80px; height: auto; padding: 8px 12px; }
-    .save-btn { height: 44px; padding: 0 24px; border-radius: var(--cb-radius-pill); display: inline-flex; align-items: center; gap: 6px; }
-    .spin-icon { animation: spin 1s linear infinite; }
-    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    @media (max-width: 700px) {
-      .profile-container { padding: var(--cb-space-md); }
-      .profile-layout { grid-template-columns: 1fr; }
+    .profile-dl__row {
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 10px 0; border-bottom: 1px solid var(--cb-border);
+      &:last-child { border-bottom: none; }
+      dt { font-size: 11px; font-weight: 600; color: var(--cb-ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      dd { font-size: 14px; color: var(--cb-ink); margin: 0; word-break: break-word; }
     }
+    .profile-form { display: flex; flex-direction: column; gap: var(--cb-space-md); }
+    .form-actions { display: flex; gap: 10px; padding-top: 6px; }
   `],
 })
 export class CustomerProfileComponent implements OnInit {
   private readonly customersService = inject(CustomersService);
+  private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -200,10 +207,10 @@ export class CustomerProfileComponent implements OnInit {
   readonly profile = computed(() => this.customersService.profile());
   readonly loading = computed(() => this.customersService.loading());
   readonly loadError = computed(() => this.customersService.error());
+  readonly authEmail = computed(() => this.authService.currentUser()?.email ?? '');
 
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
-  readonly authEmail = signal<string>('');
 
   readonly form = this.fb.group({
     fullName: this.fb.control('', [Validators.required, Validators.maxLength(120)]),
@@ -217,7 +224,8 @@ export class CustomerProfileComponent implements OnInit {
 
   loadProfile(): void {
     this.customersService.getProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (p) => this.patchForm(p),
+      next: p => this.patchForm(p),
+      error: () => {},
     });
   }
 
@@ -241,8 +249,6 @@ export class CustomerProfileComponent implements OnInit {
     if (this.form.invalid || this.saving()) return;
     this.saving.set(true);
     this.saveError.set(null);
-
-    // Clear any previous phoneConflict error
     this.form.controls.phone.setErrors(null);
 
     const req: UpdateCustomerProfileRequest = {
@@ -252,31 +258,28 @@ export class CustomerProfileComponent implements OnInit {
     };
 
     this.customersService.updateProfile(req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (updated) => {
+      next: updated => {
         this.saving.set(false);
         this.patchForm(updated);
         this.notificationService.success('Profile updated successfully.');
       },
-      error: (err) => {
+      error: err => {
         this.saving.set(false);
         const status = err.status;
-        const backendMsg = err.error?.message;
-        const fieldErrors: { field: string; message: string }[] = err.error?.fieldErrors ?? [];
+        const msg = err.error?.message ?? err.message ?? 'Failed to update profile.';
 
         if (status === 409) {
-          // Duplicate phone
-          const msg = backendMsg ?? 'A customer with this phone number already exists.';
-          this.form.controls.phone.setErrors({ phoneConflict: msg });
-          this.form.controls.phone.markAsTouched();
-          this.saveError.set(msg);
-        } else if (fieldErrors.length > 0) {
-          fieldErrors.forEach(fe => {
+          const conflictMsg = msg || 'Phone number is already registered to another customer.';
+          this.form.controls.phone.setErrors({ phoneConflict: conflictMsg });
+          this.saveError.set(conflictMsg);
+        } else if (err.error?.fieldErrors && Array.isArray(err.error.fieldErrors)) {
+          for (const fe of err.error.fieldErrors) {
             const ctrl = this.form.get(fe.field);
-            if (ctrl) { ctrl.setErrors({ serverError: fe.message }); ctrl.markAsTouched(); }
-          });
-          this.saveError.set(fieldErrors[0].message);
+            if (ctrl) ctrl.setErrors({ server: fe.message });
+          }
+          this.saveError.set(msg);
         } else {
-          this.saveError.set(backendMsg ?? err.message ?? 'Failed to update profile.');
+          this.saveError.set(msg);
         }
       },
     });

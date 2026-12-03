@@ -8,73 +8,43 @@
   &__mobile-brand {
     display: none;
     align-items: center;
-    gap: var(--cb-space-sm);
-    margin-bottom: var(--cb-space-sm);
-
-    @media (max-width: 900px) {
-      display: flex;
-    }
+    gap: 10px;
+    @media (max-width: 900px) { display: flex; }
   }
 
-  &__mobile-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: var(--cb-radius-full);
-    background: var(--cb-primary);
-  }
-
-  &__mobile-name {
-    font-size: 18px;
-    font-weight: 500;
-    color: var(--cb-ink);
-  }
-
-  &__header {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cb-space-xs);
-  }
+  &__header { display: flex; flex-direction: column; gap: 4px; }
 
   &__title {
-    font-size: 28px;
-    font-weight: 480;
+    font-family: var(--cb-font-display);
+    font-size: 30px;
+    font-weight: 500;
     letter-spacing: -0.02em;
     color: var(--cb-ink);
-    margin: 0;
   }
 
-  &__subtitle {
-    font-size: 14px;
-    color: var(--cb-ink-secondary);
-    margin: 0;
-  }
+  &__subtitle { font-size: 14px; color: var(--cb-ink-secondary); }
 
   &__footer {
     padding-top: var(--cb-space-sm);
+    border-top: 1px solid var(--cb-border);
   }
 
-  &__switch {
-    font-size: 14px;
-    color: var(--cb-ink-secondary);
-    margin: 0;
-  }
+  &__switch { font-size: 13.5px; color: var(--cb-ink-secondary); }
 
   &__link {
     color: var(--cb-primary);
     text-decoration: none;
-    font-weight: 500;
-    margin-left: var(--cb-space-xs);
-
-    &:hover {
-      text-decoration: underline;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--cb-focus);
-      outline-offset: 2px;
-      border-radius: var(--cb-radius-sm);
-    }
+    font-weight: 600;
+    margin-left: 6px;
+    &:hover { text-decoration: underline; }
   }
+}
+
+.brand-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--cb-primary); flex-shrink: 0; }
 }
 
 .auth-form {
@@ -82,22 +52,15 @@
   flex-direction: column;
   gap: var(--cb-space-md);
 
-  &__field {
-    width: 100%;
-  }
-
   &__submit {
-    height: 44px;
-    font-size: 15px;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--cb-space-sm);
-    margin-top: var(--cb-space-xs);
+    width: 100%;
+    margin-top: 4px;
   }
+}
 
-  &__spinner {
-    display: inline-block;
-  }
+.password-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  input { flex: 1; }
 }

@@ -1,4 +1,4 @@
-// Account domain models matching docs/openapi.json
+// Account & Transfer domain models matching docs/openapi.json (v2)
 
 export type AccountType = 'SAVINGS' | 'CURRENT';
 export type AccountStatus = 'ACTIVE' | 'FROZEN' | 'CLOSED';
@@ -22,7 +22,7 @@ export interface TransactionItem {
   transactionId: number;
   reference: string;
   type: string;
-  direction: 'CR' | 'DR' | string;
+  direction: 'CREDIT' | 'DEBIT' | 'CR' | 'DR' | string;
   amount: number;
   balanceAfter: number;
   description?: string;
@@ -36,14 +36,14 @@ export interface MergedTransactionItem extends TransactionItem {
   accountType?: string;
 }
 
-export interface DepositRequest {
-  amount: number;
-  description?: string;
+export interface VerifyRecipientRequest {
+  accountNumber: string;
 }
 
-export interface WithdrawalRequest {
-  amount: number;
-  description?: string;
+export interface VerifyRecipientResponse {
+  registeredName: string;
+  maskedAccountNumber: string;
+  verificationToken: string;
 }
 
 export interface TransferRequest {
@@ -51,15 +51,8 @@ export interface TransferRequest {
   toAccountNumber: string;
   amount: number;
   description?: string;
-}
-
-export interface TransactionResponse {
-  transactionId: number;
-  reference: string;
-  type: string;
-  amount: number;
-  balanceAfter: number;
-  createdAt: string;
+  verificationToken: string;
+  mpin: string;
 }
 
 export interface TransferResponse {
@@ -73,7 +66,24 @@ export interface TransferResponse {
   createdAt: string;
 }
 
-export type PaymentResult = TransactionResponse | TransferResponse;
+export interface PartyInfo {
+  maskedAccountNumber: string;
+  name: string;
+}
+
+export interface TransactionReceiptResponse {
+  transactionId: number;
+  reference: string;
+  type: string;
+  status: string;
+  amount: number;
+  description?: string;
+  fromParty?: PartyInfo;
+  toParty?: PartyInfo;
+  paymentMethod?: string;
+  receiptReference?: string;
+  timestamp: string;
+}
 
 export interface TransactionQuery {
   page?: number;
@@ -127,4 +137,3 @@ export interface StatementResponse {
   totalElements?: number;
   totalPages?: number;
 }
-

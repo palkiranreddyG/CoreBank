@@ -86,6 +86,26 @@ public class BeneficiaryService {
     }
 
     @Transactional
+    public PrepareBeneficiaryTransferResponse prepareTransfer(CurrentUser currentUser, Long beneficiaryId, String clientIp) {
+        CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));
+
+        BeneficiaryRepository.BeneficiaryTarget target = beneficiaryRepository
+            .findTargetByIdAndCustomerId(beneficiaryId, customer.id())
+            .orElseThrow(() -> new NotFoundException("BENEFICIARY_NOT_FOUND", "Beneficiary not found: " + beneficiaryId));
+
+        VerifyRecipientResponse verified = verificationService.verifyRecipient(currentUser, target.accountNumber(), clientIp);
+        return new PrepareBeneficiaryTransferResponse(
+            target.id(),
+            target.accountNumber(),
+            verified.maskedAccountNumber(),
+            verified.registeredName(),
+            target.nickname(),
+            verified.verificationToken()
+        );
+    }
+
+    @Transactional
     public void removeBeneficiary(CurrentUser currentUser, Long beneficiaryId) {
         CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found."));

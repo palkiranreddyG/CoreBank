@@ -1,101 +1,112 @@
 <div class="auth-layout">
-  <!-- Brand Panel (Desktop) -->
-  <aside class="auth-layout__brand" aria-label="Brand Overview">
+  <aside class="auth-layout__brand" aria-label="CoreBank Overview">
     <div class="brand-panel">
       <div class="brand-panel__header">
-        <span class="brand-panel__dot" aria-hidden="true"></span>
+        <span class="brand-panel__mark" aria-hidden="true">C</span>
         <span class="brand-panel__name">CoreBank</span>
       </div>
 
       <div class="brand-panel__center">
-        <h2 class="brand-panel__tagline">Private banking, simplified.</h2>
+        <p class="cb-eyebrow" style="margin-bottom: 10px;">Personal Banking</p>
+        <h2 class="brand-panel__tagline">Clear balances, verified transfers, double-entry ledger.</h2>
         <p class="brand-panel__body">
-          A high-integrity double-entry ledger platform engineered for institutional trust,
-          instant reconciliation, and clear real-time treasury visibility.
+          Manage your savings and current accounts, verify recipients before sending funds,
+          and export reconciled account statements.
         </p>
+
+        <div class="brand-panel__steps">
+          <div class="brand-step">
+            <mat-icon aria-hidden="true">verified_user</mat-icon>
+            <span>Recipient name verification before every transfer</span>
+          </div>
+          <div class="brand-step">
+            <mat-icon aria-hidden="true">pin</mat-icon>
+            <span>6-digit MPIN authorization with idempotent retry protection</span>
+          </div>
+          <div class="brand-step">
+            <mat-icon aria-hidden="true">receipt_long</mat-icon>
+            <span>Running-balance statements up to 366 days</span>
+          </div>
+        </div>
       </div>
 
       <div class="brand-panel__footer">
-        <div class="security-badge">
-          <mat-icon class="security-badge__icon" aria-hidden="true">verified_user</mat-icon>
-          <span class="security-badge__text">
-            End-to-end encrypted session • 256-bit AES • In-memory security
-          </span>
-        </div>
+        Demonstration banking environment · OTP and KYC checks are simulated locally.
       </div>
     </div>
   </aside>
 
-  <!-- Form Panel -->
   <main class="auth-layout__main" id="main-content">
-    <div class="auth-form-card">
-      <div class="auth-form-card__mobile-brand" aria-hidden="true">
-        <span class="auth-form-card__mobile-dot"></span>
-        <span class="auth-form-card__mobile-name">CoreBank</span>
+    <div class="auth-form-card cb-page-enter">
+      <div class="auth-form-card__mobile-brand">
+        <span class="brand-panel__mark" aria-hidden="true">C</span>
+        <span class="brand-panel__name">CoreBank</span>
       </div>
 
       <header class="auth-form-card__header">
         <h1 class="auth-form-card__title">Sign in</h1>
-        <p class="auth-form-card__subtitle">Enter your corporate credentials to continue</p>
+        <p class="auth-form-card__subtitle">Access your CoreBank customer or operations portal</p>
       </header>
 
       @if (errorMessage()) {
         <div class="auth-error-banner" role="alert" aria-live="polite">
-          <mat-icon class="auth-error-banner__icon" aria-hidden="true">error_outline</mat-icon>
-          <span class="auth-error-banner__text">{{ errorMessage() }}</span>
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorMessage() }}</span>
         </div>
       }
 
       <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
-        <mat-form-field appearance="outline" class="auth-form__field">
-          <mat-label>Email Address</mat-label>
+        <div class="cb-field">
+          <label class="cb-label" for="login-email">Email Address <span class="required-indicator">*</span></label>
           <input
-            matInput
+            id="login-email"
             type="email"
+            class="cb-input"
+            [class.cb-input--invalid]="form.controls.email.touched && form.controls.email.invalid"
             formControlName="email"
             autocomplete="email"
-            placeholder="name@corebank.local"
-            required />
-          @if (form.controls.email.hasError('required')) {
-            <mat-error>Email address is required</mat-error>
-          } @else if (form.controls.email.hasError('email')) {
-            <mat-error>Enter a valid email address</mat-error>
+            placeholder="name@example.com" />
+          @if (form.controls.email.touched && form.controls.email.hasError('required')) {
+            <span class="cb-error-text">Email address is required</span>
+          } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
+            <span class="cb-error-text">Enter a valid email address</span>
           }
-        </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline" class="auth-form__field">
-          <mat-label>Password</mat-label>
-          <input
-            matInput
-            [type]="hidePassword() ? 'password' : 'text'"
-            formControlName="password"
-            autocomplete="current-password"
-            required />
-          <button
-            mat-icon-button
-            matSuffix
-            type="button"
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
-            [attr.aria-pressed]="!hidePassword()">
-            <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
-          </button>
-          @if (form.controls.password.hasError('required')) {
-            <mat-error>Password is required</mat-error>
-          } @else if (form.controls.password.hasError('minlength')) {
-            <mat-error>Password must be at least 8 characters</mat-error>
+        <div class="cb-field">
+          <label class="cb-label" for="login-password">Password <span class="required-indicator">*</span></label>
+          <div class="password-wrap">
+            <input
+              id="login-password"
+              [type]="hidePassword() ? 'password' : 'text'"
+              class="cb-input"
+              [class.cb-input--invalid]="form.controls.password.touched && form.controls.password.invalid"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Enter your password" />
+            <button
+              type="button"
+              class="cb-icon-btn"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+              [attr.aria-pressed]="!hidePassword()">
+              <mat-icon aria-hidden="true">{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+            </button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+            <span class="cb-error-text">Password is required</span>
+          } @else if (form.controls.password.touched && form.controls.password.hasError('minlength')) {
+            <span class="cb-error-text">Password must be at least 8 characters</span>
           }
-        </mat-form-field>
+        </div>
 
         <button
-          mat-flat-button
-          color="primary"
           type="submit"
-          class="auth-form__submit"
+          class="cb-btn cb-btn--primary auth-form__submit"
           [disabled]="isSubmitting()">
           @if (isSubmitting()) {
-            <mat-spinner diameter="18" class="auth-form__spinner"></mat-spinner>
-            <span>Signing in...</span>
+            <mat-spinner diameter="18" />
+            <span>Signing in…</span>
           } @else {
             <span>Sign In</span>
           }
@@ -104,8 +115,12 @@
 
       <footer class="auth-form-card__footer">
         <p class="auth-form-card__switch">
-          Don't have an account?
+          New to CoreBank?
           <a routerLink="/register" class="auth-form-card__link">Open an account</a>
+        </p>
+        <p class="auth-form-card__switch" style="margin-top: 6px;">
+          Need to verify your email?
+          <a routerLink="/verify-email" class="auth-form-card__link">Enter OTP code</a>
         </p>
       </footer>
     </div>

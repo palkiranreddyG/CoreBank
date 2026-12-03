@@ -6,17 +6,19 @@ import {
   OnInit,
   input,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MoneyComponent } from '../../../shared/components/money/money.component';
 import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
 import { LoadingSkeletonComponent } from '../../../shared/components/loading-skeleton/loading-skeleton.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { BalanceVisibilityService } from '../../../shared/services/balance-visibility.service';
+import { isCreditDirection } from '../../../shared/utils/money.utils';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AccountsService, Account, TransactionItem } from '../../../core/api';
 
@@ -25,10 +27,9 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
   standalone: true,
   imports: [
     CommonModule,
+    DatePipe,
     RouterLink,
-    MatButtonModule,
     MatIconModule,
-    MatTooltipModule,
     PageHeaderComponent,
     MoneyComponent,
     StatusChipComponent,
@@ -37,20 +38,16 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
     ErrorStateComponent,
   ],
   template: `
-    <div class="account-detail-page">
+    <div class="account-detail-page cb-page-enter">
       <nav class="breadcrumb-nav" aria-label="Breadcrumb">
-        <a mat-button routerLink="/app/accounts" class="back-btn">
-          <mat-icon>arrow_back</mat-icon>
+        <a routerLink="/app/accounts" class="cb-btn cb-btn--ghost cb-btn--sm">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
           <span>Back to Accounts</span>
         </a>
       </nav>
 
       @if (loading()) {
-        <div class="skeleton-container" aria-label="Loading account details">
-          <app-loading-skeleton type="card" [rows]="1" />
-          <div class="skeleton-gap"></div>
-          <app-loading-skeleton type="table" [rows]="3" />
-        </div>
+        <app-loading-skeleton type="card" [rows]="2" />
       } @else if (error()) {
         <app-error-state
           title="Account Details Unavailable"
@@ -63,87 +60,87 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
         <app-page-header
           eyebrow="Account Details"
           [title]="acc.type + ' Account'"
-          [subtitle]="'Account Number: ' + acc.accountNumber" />
+          [subtitle]="'Account Number: ' + acc.accountNumber">
+          <div actions class="detail-actions">
+            @if (acc.status === 'ACTIVE') {
+              <a routerLink="/app/payments" [queryParams]="{ fromAccountId: acc.id }" class="cb-btn cb-btn--primary">
+                <mat-icon aria-hidden="true">send</mat-icon>
+                <span>Send money</span>
+              </a>
+            }
+            <a routerLink="/app/statements" [queryParams]="{ accountId: acc.id }" class="cb-btn cb-btn--secondary">
+              <mat-icon aria-hidden="true">description</mat-icon>
+              <span>Statement</span>
+            </a>
+          </div>
+        </app-page-header>
 
-        <!-- Status Warning Banners for Frozen and Closed Accounts -->
         @if (acc.status === 'FROZEN') {
-          <div class="status-banner status-banner--frozen" role="alert">
-            <mat-icon class="status-banner__icon">lock</mat-icon>
-            <div class="status-banner__content">
+          <div class="cb-banner cb-banner--warning" role="alert">
+            <mat-icon aria-hidden="true">lock</mat-icon>
+            <div>
               <strong>Account is Frozen — Contact support</strong>
-              <p>Transactions and outgoing transfers are currently restricted on this account. Please contact customer support to unfreeze your account.</p>
+              <p>Outgoing transfers are restricted on this account while frozen.</p>
             </div>
           </div>
         } @else if (acc.status === 'CLOSED') {
-          <div class="status-banner status-banner--closed" role="status">
-            <mat-icon class="status-banner__icon">block</mat-icon>
-            <div class="status-banner__content">
+          <div class="cb-banner cb-banner--closed" role="status">
+            <mat-icon aria-hidden="true">block</mat-icon>
+            <div>
               <strong>Account is Closed — Read-only</strong>
-              <p>This account has been closed. Historical statements and transactions remain accessible in read-only mode, but no new transactions can occur.</p>
+              <p>Historical statements and ledger entries remain accessible in read-only mode.</p>
             </div>
           </div>
         }
 
-        <!-- Account Core Overview Card -->
-        <section class="account-card" aria-label="Account Overview">
-          <div class="account-card__header">
+        <section class="cb-card account-summary" aria-label="Account Overview">
+          <div class="account-summary__top">
             <div>
-              <span class="account-card__type-tag">{{ acc.type }} Account</span>
-              <div class="account-card__number-wrap">
-                <span class="account-card__full-number cb-tabular">{{ acc.accountNumber }}</span>
+              <span class="cb-eyebrow">{{ acc.type }} Account · {{ acc.currency }}</span>
+              <div class="account-summary__number-row">
+                <span class="account-summary__number cb-mono">{{ acc.accountNumber }}</span>
                 <button
-                  mat-icon-button
                   type="button"
+                  class="cb-icon-btn"
                   (click)="copyAccountNumber(acc.accountNumber)"
-                  matTooltip="Copy account number"
                   aria-label="Copy full account number">
-                  <mat-icon>content_copy</mat-icon>
+                  <mat-icon aria-hidden="true">content_copy</mat-icon>
                 </button>
               </div>
             </div>
-            <div class="account-card__status-col">
-              <app-status-chip [status]="acc.status" />
-              <span class="account-card__currency">{{ acc.currency }}</span>
-            </div>
+            <app-status-chip [status]="acc.status" />
           </div>
 
-          <div class="account-card__metrics">
-            <div class="metric-cell">
-              <span class="metric-label">Current Balance</span>
-              <div class="metric-value">
-                <app-money [amount]="acc.balance" size="large" />
+          <div class="account-summary__metrics">
+            <div>
+              <span class="cb-eyebrow">Current Balance</span>
+              <div style="margin-top:4px;">
+                <app-money [amount]="acc.balance" size="large" [masked]="visibility.hidden()" />
               </div>
             </div>
-
-            <div class="metric-cell">
-              <span class="metric-label">Account Created</span>
-              <span class="metric-text cb-tabular">{{ acc.createdAt | date:'mediumDate' }}</span>
+            <div>
+              <span class="cb-eyebrow">Opened</span>
+              <p class="metric-val">{{ acc.createdAt | date:'mediumDate' }}</p>
             </div>
-
-            <div class="metric-cell">
-              <span class="metric-label">Last Transaction</span>
-              <span class="metric-text cb-tabular">
-                {{ acc.lastTransactionAt ? (acc.lastTransactionAt | date:'medium') : 'No transactions yet' }}
-              </span>
+            <div>
+              <span class="cb-eyebrow">Last Activity</span>
+              <p class="metric-val">{{ acc.lastTransactionAt ? (acc.lastTransactionAt | date:'medium') : 'No transactions yet' }}</p>
             </div>
           </div>
         </section>
 
-        <!-- Mini-Statement Section -->
-        <section class="statement-card" aria-labelledby="mini-statement-title">
-          <div class="statement-card__header">
+        <section class="cb-card" aria-labelledby="mini-statement-title">
+          <div class="mini-head">
             <div>
-              <h2 id="mini-statement-title" class="statement-card__title">Recent Mini-Statement</h2>
-              <p class="statement-card__subtitle">Last 5 ledger-verified transactions for this account</p>
+              <h2 id="mini-statement-title" class="section-title">Recent Mini-Statement</h2>
+              <p class="cb-hint">Latest ledger-verified entries on this account</p>
             </div>
             <div class="statement-card__actions">
-              <a mat-stroked-button routerLink="/app/history" [queryParams]="{ accountId: acc.id }">
-                <mat-icon>history</mat-icon>
-                <span>Full History</span>
+              <a routerLink="/app/history" [queryParams]="{ accountId: acc.id }" class="cb-btn cb-btn--secondary cb-btn--sm">
+                Full History
               </a>
-              <a mat-stroked-button routerLink="/app/statements" [queryParams]="{ accountId: acc.id }">
-                <mat-icon>description</mat-icon>
-                <span>Statement</span>
+              <a routerLink="/app/statements" [queryParams]="{ accountId: acc.id }" class="cb-btn cb-btn--secondary cb-btn--sm">
+                Statement
               </a>
             </div>
           </div>
@@ -154,43 +151,32 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
               title="No transactions yet"
               description="No ledger activity has occurred on this account." />
           } @else {
-            <div class="transactions-table-wrap">
-              <table class="cb-table" aria-label="Mini statement transaction table">
+            <div class="cb-table-wrapper">
+              <table class="cb-table" aria-label="Mini statement table">
                 <thead>
                   <tr>
-                    <th scope="col">Date & Time</th>
+                    <th scope="col">Date &amp; Time</th>
                     <th scope="col">Reference</th>
                     <th scope="col">Description</th>
-                    <th scope="col" class="cb-tabular text-right">Amount</th>
-                    <th scope="col" class="cb-tabular text-right">Balance After</th>
+                    <th scope="col" class="cb-col-right">Amount</th>
+                    <th scope="col" class="cb-col-right">Balance After</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (tx of miniStatement(); track tx.transactionId) {
+                    @let credit = isCredit(tx.direction);
                     <tr>
-                      <td class="cb-tabular tx-date-cell">
-                        {{ tx.postedAt | date:'short' }}
+                      <td class="cb-tabular" style="white-space:nowrap;">{{ tx.postedAt | date:'short' }}</td>
+                      <td><code class="cb-mono">{{ tx.reference }}</code></td>
+                      <td>
+                        <span class="type-chip type-chip--{{ tx.type.toLowerCase() }}">{{ tx.type }}</span>
+                        <span style="margin-left:8px;">{{ tx.description || '—' }}</span>
                       </td>
-                      <td class="cb-tabular tx-ref-cell">
-                        <code>{{ tx.reference }}</code>
+                      <td class="cb-col-right cb-tabular" [class.cb-credit]="credit" [class.cb-debit]="!credit">
+                        {{ credit ? '+' : '−' }}<app-money [amount]="tx.amount" />
                       </td>
-                      <td class="tx-desc-cell">
-                        <span class="tx-type-tag">{{ tx.type }}</span>
-                        <span class="tx-desc-text">{{ tx.description || '—' }}</span>
-                      </td>
-                      <td class="text-right">
-                        <div
-                          class="tx-amount-badge"
-                          [class.tx-amount-badge--cr]="tx.direction === 'CR'"
-                          [class.tx-amount-badge--dr]="tx.direction === 'DR'"
-                          [attr.aria-label]="(tx.direction === 'CR' ? 'Credit: +' : 'Debit: -') + tx.amount">
-                          <span class="direction-badge" aria-hidden="true">{{ tx.direction }}</span>
-                          <span class="amount-sign">{{ tx.direction === 'CR' ? '+' : '−' }}</span>
-                          <app-money [amount]="tx.amount" />
-                        </div>
-                      </td>
-                      <td class="text-right cb-tabular">
-                        <app-money [amount]="tx.balanceAfter" />
+                      <td class="cb-col-right cb-tabular">
+                        <app-money [amount]="tx.balanceAfter" [masked]="visibility.hidden()" />
                       </td>
                     </tr>
                   }
@@ -204,36 +190,22 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
   `,
   styles: [`
     :host { display: block; }
-    .account-detail-page { max-width: 1040px; }
-    .breadcrumb-nav { margin-bottom: var(--cb-space-sm); }
-    .back-btn { color: var(--cb-ink-secondary); padding-left: 0; mat-icon { margin-right: 4px; } }
-    .skeleton-container { display: flex; flex-direction: column; gap: var(--cb-space-md); margin-top: var(--cb-space-md); }
-    .skeleton-gap { height: var(--cb-space-sm); }
-    .account-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-lg); box-shadow: var(--cb-shadow-1); margin-bottom: var(--cb-space-xl); }
-    .account-card__header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--cb-border); padding-bottom: var(--cb-space-md); margin-bottom: var(--cb-space-lg); flex-wrap: wrap; gap: var(--cb-space-sm); }
-    .account-card__type-tag { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; color: var(--cb-ink-secondary); display: block; margin-bottom: 4px; }
-    .account-card__number-wrap { display: flex; align-items: center; gap: var(--cb-space-xs); }
-    .account-card__full-number { font-size: 22px; font-weight: 600; letter-spacing: 0.05em; color: var(--cb-ink); }
-    .account-card__status-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-    .account-card__currency { font-size: 12px; color: var(--cb-slate); font-weight: 500; }
-    .account-card__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cb-space-lg); }
-    .metric-cell { display: flex; flex-direction: column; gap: 4px; }
-    .metric-label { font-size: 12px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.3px; }
-    .metric-value { margin-top: 4px; }
-    .metric-text { font-size: 15px; color: var(--cb-ink); font-weight: 480; }
-    .statement-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); box-shadow: var(--cb-shadow-1); padding: var(--cb-space-lg); }
-    .statement-card__header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--cb-space-md); flex-wrap: wrap; gap: var(--cb-space-sm); }
-    .statement-card__title { font-size: 18px; font-weight: 500; color: var(--cb-ink); margin: 0; }
-    .statement-card__subtitle { font-size: 13px; color: var(--cb-ink-secondary); margin: 2px 0 0 0; }
-    .statement-card__actions { display: flex; gap: var(--cb-space-xs); }
-    .transactions-table-wrap { overflow-x: auto; margin-top: var(--cb-space-sm); }
-    .text-right { text-align: right; }
-    .tx-date-cell { white-space: nowrap; color: var(--cb-slate); }
-    .tx-ref-cell code { font-size: 12px; background: var(--cb-lavender); padding: 2px 6px; border-radius: var(--cb-radius-xs); color: var(--cb-ink); }
-    .tx-desc-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .tx-type-tag { font-size: 10px; font-weight: 600; background: #f1f2f6; color: var(--cb-ink-secondary); padding: 2px 6px; border-radius: var(--cb-radius-xs); text-transform: uppercase; }
-    .tx-desc-text { color: var(--cb-ink); }
-    @media (max-width: 600px) { .account-card__metrics { grid-template-columns: 1fr; gap: var(--cb-space-md); } .statement-card__header { flex-direction: column; align-items: stretch; } .statement-card__actions { margin-top: var(--cb-space-xs); } }
+    .breadcrumb-nav { margin-bottom: 10px; }
+    .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .account-summary { margin-bottom: var(--cb-space-xl); }
+    .account-summary__top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      padding-bottom: var(--cb-space-md); border-bottom: 1px solid var(--cb-border); margin-bottom: var(--cb-space-md);
+    }
+    .account-summary__number-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+    .account-summary__number { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; }
+    .account-summary__metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cb-space-lg);
+    }
+    .metric-val { font-size: 14.5px; font-weight: 500; margin-top: 6px; }
+    .mini-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: var(--cb-space-md); flex-wrap: wrap; }
+    .statement-card__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -241,13 +213,17 @@ export class AccountDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly accountsService = inject(AccountsService);
   private readonly notificationService = inject(NotificationService);
+  readonly visibility = inject(BalanceVisibilityService);
 
   readonly idInput = input<string | undefined>(undefined, { alias: 'id' });
-
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
   readonly account = signal<Account | null>(null);
   readonly miniStatement = signal<TransactionItem[]>([]);
+
+  isCredit(direction: string): boolean {
+    return isCreditDirection(direction);
+  }
 
   ngOnInit(): void {
     this.loadAccountDetails();
@@ -258,7 +234,7 @@ export class AccountDetailComponent implements OnInit {
     const accountId = Number(rawId);
 
     if (!rawId || isNaN(accountId)) {
-      this.error.set('Invalid account identifier specified.');
+      this.error.set('Invalid account identifier.');
       this.loading.set(false);
       return;
     }
@@ -266,36 +242,25 @@ export class AccountDetailComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    this.accountsService.getAccountById(accountId).subscribe({
-      next: (account) => {
+    forkJoin({
+      account: this.accountsService.getAccountById(accountId),
+      mini: (this.accountsService.getMiniStatement(accountId) ?? of([])).pipe(catchError(() => of([] as TransactionItem[]))),
+    }).subscribe({
+      next: ({ account, mini }) => {
         this.account.set(account);
-        this.fetchMiniStatement(accountId);
+        this.miniStatement.set(mini);
+        this.loading.set(false);
       },
-      error: (err) => {
-        this.error.set(err.error?.message || err.message || 'Failed to load account details.');
+      error: err => {
+        this.error.set(err.error?.message || err.message || 'Unable to load account details.');
         this.loading.set(false);
       },
     });
   }
 
-  private fetchMiniStatement(accountId: number): void {
-    this.accountsService.getMiniStatement(accountId).subscribe({
-      next: (items) => {
-        this.miniStatement.set(items);
-        this.loading.set(false);
-      },
-      error: () => {
-        // Mini-statement failure should not block viewing the account details
-        this.miniStatement.set([]);
-        this.loading.set(false);
-      },
+  copyAccountNumber(accNum: string): void {
+    navigator.clipboard?.writeText(accNum).then(() => {
+      this.notificationService.success('Account number copied to clipboard.');
     });
-  }
-
-  copyAccountNumber(num: string): void {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(num);
-      this.notificationService.info('Account number copied to clipboard');
-    }
   }
 }

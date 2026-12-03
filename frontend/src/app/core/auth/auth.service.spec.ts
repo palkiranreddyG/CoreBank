@@ -108,4 +108,15 @@ describe('AuthService', () => {
     expect(service.currentUser()).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
   });
+
+  it('never writes access or refresh tokens to localStorage or sessionStorage', () => {
+    localStorage.clear();
+    sessionStorage.clear();
+
+    service.login({ email: 'alice@demo.corebank.local', password: 'password' }).subscribe();
+    httpTesting.expectOne('/api/v1/auth/login').flush(mockAuthResponse);
+
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
 });

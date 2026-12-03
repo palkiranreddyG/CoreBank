@@ -6,881 +6,901 @@ import {
   computed,
   OnInit,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import {
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { CommonModule, DatePipe } from '@angular/common';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MoneyComponent } from '../../../shared/components/money/money.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSkeletonComponent } from '../../../shared/components/loading-skeleton/loading-skeleton.component';
+import { StepperComponent, StepItem } from '../../../shared/components/stepper/stepper.component';
+import { MpinInputComponent } from '../../../shared/components/mpin-input/mpin-input.component';
 import { MaskedAccountPipe } from '../../../shared/pipes/masked-account.pipe';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   AccountsService,
   PaymentsService,
+  BeneficiariesService,
+  CustomersService,
+  SecurityService,
+  NotificationsApiService,
   Account,
-  PaymentResult,
+  Beneficiary,
+  VerifyRecipientResponse,
+  TransferResponse,
+  PrepareBeneficiaryTransferResponse,
 } from '../../../core/api';
 import { IdempotencyService } from '../../../core/services/idempotency.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NotificationService, ApiError } from '../../../core';
 import { validateLuhn } from '../../../shared/utils/luhn.validator';
-import {
-  validatePaymentAmount,
-  parseToPaise,
-} from '../../../shared/utils/money.utils';
+import { validatePaymentAmount, parseToPaise } from '../../../shared/utils/money.utils';
 
-export type PaymentTab = 'DEPOSIT' | 'WITHDRAW' | 'TRANSFER';
+export type TransferResultState = 'NONE' | 'PROCESSING' | 'SUCCESS' | 'REJECTED' | 'FAILED' | 'UNKNOWN';
 
 @Component({
   selector: 'app-customer-payments',
   standalone: true,
   imports: [
     CommonModule,
+    DatePipe,
     ReactiveFormsModule,
     RouterLink,
-    MatButtonModule,
     MatIconModule,
-    MatDialogModule,
     MatProgressSpinnerModule,
     PageHeaderComponent,
     MoneyComponent,
     EmptyStateComponent,
     LoadingSkeletonComponent,
+    StepperComponent,
+    MpinInputComponent,
     MaskedAccountPipe,
     MoneyPipe,
   ],
   template: `
-    <div class="payments-page">
+    <div class="payments-page cb-page-enter">
       <app-page-header
-        eyebrow="Customer Portal"
-        title="Payments & Transfers"
-        subtitle="Deposit liquidity, withdraw funds, and execute account transfers" />
+        eyebrow="Transfers"
+        title="Send Money"
+        subtitle="Verify recipient identity, review transfer limits, and authorize with your 6-digit MPIN" />
 
-      @if (loadingAccounts()) {
-        <div class="skeleton-wrap" aria-label="Loading accounts">
-          <app-loading-skeleton type="card" [rows]="2" />
+      @if (loading()) {
+        <app-loading-skeleton type="card" [rows]="2" />
+      } @else if (!isKycApproved()) {
+        <div class="cb-banner cb-banner--warning" role="alert">
+          <mat-icon aria-hidden="true">lock</mat-icon>
+          <div>
+            <strong>Transfers Locked Until KYC Approval</strong>
+            <p>Complete your onboarding and simulated KYC verification before initiating transfers.</p>
+            <a routerLink="/app/dashboard" class="cb-btn cb-btn--primary cb-btn--sm" style="margin-top: 10px;">
+              Go to Onboarding Tracker
+            </a>
+          </div>
+        </div>
+      } @else if (mpinSet() === false) {
+        <div class="cb-banner cb-banner--warning" role="alert">
+          <mat-icon aria-hidden="true">pin</mat-icon>
+          <div>
+            <strong>Transaction MPIN Required</strong>
+            <p>Set your 6-digit transaction MPIN before sending money.</p>
+            <a routerLink="/app/security" class="cb-btn cb-btn--primary cb-btn--sm" style="margin-top: 10px;">
+              Set 6-Digit MPIN
+            </a>
+          </div>
         </div>
       } @else if (activeAccounts().length === 0) {
         <app-empty-state
           icon="account_balance"
           title="No Active Accounts Available"
-          description="You do not have any active bank accounts eligible for deposits, withdrawals, or transfers."
+          description="You need an active Savings or Current account to initiate a transfer."
           actionLabel="View Accounts"
           [routerLink]="['/app/accounts']" />
-      } @else if (successResult()) {
-        <!-- Success Receipt View -->
-        <section
-          class="success-card"
-          role="status"
-          aria-live="polite"
-          aria-label="Payment successful receipt">
-          <div class="success-card__badge" aria-hidden="true">
-            <mat-icon>check_circle</mat-icon>
-          </div>
-          <h2 class="success-card__title">Transaction Completed</h2>
-          <p class="success-card__subtitle">
-            Your {{ activeTabLabel().toLowerCase() }} has been verified and posted to the ledger.
-          </p>
-
-          <div class="receipt-grid">
-            <div class="receipt-row">
-              <span class="receipt-label">Reference</span>
-              <span class="receipt-value cb-tabular">
-                <code>{{ successResult()!.reference }}</code>
-              </span>
-            </div>
-
-            <div class="receipt-row">
-              <span class="receipt-label">Amount</span>
-              <span class="receipt-value receipt-value--highlight">
-                <app-money [amount]="successResult()!.amount" size="large" />
-              </span>
-            </div>
-
-            <div class="receipt-row">
-              <span class="receipt-label">Updated Balance</span>
-              <span class="receipt-value">
-                <app-money [amount]="successResult()!.balanceAfter" />
-              </span>
-            </div>
-
-            <div class="receipt-row">
-              <span class="receipt-label">Timestamp</span>
-              <span class="receipt-value cb-tabular">
-                {{ successResult()!.createdAt | date:'medium' }}
-              </span>
-            </div>
-          </div>
-
-          <div class="success-card__actions">
-            <button
-              mat-flat-button
-              color="primary"
-              (click)="resetFormForAnother()"
-              class="receipt-btn">
-              <mat-icon>add</mat-icon>
-              <span>Make Another</span>
-            </button>
-
-            <a
-              mat-stroked-button
-              routerLink="/app/history"
-              class="receipt-btn">
-              <mat-icon>history</mat-icon>
-              <span>View History</span>
-            </a>
-          </div>
-        </section>
       } @else {
-        <!-- Main Payment Card & Form -->
-        <div class="payment-card">
-          <!-- Segmented Tab Navigation -->
-          <nav
-            class="tab-nav"
-            role="tablist"
-            aria-label="Payment transaction types">
-            <button
-              type="button"
-              role="tab"
-              [attr.aria-selected]="activeTab() === 'DEPOSIT'"
-              [class.tab-btn--active]="activeTab() === 'DEPOSIT'"
-              class="tab-btn"
-              (click)="switchTab('DEPOSIT')">
-              <mat-icon>south_west</mat-icon>
-              <span>Deposit</span>
-            </button>
+        <div class="transfer-shell">
+          <app-stepper [steps]="steps" [activeIndex]="stepIndex()" class="no-print" />
 
-            <button
-              type="button"
-              role="tab"
-              [attr.aria-selected]="activeTab() === 'WITHDRAW'"
-              [class.tab-btn--active]="activeTab() === 'WITHDRAW'"
-              class="tab-btn"
-              (click)="switchTab('WITHDRAW')">
-              <mat-icon>north_east</mat-icon>
-              <span>Withdraw</span>
-            </button>
+          <!-- STEP 0: Recipient Verification -->
+          @if (stepIndex() === 0) {
+            <section class="cb-card step-card cb-page-enter" aria-label="Step 1: Verify recipient">
+              <h2 class="step-card__title">Choose or Verify Recipient</h2>
+              <p class="cb-hint">Enter a 12-digit CoreBank account number or select a saved beneficiary.</p>
 
-            <button
-              type="button"
-              role="tab"
-              [attr.aria-selected]="activeTab() === 'TRANSFER'"
-              [class.tab-btn--active]="activeTab() === 'TRANSFER'"
-              class="tab-btn"
-              (click)="switchTab('TRANSFER')">
-              <mat-icon>swap_horiz</mat-icon>
-              <span>Transfer</span>
-            </button>
-          </nav>
-
-          <!-- Error Alert Banner -->
-          @if (errorMessage()) {
-            <div
-              class="status-banner status-banner--error"
-              role="alert"
-              aria-live="assertive">
-              <mat-icon class="status-banner__icon">error_outline</mat-icon>
-              <div class="status-banner__content">
-                <strong>Transaction Failed</strong>
-                <p>{{ errorMessage() }}</p>
-                @if (canRetry()) {
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    class="retry-btn"
-                    (click)="submitPayment(true)">
-                    <mat-icon>refresh</mat-icon>
-                    <span>Try Again</span>
-                  </button>
-                }
-              </div>
-            </div>
-          }
-
-          <form [formGroup]="form" (ngSubmit)="onFormSubmit()" novalidate>
-            <!-- Source Account Selector -->
-            <div class="form-group">
-              <label for="sourceAccount" class="form-label">
-                Source Account <span class="required-indicator" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="sourceAccount"
-                formControlName="sourceAccountId"
-                class="form-select cb-tabular"
-                aria-describedby="sourceAccountHelp">
-                @for (acc of activeAccounts(); track acc.id) {
-                  <option [value]="acc.id">
-                    {{ acc.type }} · {{ acc.accountNumber | maskedAccount:true }} — Balance: {{ acc.balance | money }}
-                  </option>
-                }
-              </select>
-              <span id="sourceAccountHelp" class="form-hint">
-                Only active bank accounts are eligible for debit or credit operations.
-              </span>
-            </div>
-
-            <!-- Destination Account (Transfer Tab Only) -->
-            @if (activeTab() === 'TRANSFER') {
-              <div class="form-group">
-                <label for="destinationAccount" class="form-label">
-                  Destination Account Number (12 Digits) <span class="required-indicator" aria-hidden="true">*</span>
-                </label>
-                <input
-                  id="destinationAccount"
-                  type="text"
-                  inputmode="numeric"
-                  formControlName="toAccountNumber"
-                  class="form-input cb-tabular"
-                  placeholder="e.g. 100000000023"
-                  maxlength="12"
-                  autocomplete="off"
-                  [class.form-input--invalid]="form.controls.toAccountNumber.touched && form.controls.toAccountNumber.invalid"
-                  aria-describedby="destAccountError" />
-
-                @if (form.controls.toAccountNumber.touched && form.controls.toAccountNumber.errors) {
-                  <span id="destAccountError" class="field-error" role="alert">
-                    @if (form.controls.toAccountNumber.errors['required']) {
-                      Destination account number is required.
-                    } @else if (form.controls.toAccountNumber.errors['pattern']) {
-                      Must be exactly 12 numeric digits.
-                    } @else if (form.controls.toAccountNumber.errors['luhn']) {
-                      Invalid account checksum. Please check the 12-digit number.
-                    } @else if (form.controls.toAccountNumber.errors['sameAccount']) {
-                      Destination account cannot be identical to source account.
+              @if (beneficiaries().length > 0) {
+                <div class="saved-bens">
+                  <span class="cb-eyebrow">Saved Beneficiaries</span>
+                  <div class="saved-bens__grid">
+                    @for (b of beneficiaries(); track b.id) {
+                      <button
+                        type="button"
+                        class="ben-pill"
+                        [disabled]="verifying()"
+                        (click)="selectBeneficiary(b)">
+                        <strong>{{ b.nickname }}</strong>
+                        <span class="cb-mono">{{ b.maskedAccountNumber }}</span>
+                      </button>
                     }
-                  </span>
-                }
-                <span class="form-hint">
-                  Beneficiary details are verified directly on the CoreBank ledger.
-                </span>
-              </div>
-            }
-
-            <!-- Amount Input -->
-            <div class="form-group">
-              <label for="amountInput" class="form-label">
-                Amount (INR) <span class="required-indicator" aria-hidden="true">*</span>
-              </label>
-              <div class="input-prefix-wrap">
-                <span class="currency-symbol" aria-hidden="true">₹</span>
-                <input
-                  id="amountInput"
-                  type="text"
-                  inputmode="decimal"
-                  formControlName="amount"
-                  class="form-input form-input--currency cb-tabular"
-                  placeholder="0.00"
-                  autocomplete="off"
-                  [class.form-input--invalid]="form.controls.amount.touched && form.controls.amount.invalid"
-                  aria-describedby="amountHelp amountError" />
-              </div>
-
-              @if (form.controls.amount.touched && form.controls.amount.errors) {
-                <span id="amountError" class="field-error" role="alert">
-                  {{ form.controls.amount.errors['amountMessage'] || 'Please enter a valid amount' }}
-                </span>
+                  </div>
+                </div>
               }
 
-              <span id="amountHelp" class="form-hint cb-tabular">
-                Maximum allowed per transaction: ₹2,00,000.00. Use up to 2 decimal places.
-              </span>
-            </div>
+              <form [formGroup]="recipientForm" (ngSubmit)="verifyRecipient()" class="step-form" novalidate>
+                <div class="cb-field">
+                  <label class="cb-label" for="dest-acc">Recipient Account Number (12 Digits) <span class="required-indicator">*</span></label>
+                  <div class="verify-row">
+                    <input
+                      id="dest-acc"
+                      type="text"
+                      inputmode="numeric"
+                      maxlength="12"
+                      class="cb-input cb-mono"
+                      [class.cb-input--invalid]="recipientForm.controls.toAccountNumber.touched && recipientForm.controls.toAccountNumber.invalid"
+                      formControlName="toAccountNumber"
+                      placeholder="100000000024" />
+                    <button
+                      type="submit"
+                      class="cb-btn cb-btn--primary"
+                      [disabled]="verifying()">
+                      @if (verifying()) {
+                        <mat-spinner diameter="16" />
+                        <span>Verifying…</span>
+                      } @else {
+                        <span>Verify Recipient</span>
+                      }
+                    </button>
+                  </div>
+                  @if (recipientForm.controls.toAccountNumber.touched && recipientForm.controls.toAccountNumber.errors) {
+                    <span class="cb-error-text">
+                      {{ recipientForm.controls.toAccountNumber.hasError('luhn')
+                        ? 'Invalid 12-digit account check digit.'
+                        : 'Enter a valid 12-digit account number.' }}
+                    </span>
+                  }
+                </div>
+              </form>
 
-            <!-- Description Input (Optional) -->
-            <div class="form-group">
-              <label for="descriptionInput" class="form-label">
-                Description / Memo <span class="optional-tag">(Optional)</span>
-              </label>
-              <input
-                id="descriptionInput"
-                type="text"
-                formControlName="description"
-                class="form-input"
-                placeholder="e.g. Utility bill payment or savings allocation"
-                maxlength="200"
-                aria-describedby="descCounter" />
-              <div class="input-footer">
-                <span class="form-hint">Recorded in double-entry statement journal.</span>
-                <span id="descCounter" class="char-counter cb-tabular">
-                  {{ form.controls.description.value.length }}/200
-                </span>
+              @if (verifyError()) {
+                <div class="cb-banner cb-banner--error" role="alert" aria-live="assertive">
+                  <mat-icon aria-hidden="true">person_off</mat-icon>
+                  <div>
+                    <strong>{{ verifyRateLimited() ? 'Too Many Verification Attempts' : 'Recipient Unavailable' }}</strong>
+                    <p>{{ verifyError() }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (verifiedRecipient(); as rec) {
+                <div class="verified-box" role="status" aria-live="polite">
+                  <div class="verified-box__head">
+                    <div class="verified-box__badge">
+                      <mat-icon aria-hidden="true">verified_user</mat-icon>
+                      <div>
+                        <span class="cb-eyebrow">Verified Recipient</span>
+                        <h3 class="verified-box__name">{{ rec.registeredName }}</h3>
+                        <span class="cb-mono cb-hint">{{ rec.maskedAccountNumber }}</span>
+                      </div>
+                    </div>
+                    <span class="token-chip">Verified · 5 min window</span>
+                  </div>
+
+                  <div class="save-ben-row">
+                    @if (!showSaveBen()) {
+                      <button type="button" class="cb-btn cb-btn--ghost cb-btn--sm" (click)="showSaveBen.set(true)">
+                        <mat-icon aria-hidden="true">bookmark_add</mat-icon>
+                        <span>Save as beneficiary</span>
+                      </button>
+                    } @else {
+                      <div class="save-ben-form">
+                        <input
+                          type="text"
+                          class="cb-input"
+                          [value]="benNickname()"
+                          (input)="benNickname.set($any($event.target).value)"
+                          placeholder="Nickname (e.g. Mom, Rent)"
+                          maxlength="60"
+                          aria-label="Beneficiary nickname" />
+                        <button type="button" class="cb-btn cb-btn--secondary cb-btn--sm" [disabled]="savingBen()" (click)="saveVerifiedBeneficiary()">
+                          {{ savingBen() ? 'Saving…' : 'Save' }}
+                        </button>
+                      </div>
+                    }
+                  </div>
+
+                  <div class="step-actions">
+                    <button type="button" class="cb-btn cb-btn--primary" (click)="goToAmount()">
+                      <span>Continue to Amount</span>
+                      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
+          }
+
+          <!-- STEP 1: Amount & Source Account -->
+          @if (stepIndex() === 1) {
+            <section class="cb-card step-card cb-page-enter" aria-label="Step 2: Amount and source account">
+              <div class="recipient-summary-pill">
+                <mat-icon aria-hidden="true">verified_user</mat-icon>
+                <span>Sending to <strong>{{ verifiedRecipient()?.registeredName }}</strong> ({{ verifiedRecipient()?.maskedAccountNumber }})</span>
               </div>
-            </div>
 
-            <!-- Submit Button & Action Bar -->
-            <div class="action-bar">
-              <button
-                mat-flat-button
-                color="primary"
-                type="submit"
-                class="submit-btn"
-                [disabled]="form.invalid || submitting()">
-                @if (submitting()) {
-                  <span class="btn-content">
-                    <mat-spinner diameter="18" aria-label="Processing transaction..." />
-                    <span>Processing…</span>
+              <form [formGroup]="amountForm" (ngSubmit)="goToReview()" class="step-form" novalidate>
+                <div class="cb-field">
+                  <label class="cb-label" for="from-acc">From Account <span class="required-indicator">*</span></label>
+                  <select id="from-acc" class="cb-select" formControlName="fromAccountId">
+                    @for (acc of activeAccounts(); track acc.id) {
+                      <option [value]="acc.id">
+                        {{ acc.type }} ({{ acc.accountNumber | maskedAccount:false }}) — {{ acc.balance | money }}
+                      </option>
+                    }
+                  </select>
+                </div>
+
+                <div class="cb-field">
+                  <label class="cb-label" for="tx-amount">Amount (INR) <span class="required-indicator">*</span></label>
+                  <div class="amount-input-wrap">
+                    <span class="amount-prefix">₹</span>
+                    <input
+                      id="tx-amount"
+                      type="text"
+                      inputmode="decimal"
+                      class="cb-input cb-tabular amount-input"
+                      [class.cb-input--invalid]="amountForm.controls.amount.touched && !!amountError()"
+                      formControlName="amount"
+                      placeholder="0.00" />
+                  </div>
+                  @if (amountForm.controls.amount.touched && amountError()) {
+                    <span class="cb-error-text">{{ amountError() }}</span>
+                  } @else {
+                    <span class="cb-hint">
+                      Per-transaction max: ₹2,00,000.00 · Daily transfer limit: ₹1,00,000.00 · Available: {{ selectedSourceAccount().balance | money }}
+                    </span>
+                  }
+                </div>
+
+                <div class="cb-field">
+                  <label class="cb-label" for="tx-desc">Description / Memo (Optional)</label>
+                  <input
+                    id="tx-desc"
+                    type="text"
+                    class="cb-input"
+                    formControlName="description"
+                    maxlength="200"
+                    placeholder="e.g. Monthly rent share" />
+                </div>
+
+                <div class="step-actions step-actions--split">
+                  <button type="button" class="cb-btn cb-btn--secondary" (click)="stepIndex.set(0)">
+                    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                    <span>Change Recipient</span>
+                  </button>
+                  <button type="submit" class="cb-btn cb-btn--primary">
+                    <span>Review Transfer</span>
+                    <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                  </button>
+                </div>
+              </form>
+            </section>
+          }
+
+          <!-- STEP 2: Review -->
+          @if (stepIndex() === 2) {
+            <section class="cb-card step-card cb-page-enter" aria-label="Step 3: Review transfer">
+              <h2 class="step-card__title">Review Transfer Details</h2>
+              <p class="cb-hint">Confirm every detail before entering your 6-digit transaction MPIN.</p>
+
+              <div class="receipt-grid" style="margin: 16px 0;">
+                <div class="receipt-row">
+                  <span class="receipt-label">From Account</span>
+                  <span class="receipt-value">
+                    {{ selectedSourceAccount().type }} ({{ selectedSourceAccount().accountNumber | maskedAccount:false }})
                   </span>
-                } @else {
-                  <span class="btn-content">
-                    <span>Continue to Confirm</span>
-                    <mat-icon>arrow_forward</mat-icon>
+                </div>
+                <div class="receipt-row">
+                  <span class="receipt-label">Recipient</span>
+                  <span class="receipt-value">
+                    <strong>{{ verifiedRecipient()?.registeredName }}</strong>
+                    ({{ verifiedRecipient()?.maskedAccountNumber }})
                   </span>
+                </div>
+                <div class="receipt-row">
+                  <span class="receipt-label">Amount</span>
+                  <span class="receipt-value cb-tabular" style="font-size: 18px; font-weight: 600; color: var(--cb-primary);">
+                    <app-money [amount]="parsedAmount()" size="large" />
+                  </span>
+                </div>
+                <div class="receipt-row">
+                  <span class="receipt-label">Memo</span>
+                  <span class="receipt-value">{{ amountForm.controls.description.value.trim() || '—' }}</span>
+                </div>
+                <div class="receipt-row">
+                  <span class="receipt-label">Estimated Balance After</span>
+                  <span class="receipt-value cb-tabular">
+                    {{ ((selectedSourceAccount().balance || 0) - parsedAmount()) | money }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="step-actions step-actions--split">
+                <button type="button" class="cb-btn cb-btn--secondary" (click)="stepIndex.set(1)">
+                  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                  <span>Edit Amount</span>
+                </button>
+                <button type="button" class="cb-btn cb-btn--primary" (click)="enterMpinStep()">
+                  <span>Proceed to MPIN</span>
+                  <mat-icon aria-hidden="true">lock</mat-icon>
+                </button>
+              </div>
+            </section>
+          }
+
+          <!-- STEP 3: MPIN Entry -->
+          @if (stepIndex() === 3) {
+            <section class="cb-card step-card cb-page-enter" aria-label="Step 4: Enter MPIN">
+              <h2 class="step-card__title">Authorize with MPIN</h2>
+              <p class="cb-hint">
+                Sending <strong>{{ parsedAmount() | money }}</strong> to
+                <strong>{{ verifiedRecipient()?.registeredName }}</strong> ({{ verifiedRecipient()?.maskedAccountNumber }}).
+              </p>
+
+              <form [formGroup]="mpinForm" (ngSubmit)="submitTransfer()" class="step-form" novalidate style="margin-top: 16px;">
+                <app-mpin-input
+                  inputId="transfer-mpin"
+                  label="Enter 6-Digit Transaction MPIN"
+                  hint="5 consecutive failed attempts lock MPIN transfers for 30 minutes."
+                  formControlName="mpin"
+                  [error]="mpinFieldError()" />
+
+                <div class="step-actions step-actions--split">
+                  <button type="button" class="cb-btn cb-btn--secondary" [disabled]="submitting()" (click)="stepIndex.set(2)">
+                    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                    <span>Back to Review</span>
+                  </button>
+                  <button type="submit" class="cb-btn cb-btn--primary" [disabled]="submitting()">
+                    <mat-icon aria-hidden="true">send</mat-icon>
+                    <span>Confirm &amp; Send</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+          }
+
+          <!-- STEP 4: Processing & Result States -->
+          @if (stepIndex() === 4) {
+            @if (resultState() === 'PROCESSING') {
+              <section class="cb-card result-card cb-page-enter" role="status" aria-live="polite">
+                <div class="processing-ring" aria-hidden="true">
+                  <mat-spinner diameter="42" />
+                </div>
+                <h2 class="result-card__title">Posting Transfer…</h2>
+                <p class="cb-hint">Acquiring ledger locks and verifying idempotency key. Do not refresh.</p>
+              </section>
+            }
+
+            @if (resultState() === 'SUCCESS' && transferResult(); as res) {
+              <section class="cb-card result-card result-card--success cb-page-enter" role="status" aria-live="polite">
+                <div class="result-badge result-badge--success" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" class="check-svg">
+                    <path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <p class="cb-eyebrow">Transfer Completed</p>
+                <h2 class="result-card__title">
+                  <app-money [amount]="res.amount" size="hero" />
+                </h2>
+                <p class="result-card__sub">
+                  Sent to <strong>{{ verifiedRecipient()?.registeredName }}</strong> ({{ res.toMaskedAccount }})
+                </p>
+
+                <div class="receipt-grid" style="max-width: 480px; margin: 16px auto;">
+                  <div class="receipt-row">
+                    <span class="receipt-label">Transaction Reference</span>
+                    <span class="receipt-value"><code>{{ res.reference }}</code></span>
+                  </div>
+                  <div class="receipt-row">
+                    <span class="receipt-label">Recipient</span>
+                    <span class="receipt-value">{{ verifiedRecipient()?.registeredName }} ({{ res.toMaskedAccount }})</span>
+                  </div>
+                  <div class="receipt-row">
+                    <span class="receipt-label">Amount</span>
+                    <span class="receipt-value cb-tabular">{{ res.amount | money }}</span>
+                  </div>
+                  <div class="receipt-row">
+                    <span class="receipt-label">New Balance</span>
+                    <span class="receipt-value cb-tabular">{{ res.balanceAfter | money }}</span>
+                  </div>
+                  <div class="receipt-row">
+                    <span class="receipt-label">Timestamp</span>
+                    <span class="receipt-value cb-tabular">{{ res.createdAt | date:'medium' }}</span>
+                  </div>
+                </div>
+
+                <div class="result-actions no-print">
+                  <button type="button" class="cb-btn cb-btn--primary" (click)="printReceipt()">
+                    <mat-icon aria-hidden="true">print</mat-icon>
+                    <span>Print / Save PDF</span>
+                  </button>
+                  <button type="button" class="cb-btn cb-btn--secondary" (click)="copyReference(res.reference)">
+                    <mat-icon aria-hidden="true">content_copy</mat-icon>
+                    <span>Copy Reference</span>
+                  </button>
+                  <button type="button" class="cb-btn cb-btn--subtle" (click)="resetTransfer()">
+                    <span>Send Another</span>
+                  </button>
+                  <a routerLink="/app/dashboard" class="cb-btn cb-btn--ghost">Dashboard</a>
+                </div>
+              </section>
+            }
+
+            @if (resultState() === 'REJECTED') {
+              <section class="cb-card result-card result-card--rejected cb-page-enter" role="alert" aria-live="assertive">
+                <div class="result-badge result-badge--warning" aria-hidden="true">
+                  <mat-icon>gpp_maybe</mat-icon>
+                </div>
+                <p class="cb-eyebrow">{{ resultCode() || 'Transfer Declined' }}</p>
+                <h2 class="result-card__title">Transfer Not Completed</h2>
+                <p class="result-card__sub">{{ resultMessage() }}</p>
+                <div class="result-actions">
+                  @if (canRetryMpin()) {
+                    <button type="button" class="cb-btn cb-btn--primary" (click)="retryMpin()">
+                      Re-enter MPIN
+                    </button>
+                  }
+                  <button type="button" class="cb-btn cb-btn--secondary" (click)="stepIndex.set(1)">
+                    Adjust Amount
+                  </button>
+                  <button type="button" class="cb-btn cb-btn--ghost" (click)="resetTransfer()">
+                    Start Over
+                  </button>
+                </div>
+              </section>
+            }
+
+            @if (resultState() === 'FAILED') {
+              <section class="cb-card result-card result-card--failed cb-page-enter" role="alert" aria-live="assertive">
+                <div class="result-badge result-badge--error" aria-hidden="true">
+                  <mat-icon>error_outline</mat-icon>
+                </div>
+                <p class="cb-eyebrow">Transfer Failed</p>
+                <h2 class="result-card__title">Unable to Process Transfer</h2>
+                <p class="result-card__sub">{{ resultMessage() }}</p>
+                @if (resultCorrelationId()) {
+                  <p class="cb-hint cb-mono">Correlation ID: {{ resultCorrelationId() }}</p>
                 }
-              </button>
-            </div>
-          </form>
+                <div class="result-actions">
+                  <button type="button" class="cb-btn cb-btn--primary" (click)="resetTransfer()">New Transfer</button>
+                  <a routerLink="/app/history" class="cb-btn cb-btn--secondary">Check History</a>
+                </div>
+              </section>
+            }
+
+            @if (resultState() === 'UNKNOWN') {
+              <section class="cb-card result-card result-card--unknown cb-page-enter" role="alert" aria-live="assertive">
+                <div class="result-badge result-badge--warning" aria-hidden="true">
+                  <mat-icon>sync_problem</mat-icon>
+                </div>
+                <p class="cb-eyebrow">Status Unknown</p>
+                <h2 class="result-card__title">Check History Before Retrying</h2>
+                <p class="result-card__sub">{{ resultMessage() }}</p>
+                <p class="cb-hint cb-mono">Retained Idempotency-Key: {{ activeIdempotencyKey() }}</p>
+                <div class="result-actions">
+                  <a routerLink="/app/history" class="cb-btn cb-btn--primary">Check History</a>
+                  <button type="button" class="cb-btn cb-btn--secondary" (click)="retrySameKey()">
+                    Retry Safely (Same Key)
+                  </button>
+                </div>
+              </section>
+            }
+          }
         </div>
       }
     </div>
   `,
   styles: [`
-    :host {
-      display: block;
+    :host { display: block; }
+    .transfer-shell { max-width: 720px; display: flex; flex-direction: column; gap: var(--cb-space-lg); }
+    .step-card__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .step-form { display: flex; flex-direction: column; gap: var(--cb-space-md); margin-top: var(--cb-space-md); }
+    .saved-bens { margin-top: var(--cb-space-md); padding: 12px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-sm); }
+    .saved-bens__grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .ben-pill {
+      display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      min-height: 44px; padding: 6px 12px; border-radius: var(--cb-radius-sm);
+      border: 1px solid var(--cb-border-strong); background: var(--cb-surface); cursor: pointer;
+      font-size: 13px; color: var(--cb-ink);
+      &:hover { border-color: var(--cb-primary); }
     }
-
-    .payments-page {
-      max-width: 680px;
+    .verify-row { display: flex; gap: 8px; flex-wrap: wrap; input { flex: 1 1 220px; } }
+    .verified-box {
+      margin-top: var(--cb-space-md); padding: var(--cb-space-md);
+      background: var(--cb-success-bg); border: 1px solid rgba(19, 111, 70, 0.25); border-radius: var(--cb-radius-sm);
+      &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+      &__badge { display: flex; align-items: flex-start; gap: 10px; mat-icon { color: var(--cb-success); } }
+      &__name { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; }
     }
-
-    .skeleton-wrap {
-      margin-top: var(--cb-space-md);
+    .token-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: var(--cb-radius-full); background: var(--cb-surface); color: var(--cb-success); }
+    .save-ben-row { margin-top: 12px; }
+    .save-ben-form { display: flex; gap: 8px; align-items: center; max-width: 360px; }
+    .recipient-summary-pill {
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+      background: var(--cb-success-bg); border-radius: var(--cb-radius-sm); font-size: 13.5px; color: var(--cb-success);
     }
-
-    .payment-card {
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-lg);
-      padding: var(--cb-space-xl);
-      box-shadow: var(--cb-shadow-1);
-      margin-top: var(--cb-space-md);
+    .amount-input-wrap { display: flex; align-items: center; gap: 8px; }
+    .amount-prefix { font-family: var(--cb-font-display); font-size: 24px; color: var(--cb-ink-secondary); }
+    .amount-input { font-size: 20px; font-weight: 600; }
+    .step-actions { display: flex; gap: 10px; margin-top: var(--cb-space-md); flex-wrap: wrap; }
+    .step-actions--split { justify-content: space-between; }
+    .result-card { text-align: center; padding: var(--cb-space-xxl) var(--cb-space-xl); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .result-card__title { font-family: var(--cb-font-display); font-size: 26px; font-weight: 500; }
+    .result-card__sub { font-size: 14.5px; color: var(--cb-ink-secondary); max-width: 440px; }
+    .result-badge {
+      width: 56px; height: 56px; border-radius: var(--cb-radius-full);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 4px;
+      mat-icon { font-size: 28px; width: 28px; height: 28px; }
+      &--success { background: var(--cb-success-bg); color: var(--cb-success); }
+      &--warning { background: var(--cb-warning-bg); color: var(--cb-warning); }
+      &--error { background: var(--cb-error-bg); color: var(--cb-error); }
     }
-
-    .tab-nav {
-      display: flex;
-      background: var(--cb-surface-tint);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-pill);
-      padding: 4px;
-      margin-bottom: var(--cb-space-xl);
-      gap: 4px;
-    }
-
-    .tab-btn {
-      flex: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: var(--cb-radius-pill);
-      border: none;
-      background: transparent;
-      color: var(--cb-ink-secondary);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all var(--cb-transition);
-
-      mat-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-      }
-
-      &:hover:not(.tab-btn--active) {
-        color: var(--cb-ink);
-        background: rgba(40, 37, 59, 0.04);
-      }
-
-      &--active {
-        background: var(--cb-surface);
-        color: var(--cb-primary);
-        box-shadow: 0 1px 3px rgba(40, 37, 59, 0.08);
-        font-weight: 600;
-      }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: var(--cb-space-lg);
-    }
-
-    .form-label {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--cb-ink);
-    }
-
-    .required-indicator {
-      color: var(--cb-error);
-    }
-
-    .optional-tag {
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--cb-slate);
-    }
-
-    .form-input,
-    .form-select {
-      width: 100%;
-      height: 44px;
-      padding: 0 14px;
-      font-size: 14px;
-      color: var(--cb-ink);
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-md);
-      transition: border-color var(--cb-transition), box-shadow var(--cb-transition);
-
-      &:focus {
-        border-color: var(--cb-primary);
-        outline: none;
-        box-shadow: 0 0 0 2px rgba(82, 102, 235, 0.15);
-      }
-
-      &--invalid {
-        border-color: var(--cb-error);
-      }
-    }
-
-    .input-prefix-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .currency-symbol {
-      position: absolute;
-      left: 14px;
-      font-size: 16px;
-      font-weight: 500;
-      color: var(--cb-slate);
-      pointer-events: none;
-    }
-
-    .form-input--currency {
-      padding-left: 32px;
-      font-size: 16px;
-      font-weight: 500;
-    }
-
-    .form-hint {
-      font-size: 12px;
-      color: var(--cb-ink-secondary);
-      line-height: 1.4;
-    }
-
-    .field-error {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--cb-error);
-    }
-
-    .input-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: var(--cb-space-xs);
-    }
-
-    .char-counter {
-      font-size: 11px;
-      color: var(--cb-slate);
-    }
-
-    .action-bar {
-      margin-top: var(--cb-space-xl);
-      padding-top: var(--cb-space-md);
-      border-top: 1px solid var(--cb-border);
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .submit-btn {
-      height: 44px;
-      padding: 0 24px;
-      border-radius: var(--cb-radius-pill);
-      font-size: 14px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .retry-btn {
-      margin-top: var(--cb-space-sm);
-      height: 32px;
-      font-size: 12px;
-      gap: 4px;
-
-      mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-      }
-    }
-
-    @media (max-width: 600px) {
-      .tab-nav {
-        flex-direction: column;
-        border-radius: var(--cb-radius-md);
-      }
-
-      .tab-btn {
-        width: 100%;
-        border-radius: var(--cb-radius-sm);
-      }
-
-      .payment-card {
-        padding: var(--cb-space-md);
-      }
-
-      .submit-btn {
-        width: 100%;
-      }
-
-      .receipt-btn {
-        width: 100%;
-      }
-    }
+    .check-svg { width: 28px; height: 28px; stroke-dasharray: 48; animation: cb-draw-stroke 280ms var(--cb-ease) forwards; }
+    .processing-ring { position: relative; padding: 12px; &::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--cb-primary-tint); animation: cb-pulse-ring 1.2s infinite; } }
+    .result-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerPaymentsComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly route = inject(ActivatedRoute);
   private readonly accountsService = inject(AccountsService);
   private readonly paymentsService = inject(PaymentsService);
+  private readonly beneficiariesService = inject(BeneficiariesService);
+  private readonly customersService = inject(CustomersService);
+  private readonly securityService = inject(SecurityService);
+  private readonly notificationsApi = inject(NotificationsApiService);
   private readonly idempotencyService = inject(IdempotencyService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly dialog = inject(MatDialog);
-  private readonly route = inject(ActivatedRoute);
+  private readonly notification = inject(NotificationService);
 
-  readonly loadingAccounts = signal<boolean>(true);
+  readonly steps: StepItem[] = [
+    { id: 'recipient', label: 'Recipient' },
+    { id: 'amount', label: 'Amount' },
+    { id: 'review', label: 'Review' },
+    { id: 'mpin', label: 'MPIN' },
+    { id: 'result', label: 'Result' },
+  ];
+
+  readonly loading = signal(true);
   readonly accounts = signal<Account[]>([]);
+  readonly beneficiaries = signal<Beneficiary[]>([]);
+  readonly kycStatus = signal<string>('');
+  readonly mpinSet = signal<boolean | null>(null);
+  readonly stepIndex = signal(0);
+
+  readonly verifying = signal(false);
+  readonly verifyError = signal<string | null>(null);
+  readonly verifyRateLimited = signal(false);
+  readonly verifiedRecipient = signal<VerifyRecipientResponse | null>(null);
+
+  readonly showSaveBen = signal(false);
+  readonly benNickname = signal('');
+  readonly savingBen = signal(false);
+
+  readonly submitting = signal(false);
+  readonly activeIdempotencyKey = signal<string | null>(null);
+  readonly resultState = signal<TransferResultState>('NONE');
+  readonly transferResult = signal<TransferResponse | null>(null);
+  readonly resultCode = signal<string>('');
+  readonly resultMessage = signal<string>('');
+  readonly resultCorrelationId = signal<string>('');
+
   readonly activeAccounts = computed(() =>
     this.accounts().filter(a => a.status === 'ACTIVE')
   );
 
-  readonly activeTab = signal<PaymentTab>('TRANSFER');
-  readonly submitting = signal<boolean>(false);
-  readonly errorMessage = signal<string | null>(null);
-  readonly canRetry = signal<boolean>(false);
-  readonly successResult = signal<PaymentResult | null>(null);
-
-  // One idempotency key per logical form attempt, retained across network retries
-  readonly currentIdempotencyKey = signal<string>(this.idempotencyService.getKey());
-
-  readonly form = this.fb.group({
-    sourceAccountId: this.fb.control<number>(0, [Validators.required]),
-    toAccountNumber: this.fb.control<string>(''),
-    amount: this.fb.control<string>('', [Validators.required]),
-    description: this.fb.control<string>('', [Validators.maxLength(200)]),
+  readonly isKycApproved = computed(() => {
+    const s = this.kycStatus().toUpperCase();
+    return s === 'KYC_APPROVED' || s === 'ACTIVE' || (!s && this.accounts().length > 0);
   });
 
-  readonly activeTabLabel = computed(() => {
-    switch (this.activeTab()) {
-      case 'DEPOSIT':
-        return 'Deposit';
-      case 'WITHDRAW':
-        return 'Withdrawal';
-      case 'TRANSFER':
-        return 'Transfer';
+  readonly recipientForm = this.fb.group({
+    toAccountNumber: ['', [Validators.required, Validators.pattern(/^\d{12}$/)]],
+  });
+
+  readonly amountForm = this.fb.group({
+    fromAccountId: [0, [Validators.required, Validators.min(1)]],
+    amount: ['', [Validators.required]],
+    description: ['', [Validators.maxLength(200)]],
+  });
+
+  readonly mpinForm = this.fb.group({
+    mpin: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+  });
+
+  readonly selectedSourceAccount = computed(() => {
+    const id = Number(this.amountForm.controls.fromAccountId.value);
+    return this.activeAccounts().find(a => a.id === id) ?? this.activeAccounts()[0] ?? null;
+  });
+
+  readonly parsedAmount = computed(() => {
+    const val = validatePaymentAmount(this.amountForm.controls.amount.value);
+    return val.valid ? (val.amountNumber ?? 0) : 0;
+  });
+
+  readonly amountError = computed(() => {
+    const raw = this.amountForm.controls.amount.value;
+    const check = validatePaymentAmount(raw);
+    if (!check.valid) return check.error || 'Invalid amount';
+    const acc = this.selectedSourceAccount();
+    if (acc) {
+      const amtPaise = parseToPaise(raw) ?? 0;
+      const balPaise = Math.round(Number(acc.balance) * 100);
+      if (amtPaise > balPaise) {
+        return 'Amount exceeds available account balance';
+      }
     }
+    return '';
   });
+
+  readonly mpinFieldError = computed(() => {
+    const c = this.mpinForm.controls.mpin;
+    return c.touched && c.invalid ? 'Enter your 6-digit numeric MPIN' : '';
+  });
+
+  readonly canRetryMpin = computed(
+    () => this.resultCode() === 'INVALID_MPIN' || this.resultCode() === 'INVALID_VERIFICATION_TOKEN'
+  );
 
   ngOnInit(): void {
-    this.setupTabFromRoute();
-    this.setupCustomValidators();
-    this.loadAccounts();
+    this.loadPrerequisites();
   }
 
-  private setupTabFromRoute(): void {
-    const actionParam = this.route.snapshot.queryParamMap.get('action');
-    if (actionParam) {
-      const upper = actionParam.toUpperCase();
-      if (upper === 'DEPOSIT') this.activeTab.set('DEPOSIT');
-      else if (upper === 'WITHDRAW') this.activeTab.set('WITHDRAW');
-      else if (upper === 'TRANSFER') this.activeTab.set('TRANSFER');
-    }
-  }
-
-  private setupCustomValidators(): void {
-    // Amount validator
-    this.form.controls.amount.addValidators((control) => {
-      const res = validatePaymentAmount(control.value);
-      return res.valid ? null : { amountMessage: res.error };
-    });
-
-    // Destination account number validator for Transfer
-    this.form.controls.toAccountNumber.addValidators((control) => {
-      if (this.activeTab() !== 'TRANSFER') return null;
-      const val = control.value?.trim();
-      if (!val) return { required: true };
-      if (!/^\d{12}$/.test(val)) return { pattern: true };
-
-      // Destination must differ from selected source account
-      const sourceAcc = this.accounts().find(
-        (a) => a.id === Number(this.form.controls.sourceAccountId.value)
-      );
-      if (sourceAcc && sourceAcc.accountNumber === val) {
-        return { sameAccount: true };
-      }
-
-      if (!validateLuhn(val)) return { luhn: true };
-
-      return null;
-    });
-
-    // Revalidate destination when source account changes
-    this.form.controls.sourceAccountId.valueChanges.subscribe(() => {
-      if (this.activeTab() === 'TRANSFER') {
-        this.form.controls.toAccountNumber.updateValueAndValidity();
-      }
-    });
-  }
-
-  loadAccounts(): void {
-    this.loadingAccounts.set(true);
-    this.accountsService.getAccounts().subscribe({
-      next: (accounts) => {
+  private loadPrerequisites(): void {
+    this.loading.set(true);
+    forkJoin({
+      accounts: this.accountsService.getAccounts().pipe(catchError(() => of([] as Account[]))),
+      profile: this.customersService.getProfile().pipe(catchError(() => of(null))),
+      mpin: this.securityService.getMpinStatus().pipe(catchError(() => of(null))),
+      beneficiaries: this.beneficiariesService.list().pipe(catchError(() => of([] as Beneficiary[]))),
+    }).subscribe({
+      next: ({ accounts, profile, mpin, beneficiaries }) => {
         this.accounts.set(accounts);
-        const active = accounts.filter((a) => a.status === 'ACTIVE');
-        if (active.length > 0) {
-          // If queryParam has accountId or first active account
-          const requestedAccId = Number(
-            this.route.snapshot.queryParamMap.get('accountId')
-          );
-          const defaultAcc =
-            active.find((a) => a.id === requestedAccId) ?? active[0];
-          this.form.controls.sourceAccountId.setValue(defaultAcc.id);
+        this.kycStatus.set(profile?.status ?? '');
+        this.mpinSet.set(mpin ? mpin.mpinSet : null);
+        this.beneficiaries.set(beneficiaries);
+
+        const active = accounts.filter(a => a.status === 'ACTIVE');
+        const queryFrom = Number(this.route.snapshot.queryParamMap.get('fromAccountId'));
+        const defaultAcc = active.find(a => a.id === queryFrom) ?? active[0];
+        if (defaultAcc) {
+          this.amountForm.controls.fromAccountId.setValue(defaultAcc.id);
         }
-        this.loadingAccounts.set(false);
+
+        // Check quickSend navigation state or beneficiaryId query param
+        const navState = history.state?.['quickSend'] as PrepareBeneficiaryTransferResponse | undefined;
+        const benIdParam = Number(this.route.snapshot.queryParamMap.get('beneficiaryId'));
+        if (navState?.verificationToken) {
+          this.applyPreparedRecipient(navState);
+        } else if (benIdParam > 0) {
+          this.beneficiariesService.prepareTransfer(benIdParam).subscribe({
+            next: prep => this.applyPreparedRecipient(prep),
+            error: (err: ApiError) => this.verifyError.set(err?.message || 'Recipient unavailable'),
+          });
+        }
+
+        this.loading.set(false);
       },
-      error: (err) => {
-        this.errorMessage.set(
-          err.error?.message || err.message || 'Unable to load eligible accounts.'
+      error: () => this.loading.set(false),
+    });
+  }
+
+  private applyPreparedRecipient(prep: PrepareBeneficiaryTransferResponse): void {
+    this.recipientForm.controls.toAccountNumber.setValue(prep.accountNumber);
+    this.verifiedRecipient.set({
+      registeredName: prep.registeredName,
+      maskedAccountNumber: prep.maskedAccountNumber,
+      verificationToken: prep.verificationToken,
+    });
+    this.stepIndex.set(1);
+  }
+
+  selectBeneficiary(ben: Beneficiary): void {
+    this.verifyError.set(null);
+    this.verifyRateLimited.set(false);
+    this.verifying.set(true);
+    this.beneficiariesService.prepareTransfer(ben.id).subscribe({
+      next: prep => {
+        this.verifying.set(false);
+        this.applyPreparedRecipient(prep);
+      },
+      error: (err: ApiError) => {
+        this.verifying.set(false);
+        this.verifyRateLimited.set(err?.status === 429);
+        this.verifyError.set(
+          err?.status === 429
+            ? 'Too many verification checks. Please wait before trying again.'
+            : 'Recipient unavailable'
         );
-        this.loadingAccounts.set(false);
       },
     });
   }
 
-  switchTab(tab: PaymentTab): void {
-    this.activeTab.set(tab);
-    this.errorMessage.set(null);
-    this.canRetry.set(false);
-    this.form.controls.toAccountNumber.updateValueAndValidity();
-  }
-
-  onFormSubmit(): void {
-    if (this.form.invalid || this.submitting()) {
+  verifyRecipient(): void {
+    const ctrl = this.recipientForm.controls.toAccountNumber;
+    const raw = ctrl.value.trim();
+    ctrl.setValue(raw);
+    ctrl.markAsTouched();
+    if (!/^\d{12}$/.test(raw)) return;
+    if (!validateLuhn(raw)) {
+      ctrl.setErrors({ luhn: true });
       return;
     }
 
-    const sourceAcc = this.accounts().find(
-      (a) => a.id === Number(this.form.controls.sourceAccountId.value)
-    );
-    if (!sourceAcc) {
-      this.errorMessage.set('Please select an active source account.');
-      return;
-    }
+    this.verifying.set(true);
+    this.verifyError.set(null);
+    this.verifyRateLimited.set(false);
+    this.verifiedRecipient.set(null);
 
-    const amountValidation = validatePaymentAmount(
-      this.form.controls.amount.value
-    );
-    if (!amountValidation.valid || amountValidation.amountNumber === undefined) {
-      this.errorMessage.set(amountValidation.error || 'Invalid amount.');
-      return;
-    }
-
-    // Build confirmation summary message
-    let summary = '';
-    const type = this.activeTab();
-    const maskedSource =
-      '••••' + sourceAcc.accountNumber.slice(-4);
-    const formattedAmount = `₹${amountValidation.amountNumber.toFixed(2)}`;
-
-    if (type === 'DEPOSIT') {
-      summary = `Deposit ${formattedAmount} to ${sourceAcc.type} account ending in ${sourceAcc.accountNumber.slice(-4)}?`;
-    } else if (type === 'WITHDRAW') {
-      summary = `Withdraw ${formattedAmount} from ${sourceAcc.type} account ending in ${sourceAcc.accountNumber.slice(-4)}?`;
-    } else {
-      const dest = this.form.controls.toAccountNumber.value.trim();
-      const maskedDest = '••••' + dest.slice(-4);
-      summary = `Transfer ${formattedAmount} from account ending in ${sourceAcc.accountNumber.slice(-4)} to recipient account ending in ${maskedDest}?`;
-    }
-
-    // Open confirmation dialog
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '420px',
-      data: {
-        title: `Confirm ${this.activeTabLabel()}`,
-        message: summary,
-        confirmLabel: 'Confirm & Submit',
-        cancelLabel: 'Cancel',
+    this.paymentsService.verifyRecipient(raw).subscribe({
+      next: res => {
+        this.verifying.set(false);
+        this.verifiedRecipient.set(res);
+      },
+      error: (err: ApiError) => {
+        this.verifying.set(false);
+        if (err?.status === 429) {
+          this.verifyRateLimited.set(true);
+          this.verifyError.set('Too many verification attempts. Please wait a minute and try again.');
+        } else {
+          this.verifyError.set('Recipient unavailable');
+        }
       },
     });
+  }
 
-    dialogRef.afterClosed().subscribe((confirmed: boolean | undefined) => {
-      if (confirmed) {
-        this.submitPayment(false);
-      }
+  saveVerifiedBeneficiary(): void {
+    const rec = this.verifiedRecipient();
+    const nick = this.benNickname().trim();
+    if (!rec || !nick) {
+      this.notification.error('Enter a nickname to save this beneficiary.');
+      return;
+    }
+    this.savingBen.set(true);
+    this.beneficiariesService.add({ verificationToken: rec.verificationToken, nickname: nick }).subscribe({
+      next: created => {
+        this.savingBen.set(false);
+        this.showSaveBen.set(false);
+        this.benNickname.set('');
+        this.beneficiaries.update(list => [created, ...list]);
+        this.notification.success(`Saved ${created.nickname} to beneficiaries.`);
+      },
+      error: (err: ApiError) => {
+        this.savingBen.set(false);
+        this.notification.error(err?.message || 'Unable to save beneficiary.');
+      },
     });
   }
 
-  submitPayment(isRetry: boolean): void {
-    // Double-submit prevention
-    if (this.submitting()) {
-      return;
-    }
+  goToAmount(): void {
+    if (!this.verifiedRecipient()) return;
+    this.stepIndex.set(1);
+  }
+
+  goToReview(): void {
+    this.amountForm.markAllAsTouched();
+    if (this.amountError()) return;
+    this.stepIndex.set(2);
+  }
+
+  enterMpinStep(): void {
+    this.activeIdempotencyKey.set(this.idempotencyService.renew());
+    this.mpinForm.reset({ mpin: '' });
+    this.stepIndex.set(3);
+  }
+
+  submitTransfer(): void {
+    this.mpinForm.markAllAsTouched();
+    if (this.mpinForm.invalid || this.submitting()) return;
+
+    const key = this.activeIdempotencyKey() ?? this.idempotencyService.getKey();
+    this.activeIdempotencyKey.set(key);
+    this.executeTransferWithKey(key);
+  }
+
+  retrySameKey(): void {
+    const key = this.activeIdempotencyKey();
+    if (!key || this.submitting()) return;
+    this.executeTransferWithKey(key);
+  }
+
+  retryMpin(): void {
+    this.mpinForm.reset({ mpin: '' });
+    this.activeIdempotencyKey.set(this.idempotencyService.renew());
+    this.stepIndex.set(3);
+  }
+
+  private executeTransferWithKey(key: string): void {
+    const rec = this.verifiedRecipient();
+    const src = this.selectedSourceAccount();
+    const amount = this.parsedAmount();
+    if (!rec || !src || amount <= 0) return;
 
     this.submitting.set(true);
-    this.errorMessage.set(null);
+    this.stepIndex.set(4);
+    this.resultState.set('PROCESSING');
 
-    const key = this.currentIdempotencyKey();
-    const sourceId = Number(this.form.controls.sourceAccountId.value);
-    const amountVal = Number(this.form.controls.amount.value);
-    const desc = this.form.controls.description.value.trim() || undefined;
+    this.paymentsService
+      .transfer(
+        {
+          fromAccountId: Number(src.id),
+          toAccountNumber: this.recipientForm.controls.toAccountNumber.value.trim(),
+          amount,
+          description: this.amountForm.controls.description.value.trim() || undefined,
+          verificationToken: rec.verificationToken,
+          mpin: this.mpinForm.controls.mpin.value,
+        },
+        key
+      )
+      .subscribe({
+        next: res => {
+          this.submitting.set(false);
+          this.transferResult.set(res);
+          this.resultState.set('SUCCESS');
+          this.activeIdempotencyKey.set(null);
+          this.notificationsApi.refreshUnreadCount().subscribe({ error: () => {} });
+          this.accountsService.getAccounts().subscribe({
+            next: accs => this.accounts.set(accs),
+            error: () => {},
+          });
+        },
+        error: (err: ApiError) => {
+          this.submitting.set(false);
+          const status = err?.status ?? 0;
+          this.resultCode.set(err?.code ?? '');
+          this.resultCorrelationId.set(err?.correlationId ?? '');
 
-    const type = this.activeTab();
-
-    if (type === 'DEPOSIT') {
-      this.paymentsService
-        .deposit(sourceId, { amount: amountVal, description: desc }, key)
-        .subscribe({
-          next: (res) => this.handleSuccess(res),
-          error: (err) => this.handleError(err),
-        });
-    } else if (type === 'WITHDRAW') {
-      this.paymentsService
-        .withdraw(sourceId, { amount: amountVal, description: desc }, key)
-        .subscribe({
-          next: (res) => this.handleSuccess(res),
-          error: (err) => this.handleError(err),
-        });
-    } else {
-      const toAcc = this.form.controls.toAccountNumber.value.trim();
-      this.paymentsService
-        .transfer(
-          {
-            fromAccountId: sourceId,
-            toAccountNumber: toAcc,
-            amount: amountVal,
-            description: desc,
-          },
-          key
-        )
-        .subscribe({
-          next: (res) => this.handleSuccess(res),
-          error: (err) => this.handleError(err),
-        });
-    }
+          if (status === 0 || status === 503 || status === 504 || status === 409) {
+            this.resultState.set('UNKNOWN');
+            this.resultMessage.set(
+              'The transfer response timed out or is still in flight. Check your transaction history before retrying.'
+            );
+          } else if (status === 422 || status === 429 || status === 400) {
+            this.resultState.set('REJECTED');
+            this.resultMessage.set(
+              err?.message || 'Transfer was declined due to validation, limits, or MPIN verification.'
+            );
+            this.activeIdempotencyKey.set(null);
+          } else {
+            this.resultState.set('FAILED');
+            this.resultMessage.set(
+              err?.message || 'An unexpected server error prevented completing your transfer.'
+            );
+            this.activeIdempotencyKey.set(null);
+          }
+        },
+      });
   }
 
-  handleSuccess(result: PaymentResult): void {
-    this.submitting.set(false);
-    this.errorMessage.set(null);
-    this.canRetry.set(false);
-    this.successResult.set(result);
-
-    // Invalidate and refresh accounts state so balances update
-    this.accountsService.getAccounts().subscribe();
-
-    this.notificationService.success(
-      `${this.activeTabLabel()} completed successfully (Ref: ${result.reference})`
-    );
+  printReceipt(): void {
+    window.print();
   }
 
-  handleError(err: {
-    status?: number;
-    error?: { code?: string; message?: string };
-    message?: string;
-  }): void {
-    this.submitting.set(false);
-    const status = err.status;
-    const code = err.error?.code;
-    const backendMsg = err.error?.message;
-
-    if (status === 422) {
-      this.canRetry.set(false);
-      this.currentIdempotencyKey.set(this.idempotencyService.renew());
-      if (code === 'INSUFFICIENT_FUNDS' || backendMsg?.includes('insufficient')) {
-        this.errorMessage.set(
-          'Insufficient balance in the selected account to complete this transaction.'
-        );
-      } else if (code === 'ACCOUNT_NOT_ACTIVE' || backendMsg?.includes('frozen')) {
-        this.errorMessage.set(
-          'The selected account is frozen. Transactions are restricted.'
-        );
-      } else if (code === 'ACCOUNT_CLOSED' || backendMsg?.includes('closed')) {
-        this.errorMessage.set(
-          'The selected account is closed. No transactions are permitted.'
-        );
-      } else if (code === 'SAME_ACCOUNT_TRANSFER' || backendMsg?.includes('same')) {
-        this.errorMessage.set(
-          'Destination account cannot be the same as the source account.'
-        );
-      } else {
-        this.errorMessage.set(
-          backendMsg || 'Transaction rejected due to policy or limit violation.'
-        );
-      }
-    } else if (status === 409) {
-      // 409 Conflict: key retained for retry
-      this.canRetry.set(true);
-      this.errorMessage.set(
-        'Transaction conflict encountered. Please try again.'
-      );
-    } else if (status === 503) {
-      // 503 Service Unavailable: key retained for retry
-      this.canRetry.set(true);
-      this.errorMessage.set(
-        'The banking service is temporarily unavailable. Please try again.'
-      );
-    } else if (status === 0 || err.message?.includes('timeout') || err.message?.includes('Network')) {
-      // Network timeout / connection lost: key retained
-      this.canRetry.set(true);
-      this.errorMessage.set(
-        'Status unknown, check your history before retrying.'
-      );
-    } else {
-      this.canRetry.set(true);
-      this.errorMessage.set(
-        backendMsg || err.message || 'Transaction could not be processed. Please try again.'
-      );
-    }
-  }
-
-  resetFormForAnother(): void {
-    this.successResult.set(null);
-    this.errorMessage.set(null);
-    this.canRetry.set(false);
-    // Renew idempotency key for fresh transaction attempt
-    this.currentIdempotencyKey.set(this.idempotencyService.renew());
-    this.form.patchValue({
-      amount: '',
-      description: '',
-      toAccountNumber: '',
+  copyReference(ref: string): void {
+    navigator.clipboard?.writeText(ref).then(() => {
+      this.notification.success('Transaction reference copied.');
     });
-    this.form.markAsPristine();
-    this.form.markAsUntouched();
+  }
+
+  resetTransfer(): void {
+    this.verifiedRecipient.set(null);
+    this.verifyError.set(null);
+    this.verifyRateLimited.set(false);
+    this.transferResult.set(null);
+    this.resultState.set('NONE');
+    this.activeIdempotencyKey.set(null);
+    this.recipientForm.reset({ toAccountNumber: '' });
+    this.amountForm.patchValue({ amount: '', description: '' });
+    this.mpinForm.reset({ mpin: '' });
+    this.stepIndex.set(0);
   }
 }

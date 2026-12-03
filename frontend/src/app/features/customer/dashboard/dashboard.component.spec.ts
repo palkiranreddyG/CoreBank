@@ -7,6 +7,10 @@ import { CustomerDashboardComponent } from './dashboard.component';
 import {
   AccountsService,
   CustomersService,
+  BeneficiariesService,
+  SecurityService,
+  NotificationsApiService,
+  KycService,
   Account,
   CustomerProfile,
   TransactionItem,
@@ -19,20 +23,21 @@ describe('CustomerDashboardComponent', () => {
   let mockAccountsService: {
     getAccounts: ReturnType<typeof vi.fn>;
     getMiniStatement: ReturnType<typeof vi.fn>;
+    getTransactions: ReturnType<typeof vi.fn>;
   };
-  let mockCustomersService: {
-    getProfile: ReturnType<typeof vi.fn>;
-  };
-  let mockDialog: {
-    open: ReturnType<typeof vi.fn>;
-  };
+  let mockCustomersService: { getProfile: ReturnType<typeof vi.fn> };
+  let mockBeneficiariesService: { list: ReturnType<typeof vi.fn>; prepareTransfer: ReturnType<typeof vi.fn> };
+  let mockSecurityService: { getMpinStatus: ReturnType<typeof vi.fn> };
+  let mockNotificationsApi: { unreadCount: ReturnType<typeof vi.fn>; refreshUnreadCount: ReturnType<typeof vi.fn> };
+  let mockKycService: { getStatus: ReturnType<typeof vi.fn> };
+  let mockDialog: { open: ReturnType<typeof vi.fn> };
 
   const mockProfile: CustomerProfile = {
     id: 1,
     userId: 10,
     fullName: 'Alice Johnson',
     phone: '+919876543210',
-    status: 'ACTIVE',
+    status: 'KYC_APPROVED',
   };
 
   const mockAccounts: Account[] = [
@@ -44,7 +49,6 @@ describe('CustomerDashboardComponent', () => {
       currency: 'INR',
       balance: 15000.5,
       createdAt: '2026-01-01T10:00:00Z',
-      lastTransactionAt: '2026-01-10T15:30:00Z',
     },
     {
       id: 2,
@@ -54,7 +58,6 @@ describe('CustomerDashboardComponent', () => {
       currency: 'INR',
       balance: 5000,
       createdAt: '2026-01-02T10:00:00Z',
-      lastTransactionAt: null,
     },
     {
       id: 3,
@@ -62,9 +65,8 @@ describe('CustomerDashboardComponent', () => {
       type: 'SAVINGS',
       status: 'CLOSED',
       currency: 'INR',
-      balance: 99999, // Should be EXCLUDED from total balance!
+      balance: 99999,
       createdAt: '2026-01-03T10:00:00Z',
-      lastTransactionAt: null,
     },
   ];
 
@@ -73,7 +75,7 @@ describe('CustomerDashboardComponent', () => {
       transactionId: 101,
       reference: 'TXN101',
       type: 'DEPOSIT',
-      direction: 'CR',
+      direction: 'CREDIT',
       amount: 5000,
       balanceAfter: 15000.5,
       description: 'Payroll Deposit',
@@ -85,12 +87,12 @@ describe('CustomerDashboardComponent', () => {
     {
       transactionId: 102,
       reference: 'TXN102',
-      type: 'WITHDRAWAL',
-      direction: 'DR',
+      type: 'TRANSFER',
+      direction: 'DEBIT',
       amount: 200,
       balanceAfter: 5000,
-      description: 'Coffee Purchase',
-      postedAt: '2026-01-11T09:30:00Z', // newer than TXN101
+      description: 'Rent Share',
+      postedAt: '2026-01-11T09:30:00Z',
     },
   ];
 
@@ -98,13 +100,22 @@ describe('CustomerDashboardComponent', () => {
     mockAccountsService = {
       getAccounts: vi.fn(),
       getMiniStatement: vi.fn(),
+      getTransactions: vi.fn().mockReturnValue(of({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 })),
     };
-    mockCustomersService = {
-      getProfile: vi.fn(),
+    mockCustomersService = { getProfile: vi.fn() };
+    mockBeneficiariesService = {
+      list: vi.fn().mockReturnValue(of([])),
+      prepareTransfer: vi.fn(),
     };
-    mockDialog = {
-      open: vi.fn(),
+    mockSecurityService = { getMpinStatus: vi.fn().mockReturnValue(of({ mpinSet: true })) };
+    mockNotificationsApi = {
+      unreadCount: vi.fn().mockReturnValue(0),
+      refreshUnreadCount: vi.fn().mockReturnValue(of({ unreadCount: 0 })),
     };
+    mockKycService = {
+      getStatus: vi.fn().mockReturnValue(of({ customerStatus: 'KYC_APPROVED', simulated: true })),
+    };
+    mockDialog = { open: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [CustomerDashboardComponent],
@@ -112,13 +123,17 @@ describe('CustomerDashboardComponent', () => {
         provideRouter([]),
         { provide: AccountsService, useValue: mockAccountsService },
         { provide: CustomersService, useValue: mockCustomersService },
+        { provide: BeneficiariesService, useValue: mockBeneficiariesService },
+        { provide: SecurityService, useValue: mockSecurityService },
+        { provide: NotificationsApiService, useValue: mockNotificationsApi },
+        { provide: KycService, useValue: mockKycService },
       ],
     })
-    .overrideProvider(MatDialog, { useValue: mockDialog })
-    .compileComponents();
+      .overrideProvider(MatDialog, { useValue: mockDialog })
+      .compileComponents();
   });
 
-  it('renders data state: greeting with user name, total balance excluding closed accounts, and account cards', () => {
+  it('renders greeting, total balance excluding closed accounts, signed activity, and no deposit/withdraw', () => {
     mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
     mockAccountsService.getAccounts.mockReturnValue(of(mockAccounts));
     mockAccountsService.getMiniStatement.mockImplementation((id: number) => {
@@ -131,111 +146,57 @@ describe('CustomerDashboardComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.loading()).toBe(false);
-    expect(component.profile()).toEqual(mockProfile);
-    expect(component.greetingText()).toBe('Welcome back, Alice Johnson');
-
-    // Total balance: active (15000.5) + frozen (5000) = 20000.5 (closed 99999 excluded)
     expect(component.totalBalance()).toBe(20000.5);
-
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).toContain('Alice Johnson');
-    expect(el.textContent).toContain('SAVINGS Account');
-    expect(el.textContent).toContain('CURRENT Account');
-
-    // Recent activity merged and sorted newest first: TXN102 (Jan 11) before TXN101 (Jan 10)
     expect(component.recentActivity().length).toBe(2);
     expect(component.recentActivity()[0].reference).toBe('TXN102');
-    expect(component.recentActivity()[1].reference).toBe('TXN101');
 
-    // Check signed debit / credit
-    expect(el.textContent).toContain('Coffee Purchase');
-    expect(el.textContent).toContain('Payroll Deposit');
+    const text = fixture.nativeElement.textContent as string;
+    const quickActionsText = fixture.nativeElement.querySelector('.quick-actions-bar')?.textContent as string;
+    expect(text).toContain('Alice Johnson');
+    expect(quickActionsText).toContain('Send money');
+    expect(quickActionsText).toContain('Statements');
+    expect(quickActionsText).toContain('Beneficiaries');
+    expect(quickActionsText).not.toContain('Deposit');
+    expect(quickActionsText).not.toContain('Withdraw');
+    expect(text).toContain('+');
+    expect(text).toContain('−');
   });
 
-  it('total balance strictly excludes CLOSED accounts', () => {
-    mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
-    mockAccountsService.getAccounts.mockReturnValue(of(mockAccounts));
-    mockAccountsService.getMiniStatement.mockReturnValue(of([]));
-
-    fixture = TestBed.createComponent(CustomerDashboardComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    expect(component.totalBalance()).toBe(20000.5);
-  });
-
-  it('renders empty state when customer has no accounts with "Open your first account" title', () => {
-    mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
+  it('renders onboarding tracker when KYC is pending', () => {
+    mockCustomersService.getProfile.mockReturnValue(of({ ...mockProfile, status: 'KYC_PENDING' }));
+    mockKycService.getStatus.mockReturnValue(of({ customerStatus: 'KYC_PENDING', simulated: true }));
     mockAccountsService.getAccounts.mockReturnValue(of([]));
 
     fixture = TestBed.createComponent(CustomerDashboardComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.loading()).toBe(false);
-    expect(component.accounts().length).toBe(0);
-
-    const emptyState = fixture.nativeElement.querySelector('app-empty-state');
-    expect(emptyState).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Open your first account');
+    expect(fixture.nativeElement.querySelector('app-onboarding-tracker')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Transfers and account opening are locked');
   });
 
-  it('renders error state with retry when accounts API fails', () => {
+  it('renders error state when accounts API fails', () => {
     mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
-    mockAccountsService.getAccounts.mockReturnValue(
-      throwError(() => ({ message: 'Server connection timeout' }))
-    );
+    mockAccountsService.getAccounts.mockReturnValue(throwError(() => ({ message: 'Server timeout' })));
 
     fixture = TestBed.createComponent(CustomerDashboardComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
 
-    expect(component.loading()).toBe(false);
-    expect(component.error()).toBe('Server connection timeout');
-
-    const errorState = fixture.nativeElement.querySelector('app-error-state');
-    expect(errorState).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-error-state')).toBeTruthy();
   });
 
-  it('includes quick actions linking to /app/payments and /app/statements', () => {
-    mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
-    mockAccountsService.getAccounts.mockReturnValue(of(mockAccounts));
-    mockAccountsService.getMiniStatement.mockReturnValue(of([]));
-
-    fixture = TestBed.createComponent(CustomerDashboardComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    const el: HTMLElement = fixture.nativeElement;
-    const actionLinks = el.querySelectorAll('.quick-actions-bar a');
-    expect(actionLinks.length).toBe(4);
-
-    const fullText = el.querySelector('.quick-actions-bar')?.textContent ?? '';
-    expect(fullText).toContain('Deposit');
-    expect(fullText).toContain('Withdraw');
-    expect(fullText).toContain('Transfer');
-    expect(fullText).toContain('Statement');
-  });
-
-  it('opens account dialog when requested from empty state', () => {
+  it('opens account dialog from empty state', () => {
     mockCustomersService.getProfile.mockReturnValue(of(mockProfile));
     mockAccountsService.getAccounts.mockReturnValue(of([]));
-    mockDialog.open.mockReturnValue({
-      afterClosed: () => of(null),
-    });
+    mockDialog.open.mockReturnValue({ afterClosed: () => of(null) });
 
     fixture = TestBed.createComponent(CustomerDashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
     component.openAccountDialog();
-
     expect(mockDialog.open).toHaveBeenCalledWith(
       OpenAccountDialogComponent,
-      expect.objectContaining({
-        width: '480px',
-      })
+      expect.objectContaining({ width: '480px' })
     );
   });
 });

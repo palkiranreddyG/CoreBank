@@ -3,13 +3,15 @@ import {
   ChangeDetectionStrategy,
   inject,
   signal,
+  computed,
   OnInit,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MoneyComponent } from '../../../shared/components/money/money.component';
 import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
@@ -17,8 +19,9 @@ import { MaskedAccountPipe } from '../../../shared/pipes/masked-account.pipe';
 import { LoadingSkeletonComponent } from '../../../shared/components/loading-skeleton/loading-skeleton.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
+import { BalanceVisibilityService } from '../../../shared/services/balance-visibility.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { AccountsService, Account } from '../../../core/api';
+import { AccountsService, CustomersService, Account, CustomerProfile } from '../../../core/api';
 import { OpenAccountDialogComponent } from './open-account-dialog.component';
 
 @Component({
@@ -26,8 +29,8 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
   standalone: true,
   imports: [
     CommonModule,
+    DatePipe,
     RouterLink,
-    MatButtonModule,
     MatIconModule,
     MatDialogModule,
     PageHeaderComponent,
@@ -39,31 +42,36 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
     ErrorStateComponent,
   ],
   template: `
-    <div class="accounts-page">
-      <div class="page-top-bar">
-        <app-page-header
-          eyebrow="Customer Portal"
-          title="Accounts"
-          subtitle="View and manage your active, savings, and operational accounts" />
-
-        <div class="page-top-bar__actions">
+    <div class="accounts-page cb-page-enter">
+      <app-page-header
+        eyebrow="Accounts"
+        title="Your Accounts"
+        subtitle="View balances, operational statuses, and open additional Savings or Current accounts">
+        <div actions class="accounts-actions">
           <button
-            mat-flat-button
-            color="primary"
-            class="open-account-btn"
+            type="button"
+            class="cb-btn cb-btn--primary"
+            [disabled]="!isKycApproved()"
             (click)="openAccountDialog()"
-            aria-label="Open a new bank account">
-            <mat-icon>add</mat-icon>
+            [attr.title]="!isKycApproved() ? 'KYC approval required before opening accounts' : 'Open Account'">
+            <mat-icon aria-hidden="true">add</mat-icon>
             <span>Open Account</span>
           </button>
         </div>
-      </div>
+      </app-page-header>
 
-      <!-- Main Content / States -->
-      @if (loading()) {
-        <div class="accounts-skeleton-grid" aria-label="Loading accounts">
-          <app-loading-skeleton type="card" [rows]="3" />
+      @if (!loading() && !isKycApproved()) {
+        <div class="cb-banner cb-banner--warning" role="status">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          <div>
+            <strong>Account opening requires KYC approval</strong>
+            <p>Complete your simulated KYC verification on the Dashboard before opening additional accounts.</p>
+          </div>
         </div>
+      }
+
+      @if (loading()) {
+        <app-loading-skeleton type="card" [rows]="3" />
       } @else if (error()) {
         <app-error-state
           title="Accounts Unavailable"
@@ -74,58 +82,63 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
         <app-empty-state
           icon="account_balance"
           title="No accounts yet"
-          description="Open your first savings or current account to start transacting and managing funds."
-          actionLabel="Open Account"
+          [description]="isKycApproved()
+            ? 'Open your first savings or current account to start transacting.'
+            : 'Your primary Savings account will appear here once simulated KYC is approved.'"
+          [actionLabel]="isKycApproved() ? 'Open Account' : ''"
           (action)="openAccountDialog()" />
       } @else {
         <div class="accounts-grid" role="list" aria-label="Customer accounts list">
           @for (acc of accounts(); track acc.id) {
             <article
-              class="account-card"
+              class="cb-card account-card"
               role="listitem"
               [class.account-card--frozen]="acc.status === 'FROZEN'"
               [class.account-card--closed]="acc.status === 'CLOSED'">
               <div class="account-card__top">
-                <div class="account-card__info">
+                <div>
                   <span class="account-card__type">{{ acc.type }} Account</span>
-                  <span class="account-card__number cb-tabular">{{ acc.accountNumber | maskedAccount:true }}</span>
+                  <span class="account-card__number cb-mono">{{ acc.accountNumber | maskedAccount:true }}</span>
                 </div>
-                <div class="account-card__status">
-                  <app-status-chip [status]="acc.status" />
-                </div>
+                <app-status-chip [status]="acc.status" />
               </div>
 
               @if (acc.status === 'FROZEN') {
-                <div class="account-card__status-notice account-card__status-notice--frozen" role="alert">
-                  <mat-icon>lock</mat-icon>
-                  <span>Frozen: Contact support</span>
+                <div class="cb-banner cb-banner--warning" role="alert" style="margin: 12px 0 0;">
+                  <mat-icon aria-hidden="true">lock</mat-icon>
+                  <span>Account frozen — outgoing transfers are restricted.</span>
                 </div>
               } @else if (acc.status === 'CLOSED') {
-                <div class="account-card__status-notice account-card__status-notice--closed" role="status">
-                  <mat-icon>block</mat-icon>
-                  <span>Closed: Read-only</span>
+                <div class="cb-banner cb-banner--closed" role="status" style="margin: 12px 0 0;">
+                  <mat-icon aria-hidden="true">block</mat-icon>
+                  <span>Account closed — historical statements remain available.</span>
                 </div>
               }
 
               <div class="account-card__balance-block">
-                <span class="account-card__balance-label">Balance</span>
-                <div class="account-card__balance-value">
-                  <app-money [amount]="acc.balance" size="large" />
+                <span class="cb-eyebrow">Available Balance</span>
+                <div class="account-card__balance-val">
+                  <app-money [amount]="acc.balance" size="large" [masked]="visibility.hidden()" />
                 </div>
               </div>
 
               <div class="account-card__footer">
-                <span class="account-card__meta cb-tabular">
-                  Opened {{ acc.createdAt | date:'mediumDate' }}
-                </span>
-                <a
-                  mat-button
-                  color="primary"
-                  [routerLink]="['/app/accounts', acc.id]"
-                  [attr.aria-label]="'View details for ' + acc.type + ' account ending in ' + (acc.accountNumber.slice(-4))">
-                  <span>View Details</span>
-                  <mat-icon>chevron_right</mat-icon>
-                </a>
+                <span class="cb-hint">Opened {{ acc.createdAt | date:'mediumDate' }}</span>
+                <div class="account-card__links">
+                  @if (acc.status === 'ACTIVE') {
+                    <a
+                      routerLink="/app/payments"
+                      [queryParams]="{ fromAccountId: acc.id }"
+                      class="cb-btn cb-btn--subtle cb-btn--sm">
+                      Send
+                    </a>
+                  }
+                  <a
+                    [routerLink]="['/app/accounts', acc.id]"
+                    class="cb-btn cb-btn--secondary cb-btn--sm">
+                    View Details
+                  </a>
+                </div>
               </div>
             </article>
           }
@@ -134,188 +147,50 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
     </div>
   `,
   styles: [`
-    :host {
-      display: block;
-    }
-
-    .accounts-page {
-      max-width: 1040px;
-    }
-
-    .page-top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: var(--cb-space-md);
-      flex-wrap: wrap;
-      gap: var(--cb-space-md);
-    }
-
-    .page-top-bar__actions {
-      margin-top: var(--cb-space-xs);
-    }
-
-    .open-account-btn {
-      height: 42px;
-      padding: 0 18px;
-      border-radius: var(--cb-radius-pill);
-      font-weight: 500;
-    }
-
-    .accounts-skeleton-grid {
-      display: flex;
-      flex-direction: column;
-      gap: var(--cb-space-md);
-      margin-top: var(--cb-space-md);
-    }
-
+    :host { display: block; }
+    .accounts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .accounts-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
       gap: var(--cb-space-lg);
-      margin-top: var(--cb-space-md);
     }
-
     .account-card {
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-lg);
-      padding: var(--cb-space-lg);
-      box-shadow: var(--cb-shadow-1);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: transform var(--cb-transition), box-shadow var(--cb-transition), border-color var(--cb-transition);
-
-      &:hover {
-        border-color: var(--cb-periwinkle);
-        box-shadow: var(--cb-shadow-2);
+      display: flex; flex-direction: column; justify-content: space-between;
+      &--closed { background: var(--cb-surface-subtle); }
+      &__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+      &__type { display: block; font-size: 16px; font-weight: 600; color: var(--cb-ink); }
+      &__number { display: block; font-size: 13px; color: var(--cb-ink-secondary); margin-top: 2px; }
+      &__balance-block { margin: var(--cb-space-lg) 0 var(--cb-space-md); }
+      &__balance-val { margin-top: 4px; }
+      &__footer {
+        display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        padding-top: var(--cb-space-sm); border-top: 1px solid var(--cb-border);
       }
-
-      &--frozen {
-        border-left: 4px solid var(--cb-warning);
-      }
-
-      &--closed {
-        opacity: 0.85;
-        border-left: 4px solid var(--cb-status-closed);
-        background: #fafafc;
-      }
-    }
-
-    .account-card__top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: var(--cb-space-sm);
-    }
-
-    .account-card__info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .account-card__type {
-      font-size: 16px;
-      font-weight: 500;
-      color: var(--cb-ink);
-    }
-
-    .account-card__number {
-      font-size: 13px;
-      color: var(--cb-ink-secondary);
-    }
-
-    .account-card__status-notice {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: var(--cb-radius-xs);
-      font-size: 12px;
-      font-weight: 500;
-      margin-bottom: var(--cb-space-sm);
-
-      mat-icon {
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-      }
-
-      &--frozen {
-        background-color: var(--cb-warning-bg);
-        color: #7a4600;
-      }
-
-      &--closed {
-        background-color: var(--cb-status-closed-bg);
-        color: var(--cb-ink-secondary);
-      }
-    }
-
-    .account-card__balance-block {
-      margin: var(--cb-space-md) 0;
-    }
-
-    .account-card__balance-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-      font-weight: 500;
-      color: var(--cb-ink-secondary);
-      display: block;
-      margin-bottom: 2px;
-    }
-
-    .account-card__footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-top: 1px solid var(--cb-border);
-      padding-top: var(--cb-space-sm);
-      margin-top: var(--cb-space-sm);
-    }
-
-    .account-card__meta {
-      font-size: 12px;
-      color: var(--cb-slate);
-    }
-
-    @media (max-width: 600px) {
-      .accounts-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .page-top-bar {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .page-top-bar__actions {
-        margin-top: 0;
-      }
-
-      .open-account-btn {
-        width: 100%;
-      }
+      &__links { display: flex; gap: 6px; }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerAccountsComponent implements OnInit {
   private readonly accountsService = inject(AccountsService);
+  private readonly customersService = inject(CustomersService);
   private readonly dialog = inject(MatDialog);
   private readonly notificationService = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
+  readonly visibility = inject(BalanceVisibilityService);
 
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
   readonly accounts = signal<Account[]>([]);
+  readonly profile = signal<CustomerProfile | null>(null);
+
+  readonly isKycApproved = computed(() => {
+    const s = (this.profile()?.status ?? '').toUpperCase();
+    return s === 'KYC_APPROVED' || s === 'ACTIVE' || (!s && this.accounts().length > 0);
+  });
 
   ngOnInit(): void {
     this.loadAccounts();
-
     if (this.route.snapshot.queryParamMap.get('open') === 'true') {
       this.openAccountDialog();
     }
@@ -325,12 +200,16 @@ export class CustomerAccountsComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    this.accountsService.getAccounts().subscribe({
-      next: (accounts) => {
+    forkJoin({
+      accounts: this.accountsService.getAccounts(),
+      profile: this.customersService.getProfile().pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ accounts, profile }) => {
         this.accounts.set(accounts);
+        this.profile.set(profile);
         this.loading.set(false);
       },
-      error: (err) => {
+      error: err => {
         this.error.set(err.error?.message || err.message || 'Failed to load accounts.');
         this.loading.set(false);
       },
@@ -346,9 +225,7 @@ export class CustomerAccountsComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((newAccount: Account | null) => {
       if (newAccount) {
-        this.notificationService.success(
-          `Account ${newAccount.accountNumber} opened successfully!`
-        );
+        this.notificationService.success(`Account ${newAccount.accountNumber} opened successfully.`);
         this.loadAccounts();
       }
     });

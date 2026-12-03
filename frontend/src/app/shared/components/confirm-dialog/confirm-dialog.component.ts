@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   inject,
   signal,
-  input,
 } from '@angular/core';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,13 +17,7 @@ export interface ConfirmDialogData {
 }
 
 /**
- * ConfirmDialogComponent — Material dialog with focus trap, busy state, Cancel/Confirm.
- *
- * Usage (from a component):
- *   const ref = this.dialog.open(ConfirmDialogComponent, {
- *     data: { title: 'Confirm', message: 'Are you sure?' }
- *   });
- *   ref.afterClosed().subscribe(confirmed => { ... });
+ * ConfirmDialogComponent — accessible confirmation modal with focus trap and busy guard.
  */
 @Component({
   selector: 'app-confirm-dialog',
@@ -65,36 +58,33 @@ export interface ConfirmDialogData {
   `,
   styles: [`
     .confirm-dialog {
-      padding: var(--cb-space-xl);
-      min-width: 320px;
+      padding: var(--cb-space-lg);
+      min-width: 300px;
       max-width: 440px;
     }
 
     .confirm-dialog__title {
-      font-size: 20px;
-      font-weight: 480;
+      font-family: var(--cb-font-display);
+      font-size: 22px;
+      font-weight: 500;
       color: var(--cb-ink);
-      margin-bottom: var(--cb-space-sm);
+      margin-bottom: var(--cb-space-xs);
     }
 
     .confirm-dialog__content p {
-      font-size: 15px;
+      font-size: 14.5px;
       line-height: 1.5;
       color: var(--cb-ink-secondary);
     }
 
     .confirm-dialog__actions {
       padding-top: var(--cb-space-lg) !important;
-      gap: var(--cb-space-sm);
+      gap: var(--cb-space-xs);
     }
 
     .confirm-dialog__confirm {
       min-width: 100px;
-
-      mat-spinner {
-        display: inline-block;
-        margin: 0 auto;
-      }
+      mat-spinner { display: inline-block; margin: 0 auto; }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,8 +97,6 @@ export class ConfirmDialogComponent {
 
   confirm(): void {
     this.busy.set(true);
-    // Immediately close with true — caller handles async work
     this.dialogRef.close(true);
   }
 }
-

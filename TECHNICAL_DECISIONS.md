@@ -255,6 +255,17 @@ This document records the foundational architectural decisions, rationale, conte
 - **Status:** Accepted
 - **Decision:** Require a 5-minute single-use caller-bound `verificationToken` (SHA-256 hashed in `recipient_verification_tokens`) and a 6-digit BCrypt-hashed MPIN for transfers. Return uniform `422 RECIPIENT_UNAVAILABLE` responses with symmetric DB work across all unavailable account states. Persist MPIN failure counters, OTP attempt increments, and rejected transfer audit logs via `Propagation.REQUIRES_NEW` so security lockouts and audit trails cannot be bypassed by outer transaction rollbacks.
 
+---
+
+## ADR-025: v2 Customer Portal Design System, Self-Hosted Typography & Additive Read Endpoints
+
+- **Status:** Accepted
+- **Context:** Module 2 (v2) replaces the generic dark-rail + indigo Material look with a restrained institutional-editorial banking design system (`docs/design/DESIGN_DIRECTION.md`) and completes the v2 customer flows (MPIN status check after KYC approval and quick-send from saved beneficiaries).
+- **Decision:**
+  1. Adopt a warm alabaster/stone surface hierarchy (`#F7F5F0` canvas, `#EFECE5` subtle rail/wells, `#FFFFFF` bordered cards with 1px `#E2DDD3` hairlines), deep charcoal ink (`#181A1B`), and one restrained primary accent (`#1C3D5A` Oxford Slate Navy), strictly separated from semantic success (`#136F46`), warning (`#9A5B00`), and danger (`#B42318`) with zero gradients, glassmorphism, or glows.
+  2. Add `@fontsource-variable/source-serif-4` (self-hosted open-source SIL OFL display serif for balances and editorial headings, paired with already-bundled `@fontsource-variable/inter` for UI/tables and `material-symbols` outlined icons).
+  3. Add two non-breaking owner-scoped backend endpoints to resolve genuine v2 Customer Portal integration gaps: `GET /api/v1/security/mpin/status` (`{"mpinSet": boolean}`) and `POST /api/v1/beneficiaries/{id}/prepare-transfer` (reusing `RecipientVerificationService` to issue a fresh 5-minute `verificationToken` for quick-send without exposing full account numbers in list endpoints).
+
 
 
 
