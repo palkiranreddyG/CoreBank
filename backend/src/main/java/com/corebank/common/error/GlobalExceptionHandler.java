@@ -148,6 +148,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(envelope);
     }
 
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> handleEmailDelivery(EmailDeliveryException ex) {
+        ErrorResponse envelope = new ErrorResponse(
+            ex.getCode(),
+            HttpStatus.BAD_GATEWAY.value(),
+            ex.getMessage(),
+            getCorrelationId()
+        );
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(envelope);
+    }
+
     @ExceptionHandler(org.springframework.dao.DataAccessResourceFailureException.class)
     public ResponseEntity<ErrorResponse> handlePoolExhaustion(org.springframework.dao.DataAccessResourceFailureException ex) {
         log.warn("Database resource unavailable (pool exhaustion?): correlationId={}", getCorrelationId());

@@ -29,11 +29,7 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         RegisterResponse response = authService.register(request);
-        var builder = ResponseEntity.status(HttpStatus.CREATED);
-        if (response.devOtp() != null) {
-            builder.header("X-Dev-Otp", response.devOtp());
-        }
-        return builder.body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/verify-email")
@@ -45,11 +41,7 @@ public class AuthController {
     @PostMapping("/resend-otp")
     public ResponseEntity<ResendOtpResponse> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
         ResendOtpResponse response = authService.resendOtp(request);
-        var builder = ResponseEntity.ok();
-        if (response.devOtp() != null) {
-            builder.header("X-Dev-Otp", response.devOtp());
-        }
-        return builder.body(response);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/login")

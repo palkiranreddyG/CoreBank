@@ -2,52 +2,32 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  DepositRequest,
-  WithdrawalRequest,
+  TransactionReceiptResponse,
   TransferRequest,
-  TransactionResponse,
   TransferResponse,
+  VerifyRecipientResponse,
 } from './account.models';
 
 @Injectable({ providedIn: 'root' })
 export class PaymentsService {
   private readonly http = inject(HttpClient);
-  private readonly accountsUrl = '/api/v1/accounts';
   private readonly transfersUrl = '/api/v1/transfers';
+  private readonly transactionsUrl = '/api/v1/transactions';
 
-  deposit(
-    accountId: number,
-    request: DepositRequest,
-    idempotencyKey: string
-  ): Observable<TransactionResponse> {
-    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
-    return this.http.post<TransactionResponse>(
-      `${this.accountsUrl}/${accountId}/deposits`,
-      request,
-      { headers }
-    );
-  }
-
-  withdraw(
-    accountId: number,
-    request: WithdrawalRequest,
-    idempotencyKey: string
-  ): Observable<TransactionResponse> {
-    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
-    return this.http.post<TransactionResponse>(
-      `${this.accountsUrl}/${accountId}/withdrawals`,
-      request,
-      { headers }
-    );
-  }
-
-  transfer(
-    request: TransferRequest,
-    idempotencyKey: string
-  ): Observable<TransferResponse> {
-    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
-    return this.http.post<TransferResponse>(this.transfersUrl, request, {
-      headers,
+  verifyRecipient(accountNumber: string): Observable<VerifyRecipientResponse> {
+    return this.http.post<VerifyRecipientResponse>(`${this.transfersUrl}/verify-recipient`, {
+      accountNumber,
     });
+  }
+
+  transfer(request: TransferRequest, idempotencyKey: string): Observable<TransferResponse> {
+    const headers = new HttpHeaders({ 'Idempotency-Key': idempotencyKey });
+    return this.http.post<TransferResponse>(this.transfersUrl, request, { headers });
+  }
+
+  getReceipt(reference: string): Observable<TransactionReceiptResponse> {
+    return this.http.get<TransactionReceiptResponse>(
+      `${this.transactionsUrl}/${encodeURIComponent(reference)}`
+    );
   }
 }

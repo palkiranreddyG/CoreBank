@@ -57,6 +57,19 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
       }
 
       @if (!loading() && !error() && stats(); as s) {
+        @if (pendingKycCount() > 0) {
+          <div class="cb-banner cb-banner--warning kyc-callout" role="status">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <mat-icon aria-hidden="true">verified_user</mat-icon>
+              <div>
+                <strong>{{ pendingKycCount() }} Pending KYC Approval{{ pendingKycCount() === 1 ? '' : 's' }}</strong>
+                <p>New customer onboarding KYC submissions are waiting for review.</p>
+              </div>
+            </div>
+            <a routerLink="/admin/kyc" class="cb-btn cb-btn--primary cb-btn--sm">Review KYC Queue</a>
+          </div>
+        }
+
         <!-- Primary KPI Metrics -->
         <section class="kpi-grid" aria-label="Core Banking Metrics">
           <app-stat-card
@@ -189,6 +202,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
   styles: [`
     :host { display: block; }
     .admin-dash-wrap { padding: var(--cb-space-lg) var(--cb-space-xl); max-width: 1400px; margin: 0 auto; }
+    .kyc-callout { margin-bottom: var(--cb-space-lg); justify-content: space-between; align-items: center; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-md); }
     .sub-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-xl); }
     .sub-kpi-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md); padding: var(--cb-space-md); display: flex; flex-direction: column; gap: 4px; }
@@ -240,6 +254,9 @@ export class AdminDashboardComponent implements OnInit {
   readonly stats = signal<AdminStats | null>(null);
   readonly monthlySummary = signal<MonthlySummaryItem[]>([]);
   readonly topAccounts = signal<TopAccountItem[]>([]);
+  readonly pendingKycCount = computed(() =>
+    typeof this.adminService.pendingKycCount === 'function' ? this.adminService.pendingKycCount() : 0
+  );
 
   readonly chartBars = computed(() => {
     const list = this.monthlySummary();
@@ -261,6 +278,9 @@ export class AdminDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadData();
+    if (typeof this.adminService.getPendingKycCount === 'function') {
+      this.adminService.getPendingKycCount().subscribe({ error: () => {} });
+    }
   }
 
   loadData(): void {

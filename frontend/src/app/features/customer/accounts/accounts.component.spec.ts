@@ -4,7 +4,7 @@ import { provideRouter, ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { CustomerAccountsComponent } from './accounts.component';
-import { AccountsService, Account } from '../../../core/api';
+import { AccountsService, CustomersService, Account } from '../../../core/api';
 import { NotificationService } from '../../../core/services/notification.service';
 import { OpenAccountDialogComponent } from './open-account-dialog.component';
 
@@ -70,6 +70,10 @@ describe('CustomerAccountsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AccountsService, useValue: mockAccountsService },
+        {
+          provide: CustomersService,
+          useValue: { getProfile: vi.fn().mockReturnValue(of({ status: 'KYC_APPROVED' })) },
+        },
         { provide: NotificationService, useValue: mockNotificationService },
         {
           provide: ActivatedRoute,
@@ -102,8 +106,8 @@ describe('CustomerAccountsComponent', () => {
     expect(el.textContent).toContain('CURRENT Account');
 
     // Status notices for frozen & closed
-    expect(el.textContent).toContain('Frozen: Contact support');
-    expect(el.textContent).toContain('Closed: Read-only');
+    expect(el.textContent).toContain('Account frozen');
+    expect(el.textContent).toContain('Account closed');
   });
 
   it('displays empty state when customer has no accounts', () => {

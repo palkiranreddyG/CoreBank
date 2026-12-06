@@ -21,6 +21,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/register.component').then(m => m.RegisterComponent),
   },
+  {
+    path: 'verify-email',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/verify-email.component').then(m => m.VerifyEmailComponent),
+  },
 
   // 403 Forbidden
   {
@@ -84,6 +90,27 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'beneficiaries',
+        loadComponent: () =>
+          import('./features/customer/beneficiaries/beneficiaries.component').then(
+            m => m.CustomerBeneficiariesComponent
+          ),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/customer/notifications/notifications.component').then(
+            m => m.CustomerNotificationsComponent
+          ),
+      },
+      {
+        path: 'security',
+        loadComponent: () =>
+          import('./features/customer/security/security.component').then(
+            m => m.CustomerSecurityComponent
+          ),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/customer/profile/profile.component').then(
@@ -93,25 +120,43 @@ export const routes: Routes = [
     ],
   },
 
-  // Admin shell (/admin/**)
+  // Admin & Teller console (/admin/**)
   {
     path: 'admin',
-    canActivate: [authGuard, roleGuard('ADMIN')],
+    canActivate: [authGuard, roleGuard(['ADMIN', 'TELLER'])],
     loadComponent: () =>
       import('./layout/admin-shell/admin-shell.component').then(
         m => m.AdminShellComponent
       ),
     children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: '', redirectTo: 'kyc', pathMatch: 'full' },
       {
         path: 'dashboard',
+        canActivate: [roleGuard('ADMIN')],
         loadComponent: () =>
           import('./features/admin/dashboard/admin-dashboard.component').then(
             m => m.AdminDashboardComponent
           ),
       },
       {
+        path: 'kyc',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
+        loadComponent: () =>
+          import('./features/admin/kyc/admin-kyc.component').then(
+            m => m.AdminKycComponent
+          ),
+      },
+      {
+        path: 'branch-operations',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
+        loadComponent: () =>
+          import('./features/admin/branch-operations/admin-branch-operations.component').then(
+            m => m.AdminBranchOperationsComponent
+          ),
+      },
+      {
         path: 'customers',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
         loadComponent: () =>
           import('./features/admin/customers/admin-customers.component').then(
             m => m.AdminCustomersComponent
@@ -119,6 +164,7 @@ export const routes: Routes = [
       },
       {
         path: 'customers/:id',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
         loadComponent: () =>
           import('./features/admin/customers/admin-customer-detail.component').then(
             m => m.AdminCustomerDetailComponent
@@ -126,6 +172,7 @@ export const routes: Routes = [
       },
       {
         path: 'accounts',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
         loadComponent: () =>
           import('./features/admin/accounts/admin-accounts.component').then(
             m => m.AdminAccountsComponent
@@ -133,6 +180,7 @@ export const routes: Routes = [
       },
       {
         path: 'transactions',
+        canActivate: [roleGuard(['ADMIN', 'TELLER'])],
         loadComponent: () =>
           import('./features/admin/transactions/admin-transactions.component').then(
             m => m.AdminTransactionsComponent
@@ -140,6 +188,7 @@ export const routes: Routes = [
       },
       {
         path: 'interest',
+        canActivate: [roleGuard('ADMIN')],
         loadComponent: () =>
           import('./features/admin/interest/admin-interest.component').then(
             m => m.AdminInterestComponent
@@ -147,6 +196,7 @@ export const routes: Routes = [
       },
       {
         path: 'audit',
+        canActivate: [roleGuard('ADMIN')],
         loadComponent: () =>
           import('./features/admin/audit/admin-audit.component').then(
             m => m.AdminAuditComponent
@@ -154,6 +204,7 @@ export const routes: Routes = [
       },
       {
         path: 'reconciliation',
+        canActivate: [roleGuard('ADMIN')],
         loadComponent: () =>
           import('./features/admin/reconciliation/admin-reconciliation.component').then(
             m => m.AdminReconciliationComponent

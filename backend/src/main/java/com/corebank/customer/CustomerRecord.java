@@ -16,6 +16,13 @@ public record CustomerRecord(
     String occupation,
     String incomeBand,
     String status,
+    boolean onboardingAcknowledged,
+    OffsetDateTime onboardingAckAt,
+    String fatherOrSpouseName,
+    String nationality,
+    String city,
+    String state,
+    String postalCode,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt
 ) {}

@@ -32,11 +32,12 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
-  it('creates the login component with empty form', () => {
+  it('creates the login component without Verify email OTP link', () => {
     expect(component).toBeTruthy();
     expect(component.form.valid).toBe(false);
     expect(component.form.value.email).toBe('');
     expect(component.form.value.password).toBe('');
+    expect(fixture.nativeElement.textContent).not.toContain('Enter OTP code');
   });
 
   it('validates email format', () => {

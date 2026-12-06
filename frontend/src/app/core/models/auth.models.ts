@@ -1,4 +1,4 @@
-// Auth domain models — aligned to docs/openapi.json
+// Auth domain models — aligned to docs/openapi.json (v2)
 
 export interface UserSummary {
   id: number;
@@ -22,7 +22,7 @@ export interface RegisterRequest {
   password: string;
   fullName: string;
   phone: string;
-  dateOfBirth: string; // ISO date string YYYY-MM-DD
+  dateOfBirth: string; // YYYY-MM-DD
   address?: string;
 }
 
@@ -35,6 +35,20 @@ export interface RegisterResponse {
   dateOfBirth: string;
   address?: string;
   status: string;
+}
+
+export interface VerifyEmailRequest {
+  email: string;
+  otp: string;
+}
+
+export interface ResendOtpRequest {
+  email: string;
+}
+
+export interface ResendOtpResponse {
+  status: string;
+  message: string;
 }
 
 export interface ApiError {

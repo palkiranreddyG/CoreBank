@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
 
 /**
- * LoadingSkeletonComponent — animated placeholder while content loads.
+ * LoadingSkeletonComponent — warm stone shimmer placeholder while content loads.
  */
 @Component({
   selector: 'app-loading-skeleton',
@@ -35,47 +35,28 @@ import { Component, ChangeDetectionStrategy, input, computed } from '@angular/co
     .skeleton {
       background: linear-gradient(
         90deg,
-        var(--cb-lavender) 25%,
-        rgba(237, 236, 251, 0.5) 50%,
-        var(--cb-lavender) 75%
+        var(--cb-surface-subtle) 25%,
+        #FAF8F4 50%,
+        var(--cb-surface-subtle) 75%
       );
       background-size: 200% 100%;
-      animation: skeleton-shimmer 1.5s infinite;
+      animation: cb-shimmer 1.4s infinite linear;
       border-radius: var(--cb-radius-sm);
     }
 
     @media (prefers-reduced-motion: reduce) {
       .skeleton {
         animation: none;
-        background: var(--cb-lavender);
+        background: var(--cb-surface-subtle);
       }
     }
 
-    .skeleton--line {
-      height: 16px;
-      width: 100%;
-    }
-
-    .skeleton--long  { width: 80%; }
-    .skeleton--medium { width: 55%; }
-    .skeleton--short  { width: 35%; }
-
-    .skeleton--card {
-      height: 120px;
-      width: 100%;
-      border-radius: var(--cb-radius-md);
-    }
-
-    .skeleton-row {
-      display: flex;
-      flex-direction: column;
-      gap: var(--cb-space-xs);
-    }
-
-    @keyframes skeleton-shimmer {
-      0%   { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
+    .skeleton--line { height: 15px; width: 100%; }
+    .skeleton--long { width: 82%; }
+    .skeleton--medium { width: 58%; }
+    .skeleton--short { width: 34%; }
+    .skeleton--card { height: 112px; width: 100%; border-radius: var(--cb-radius-md); }
+    .skeleton-row { display: flex; flex-direction: column; gap: 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

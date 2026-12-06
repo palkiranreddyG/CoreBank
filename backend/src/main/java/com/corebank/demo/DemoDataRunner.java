@@ -101,17 +101,17 @@ public class DemoDataRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (userRepository.existsByEmail(ALICE_EMAIL)) {
-            log.info("[DEMO] Demo users already exist — skipping seed.");
-            System.exit(0);
-            return;
-        }
-
-        log.info("[DEMO] Seeding v2 demo data...");
-
         try {
-            // Seed TELLER employee
+            // Always ensure TELLER demo account exists and is active/unlocked even on already-seeded DBs
             long tellerId = ensureTeller();
+
+            if (userRepository.existsByEmail(ALICE_EMAIL)) {
+                log.info("[DEMO] Demo users already exist — teller verified, skipping customer re-seed.");
+                System.exit(0);
+                return;
+            }
+
+            log.info("[DEMO] Seeding v2 demo data...");
             CurrentUser teller = currentUser(tellerId);
             CurrentUser admin = adminUser();
 
@@ -191,11 +191,18 @@ public class DemoDataRunner implements CommandLineRunner {
     }
 
     private long ensureTeller() {
+        String hash = passwordEncoder.encode("DemoTeller@2024");
         var existing = userRepository.findByEmail(TELLER_EMAIL);
         if (existing.isPresent()) {
-            return existing.get().id();
+            long userId = existing.get().id();
+            jdbcTemplate.update(
+                "UPDATE users SET password_hash = ?, status = 'ACTIVE', failed_login_count = 0, locked_until = NULL, updated_at = now() WHERE id = ?",
+                hash, userId
+            );
+            userRepository.addRoleToUser(userId, "TELLER");
+            log.info("[DEMO] Verified/repaired teller user: {} (userId={})", TELLER_EMAIL, userId);
+            return userId;
         }
-        String hash = passwordEncoder.encode("DemoTeller@2024");
         Long userId = userRepository.createUser(TELLER_EMAIL, hash, "ACTIVE");
         userRepository.addRoleToUser(userId, "TELLER");
         log.info("[DEMO] Created teller user: {} (userId={})", TELLER_EMAIL, userId);
@@ -218,6 +225,10 @@ public class DemoDataRunner implements CommandLineRunner {
         KycSubmissionItem sub = submitKycOnly(email, password, name, phone, dob, address, occupation, incomeBand, docType, docNumber);
         kycService.approve(admin, sub.id());
         var user = userRepository.findByEmail(email).orElseThrow();
+        jdbcTemplate.update(
+            "UPDATE customers SET onboarding_ack_at = COALESCE(onboarding_ack_at, now()), onboarding_acknowledged = TRUE, updated_at = now() WHERE user_id = ?",
+            user.id()
+        );
         CurrentUser cu = currentUser(user.id());
         mpinService.setMpin(cu, mpin);
         return user.id();

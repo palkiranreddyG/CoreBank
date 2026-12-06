@@ -495,4 +495,99 @@ class TransferSecurityAndFeaturesIT {
                     """.formatted(sender.email())))
             .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("MPIN status check and beneficiary quick-send prepare-transfer regression test")
+    void mpinStatusAndBeneficiaryQuickSend() throws Exception {
+        TestSupport.TestCustomer noMpin = testSupport.createVerifiedCustomerWithoutKyc("mpinst", "StrongPassword123!");
+        mockMvc.perform(get("/api/v1/security/mpin/status")
+                .header("Authorization", "Bearer " + noMpin.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mpinSet").value(false));
+
+        // Complete profile + KYC + approve -> still mpinSet=false until POST /mpin
+        mockMvc.perform(put("/api/v1/customers/me/profile-completion")
+                .header("Authorization", "Bearer " + noMpin.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"address":"10 MG Road","occupation":"Engineer","incomeBand":"10L_25L"}
+                    """))
+            .andExpect(status().isOk());
+        MvcResult kycRes = mockMvc.perform(post("/api/v1/kyc/submissions")
+                .header("Authorization", "Bearer " + noMpin.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"documentType":"PAN","documentNumber":"MPINS1234K"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long subId = objectMapper.readTree(kycRes.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/v1/admin/kyc/" + subId + "/approve")
+                .header("Authorization", "Bearer " + testSupport.getAdmin().token()))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/security/mpin/status")
+                .header("Authorization", "Bearer " + noMpin.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mpinSet").value(false));
+
+        mockMvc.perform(post("/api/v1/security/mpin")
+                .header("Authorization", "Bearer " + noMpin.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"mpin":"482916"}
+                    """))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/security/mpin/status")
+                .header("Authorization", "Bearer " + noMpin.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mpinSet").value(true));
+
+        TestSupport.TestCustomer fresh = testSupport.createApprovedCustomer("benowner");
+        TestSupport.TestCustomer recipient = testSupport.createApprovedCustomer("benqs");
+        TestSupport.TestCustomer outsider = testSupport.createApprovedCustomer("benout");
+
+        MvcResult verifyRes = mockMvc.perform(post("/api/v1/transfers/verify-recipient")
+                .header("Authorization", "Bearer " + fresh.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"accountNumber":"%s"}
+                    """.formatted(recipient.primaryAccountNumber())))
+            .andExpect(status().isOk())
+            .andReturn();
+        String verifyToken = objectMapper.readTree(verifyRes.getResponse().getContentAsString())
+            .get("verificationToken").asText();
+
+        MvcResult benRes = mockMvc.perform(post("/api/v1/beneficiaries")
+                .header("Authorization", "Bearer " + fresh.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"verificationToken":"%s","nickname":"Ben Quick"}
+                    """.formatted(verifyToken)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long benId = objectMapper.readTree(benRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Outsider cannot prepare-transfer -> 404
+        mockMvc.perform(post("/api/v1/beneficiaries/" + benId + "/prepare-transfer")
+                .header("Authorization", "Bearer " + outsider.token()))
+            .andExpect(status().isNotFound());
+
+        // Owner receives fresh verificationToken + target details
+        mockMvc.perform(post("/api/v1/beneficiaries/" + benId + "/prepare-transfer")
+                .header("Authorization", "Bearer " + fresh.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.beneficiaryId").value(benId))
+            .andExpect(jsonPath("$.accountNumber").value(recipient.primaryAccountNumber()))
+            .andExpect(jsonPath("$.registeredName").value(recipient.fullName()))
+            .andExpect(jsonPath("$.verificationToken").isString());
+
+        // Frozen target account -> 422 RECIPIENT_UNAVAILABLE
+        jdbcTemplate.update("UPDATE accounts SET status = 'FROZEN' WHERE id = ?", recipient.primaryAccountId());
+        mockMvc.perform(post("/api/v1/beneficiaries/" + benId + "/prepare-transfer")
+                .header("Authorization", "Bearer " + fresh.token()))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("RECIPIENT_UNAVAILABLE"));
+    }
 }

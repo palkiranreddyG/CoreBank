@@ -1,14 +1,13 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 
 /**
- * EmptyStateComponent — displayed when a list or section has no data.
+ * EmptyStateComponent — warm editorial empty state without generic dashed placeholders.
  */
 @Component({
   selector: 'app-empty-state',
   standalone: true,
-  imports: [MatIconModule, MatButtonModule],
+  imports: [MatIconModule],
   template: `
     <div class="empty-state" role="status" [attr.aria-label]="title()">
       <div class="empty-state__icon" aria-hidden="true">
@@ -19,7 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
         <p class="empty-state__description">{{ description() }}</p>
       }
       @if (actionLabel()) {
-        <button mat-flat-button color="primary" class="empty-state__action" (click)="onAction()">
+        <button type="button" class="cb-btn cb-btn--primary empty-state__action" (click)="onAction()">
           {{ actionLabel() }}
         </button>
       }
@@ -34,50 +33,49 @@ import { MatButtonModule } from '@angular/material/button';
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: var(--cb-space-huge);
+      padding: var(--cb-space-xxl) var(--cb-space-xl);
       background: var(--cb-surface);
       border-radius: var(--cb-radius-md);
-      border: 1px dashed var(--cb-border);
-      min-height: 240px;
+      border: 1px solid var(--cb-border);
+      min-height: 220px;
     }
 
     .empty-state__icon {
-      width: 56px;
-      height: 56px;
-      border-radius: var(--cb-radius-full);
-      background: var(--cb-lavender);
+      width: 48px;
+      height: 48px;
+      border-radius: var(--cb-radius-sm);
+      background: var(--cb-surface-subtle);
+      border: 1px solid var(--cb-border);
       display: flex;
       align-items: center;
       justify-content: center;
       margin-bottom: var(--cb-space-md);
 
       mat-icon {
-        font-size: 24px;
-        width: 24px;
-        height: 24px;
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
         color: var(--cb-primary);
       }
     }
 
     .empty-state__title {
-      font-size: 18px;
-      font-weight: 480;
+      font-family: var(--cb-font-display);
+      font-size: 20px;
+      font-weight: 500;
       color: var(--cb-ink);
-      margin-bottom: var(--cb-space-xs);
+      margin-bottom: 6px;
     }
 
     .empty-state__description {
       font-size: 14px;
-      font-weight: 400;
       line-height: 1.5;
       color: var(--cb-ink-secondary);
-      max-width: 360px;
+      max-width: 400px;
       margin-bottom: var(--cb-space-lg);
     }
 
-    .empty-state__action {
-      margin-top: var(--cb-space-xs);
-    }
+    .empty-state__action { margin-top: 4px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -92,4 +90,3 @@ export class EmptyStateComponent {
     this.action.emit();
   }
 }
-

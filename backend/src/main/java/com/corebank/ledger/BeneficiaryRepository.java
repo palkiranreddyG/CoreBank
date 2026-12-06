@@ -14,6 +14,8 @@ import java.util.Optional;
 @Repository
 public class BeneficiaryRepository {
 
+    public record BeneficiaryTarget(Long id, String accountNumber, String nickname) {}
+
     private final JdbcTemplate jdbc;
 
     public BeneficiaryRepository(JdbcTemplate jdbc) {
@@ -89,6 +91,22 @@ public class BeneficiaryRepository {
                     rs.getObject("created_at", OffsetDateTime.class)
                 );
             }, id, customerId));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    public Optional<BeneficiaryTarget> findTargetByIdAndCustomerId(Long id, Long customerId) {
+        String sql = """
+            SELECT b.id, a.account_number, b.nickname
+            FROM beneficiaries b
+            JOIN accounts a ON a.id = b.beneficiary_account_id
+            WHERE b.id = ? AND b.customer_id = ? AND b.deleted_at IS NULL
+        """;
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(sql, (rs, rowNum) ->
+                new BeneficiaryTarget(rs.getLong("id"), rs.getString("account_number"), rs.getString("nickname")),
+                id, customerId));
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }

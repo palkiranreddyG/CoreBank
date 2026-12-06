@@ -34,3 +34,12 @@ export function validatePaymentAmount(val: string | number | null | undefined): 
   }
   return { valid: true, amountNumber: Number(s) };
 }
+
+/**
+ * Normalizes backend transaction direction strings ('CREDIT' / 'CR' vs 'DEBIT' / 'DR').
+ */
+export function isCreditDirection(direction: string | null | undefined): boolean {
+  if (!direction) return false;
+  const norm = direction.trim().toUpperCase();
+  return norm === 'CREDIT' || norm === 'CR';
+}

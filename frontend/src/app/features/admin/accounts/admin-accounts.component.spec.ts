@@ -5,6 +5,7 @@ import { provideRouter, Router, ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { AdminAccountsComponent } from './admin-accounts.component';
 import { AdminService } from '../../../core/api/admin.service';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AdminPage, AdminAccountItem } from '../../../core/api/admin.models';
 import { AccountActionDialogComponent } from './account-action-dialog.component';
@@ -68,6 +69,7 @@ describe('AdminAccountsComponent', () => {
       ],
     })
       .overrideProvider(AdminService, { useValue: mockAdminService })
+      .overrideProvider(AuthService, { useValue: { isAdmin: () => true } })
       .overrideProvider(MatDialog, { useValue: mockDialog })
       .overrideProvider(NotificationService, { useValue: mockNotificationService })
       .compileComponents();

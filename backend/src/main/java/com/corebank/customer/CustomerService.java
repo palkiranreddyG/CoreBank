@@ -136,5 +136,37 @@ public class CustomerService {
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Updated customer profile not found."));
         return CustomerProfileResponse.from(updated);
     }
+
+    @Transactional
+    public CustomerProfileResponse acknowledgeOnboarding(CurrentUser currentUser) {
+        if (currentUser == null) {
+            throw new NotFoundException("CUSTOMER_NOT_FOUND", "Authenticated customer profile not found.");
+        }
+        CustomerRecord customer = customerRepository.findByUserId(currentUser.userId())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer profile not found for user."));
+
+        if (!"KYC_APPROVED".equalsIgnoreCase(customer.status())
+                && !"ACTIVE".equalsIgnoreCase(customer.status())) {
+            throw new BusinessException(
+                "INVALID_CUSTOMER_STATUS",
+                "Onboarding can only be acknowledged after KYC approval. Current status: " + customer.status()
+            );
+        }
+
+        if (customer.onboardingAckAt() == null) {
+            customerRepository.markOnboardingAcknowledged(customer.id());
+            auditService.record(
+                currentUser.userId(),
+                "ONBOARDING_ACKNOWLEDGED",
+                "CUSTOMER",
+                customer.id().toString(),
+                Map.of("status", customer.status())
+            );
+        }
+
+        CustomerRecord updated = customerRepository.findById(customer.id())
+            .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Updated customer profile not found."));
+        return CustomerProfileResponse.from(updated);
+    }
 }
 

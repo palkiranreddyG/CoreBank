@@ -1,114 +1,65 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { CustomerPaymentsComponent } from './payments.component';
 import {
   AccountsService,
   PaymentsService,
+  BeneficiariesService,
+  CustomersService,
+  SecurityService,
+  NotificationsApiService,
   Account,
-  TransactionResponse,
   TransferResponse,
 } from '../../../core/api';
 import { IdempotencyService } from '../../../core/services/idempotency.service';
-import { NotificationService } from '../../../core/services/notification.service';
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { NotificationService } from '../../../core';
 
-describe('CustomerPaymentsComponent', () => {
+describe('CustomerPaymentsComponent (v2 Send Money Stepper)', () => {
   let fixture: ComponentFixture<CustomerPaymentsComponent>;
   let component: CustomerPaymentsComponent;
-  let mockAccountsService: {
-    getAccounts: ReturnType<typeof vi.fn>;
-  };
-  let mockPaymentsService: {
-    deposit: ReturnType<typeof vi.fn>;
-    withdraw: ReturnType<typeof vi.fn>;
-    transfer: ReturnType<typeof vi.fn>;
-  };
-  let mockIdempotencyService: {
-    getKey: ReturnType<typeof vi.fn>;
-    renew: ReturnType<typeof vi.fn>;
-  };
-  let mockNotificationService: {
-    success: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-  };
-  let mockDialog: {
-    open: ReturnType<typeof vi.fn>;
-  };
+  let mockAccountsService: { getAccounts: ReturnType<typeof vi.fn> };
+  let mockPaymentsService: { verifyRecipient: ReturnType<typeof vi.fn>; transfer: ReturnType<typeof vi.fn> };
+  let mockBeneficiariesService: { list: ReturnType<typeof vi.fn>; add: ReturnType<typeof vi.fn>; prepareTransfer: ReturnType<typeof vi.fn> };
+  let mockCustomersService: { getProfile: ReturnType<typeof vi.fn> };
+  let mockSecurityService: { getMpinStatus: ReturnType<typeof vi.fn> };
+  let mockNotificationsApi: { refreshUnreadCount: ReturnType<typeof vi.fn> };
+  let mockIdempotencyService: { getKey: ReturnType<typeof vi.fn>; renew: ReturnType<typeof vi.fn> };
 
-  const mockActiveAccounts: Account[] = [
+  const activeAccounts: Account[] = [
     {
       id: 1,
       accountNumber: '100000000016',
       type: 'SAVINGS',
       status: 'ACTIVE',
       currency: 'INR',
-      balance: 10000,
+      balance: 25000,
       createdAt: '2026-01-01T00:00:00Z',
-    },
-    {
-      id: 2,
-      accountNumber: '100000000024',
-      type: 'CURRENT',
-      status: 'ACTIVE',
-      currency: 'INR',
-      balance: 5000,
-      createdAt: '2026-01-02T00:00:00Z',
-    },
-    {
-      id: 3,
-      accountNumber: '100000000032',
-      type: 'SAVINGS',
-      status: 'CLOSED',
-      currency: 'INR',
-      balance: 0,
-      createdAt: '2026-01-03T00:00:00Z',
     },
   ];
 
-  const mockTransferSuccess: TransferResponse = {
+  const mockSuccess: TransferResponse = {
     transactionId: 201,
     reference: 'TXN-TRF-201',
     type: 'TRANSFER',
     amount: 1500,
     fromAccountId: 1,
-    toMaskedAccount: '••••••••0023',
-    balanceAfter: 8500,
+    toMaskedAccount: '****0024',
+    balanceAfter: 23500,
     createdAt: '2026-02-01T10:00:00Z',
   };
 
-  const mockDepositSuccess: TransactionResponse = {
-    transactionId: 202,
-    reference: 'TXN-DEP-202',
-    type: 'DEPOSIT',
-    amount: 2000,
-    balanceAfter: 12000,
-    createdAt: '2026-02-01T11:00:00Z',
-  };
-
   beforeEach(async () => {
-    mockAccountsService = {
-      getAccounts: vi.fn().mockReturnValue(of(mockActiveAccounts)),
-    };
-    mockPaymentsService = {
-      deposit: vi.fn(),
-      withdraw: vi.fn(),
-      transfer: vi.fn(),
-    };
+    mockAccountsService = { getAccounts: vi.fn().mockReturnValue(of(activeAccounts)) };
+    mockPaymentsService = { verifyRecipient: vi.fn(), transfer: vi.fn() };
+    mockBeneficiariesService = { list: vi.fn().mockReturnValue(of([])), add: vi.fn(), prepareTransfer: vi.fn() };
+    mockCustomersService = { getProfile: vi.fn().mockReturnValue(of({ status: 'KYC_APPROVED' })) };
+    mockSecurityService = { getMpinStatus: vi.fn().mockReturnValue(of({ mpinSet: true })) };
+    mockNotificationsApi = { refreshUnreadCount: vi.fn().mockReturnValue(of({ unreadCount: 0 })) };
     mockIdempotencyService = {
-      getKey: vi.fn().mockReturnValue('initial-key-111'),
-      renew: vi.fn().mockReturnValue('renewed-key-222'),
-    };
-    mockNotificationService = {
-      success: vi.fn(),
-      error: vi.fn(),
-    };
-    mockDialog = {
-      open: vi.fn().mockReturnValue({
-        afterClosed: () => of(true),
-      }),
+      getKey: vi.fn().mockReturnValue('idem-key-111'),
+      renew: vi.fn().mockReturnValue('idem-key-222'),
     };
 
     await TestBed.configureTestingModule({
@@ -117,195 +68,124 @@ describe('CustomerPaymentsComponent', () => {
         provideRouter([]),
         { provide: AccountsService, useValue: mockAccountsService },
         { provide: PaymentsService, useValue: mockPaymentsService },
+        { provide: BeneficiariesService, useValue: mockBeneficiariesService },
+        { provide: CustomersService, useValue: mockCustomersService },
+        { provide: SecurityService, useValue: mockSecurityService },
+        { provide: NotificationsApiService, useValue: mockNotificationsApi },
         { provide: IdempotencyService, useValue: mockIdempotencyService },
-        { provide: NotificationService, useValue: mockNotificationService },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
         {
           provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: {
-                get: (key: string) => (key === 'action' ? 'transfer' : null),
-              },
-            },
-          },
+          useValue: { snapshot: { queryParamMap: { get: () => null } } },
         },
       ],
-    })
-      .overrideProvider(MatDialog, { useValue: mockDialog })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(CustomerPaymentsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  describe('Form Validation', () => {
-    it('initializes with active source accounts excluding closed accounts', () => {
-      expect(component.activeAccounts().length).toBe(2);
-      expect(component.form.controls.sourceAccountId.value).toBe(1);
-    });
-
-    it('validates amount: required, >0, max 2 decimals, max 200000.00', () => {
-      component.form.controls.amount.setValue('');
-      expect(component.form.controls.amount.invalid).toBe(true);
-
-      component.form.controls.amount.setValue('0');
-      expect(component.form.controls.amount.invalid).toBe(true);
-
-      component.form.controls.amount.setValue('100.555');
-      expect(component.form.controls.amount.invalid).toBe(true);
-
-      component.form.controls.amount.setValue('200000.01');
-      expect(component.form.controls.amount.invalid).toBe(true);
-
-      component.form.controls.amount.setValue('1500.50');
-      expect(component.form.controls.amount.valid).toBe(true);
-    });
-
-    it('validates transfer destination account: 12 digits and Luhn checksum', () => {
-      component.switchTab('TRANSFER');
-
-      // Invalid format
-      component.form.controls.toAccountNumber.setValue('12345');
-      expect(component.form.controls.toAccountNumber.invalid).toBe(true);
-
-      // 12 digits but invalid Luhn
-      component.form.controls.toAccountNumber.setValue('100000000014');
-      expect(component.form.controls.toAccountNumber.hasError('luhn')).toBe(true);
-
-      // Valid 12 digits with correct Luhn
-      component.form.controls.toAccountNumber.setValue('100000000024');
-      expect(component.form.controls.toAccountNumber.valid).toBe(true);
-    });
-
-    it('rejects transfer destination identical to source account', () => {
-      component.switchTab('TRANSFER');
-      component.form.controls.sourceAccountId.setValue(1); // Account 100000000016
-      component.form.controls.toAccountNumber.setValue('100000000016');
-
-      expect(component.form.controls.toAccountNumber.hasError('sameAccount')).toBe(true);
-    });
+  it('starts at recipient step without deposit or withdraw tabs', () => {
+    expect(component.stepIndex()).toBe(0);
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Send Money');
+    expect(text).not.toContain('Deposit');
+    expect(text).not.toContain('Withdraw');
   });
 
-  describe('Idempotency & Execution Flow', () => {
-    it('does not display success view before backend returns 2xx', () => {
-      expect(component.successResult()).toBeNull();
-      const receipt = fixture.nativeElement.querySelector('.success-card');
-      expect(receipt).toBeNull();
-    });
+  it('verifies valid Luhn recipient and advances through review, MPIN, and success receipt', () => {
+    mockPaymentsService.verifyRecipient.mockReturnValue(
+      of({ registeredName: 'Bob Mehta', maskedAccountNumber: '****0024', verificationToken: 'tok-123' })
+    );
+    mockPaymentsService.transfer.mockReturnValue(of(mockSuccess));
 
-    it('submits transfer, prompts confirmation dialog, and shows success view on 2xx', () => {
-      mockPaymentsService.transfer.mockReturnValue(of(mockTransferSuccess));
+    component.recipientForm.controls.toAccountNumber.setValue('100000000024');
+    component.verifyRecipient();
+    expect(component.verifiedRecipient()?.registeredName).toBe('Bob Mehta');
 
-      component.form.controls.sourceAccountId.setValue(1);
-      component.form.controls.toAccountNumber.setValue('100000000024');
-      component.form.controls.amount.setValue('1500.00');
+    component.goToAmount();
+    expect(component.stepIndex()).toBe(1);
 
-      component.onFormSubmit();
+    component.amountForm.patchValue({ fromAccountId: 1, amount: '1500', description: 'Rent' });
+    component.goToReview();
+    expect(component.stepIndex()).toBe(2);
 
-      expect(mockDialog.open).toHaveBeenCalledWith(
-        ConfirmDialogComponent,
-        expect.objectContaining({
-          data: expect.objectContaining({
-            title: expect.stringContaining('Transfer'),
-          }),
-        })
-      );
+    component.enterMpinStep();
+    expect(component.stepIndex()).toBe(3);
+    expect(component.activeIdempotencyKey()).toBe('idem-key-222');
 
-      expect(mockPaymentsService.transfer).toHaveBeenCalled();
-      expect(component.successResult()).toEqual(mockTransferSuccess);
-      expect(component.submitting()).toBe(false);
+    component.mpinForm.controls.mpin.setValue('482916');
+    component.submitTransfer();
 
-      fixture.detectChanges();
-      const el: HTMLElement = fixture.nativeElement;
-      expect(el.textContent).toContain('TXN-TRF-201');
-      expect(el.textContent).toContain('Transaction Completed');
-    });
+    expect(mockPaymentsService.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromAccountId: 1,
+        toAccountNumber: '100000000024',
+        amount: 1500,
+        verificationToken: 'tok-123',
+        mpin: '482916',
+      }),
+      'idem-key-222'
+    );
+    expect(component.resultState()).toBe('SUCCESS');
+    expect(component.transferResult()?.reference).toBe('TXN-TRF-201');
+  });
 
-    it('reuses the same idempotency key on retry after 409 or 503 error', () => {
-      mockPaymentsService.deposit.mockReturnValue(
-        throwError(() => ({
-          status: 503,
-          error: { message: 'Service unavailable' },
-        }))
-      );
+  it('shows generic Recipient unavailable on 422 and rate limit message on 429', () => {
+    mockPaymentsService.verifyRecipient.mockReturnValueOnce(
+      throwError(() => ({ status: 422, code: 'RECIPIENT_UNAVAILABLE', message: 'Unavailable' }))
+    );
+    component.recipientForm.controls.toAccountNumber.setValue('100000000024');
+    component.verifyRecipient();
+    expect(component.verifyError()).toBe('Recipient unavailable');
 
-      component.switchTab('DEPOSIT');
-      component.form.controls.amount.setValue('500.00');
+    mockPaymentsService.verifyRecipient.mockReturnValueOnce(
+      throwError(() => ({ status: 429, code: 'RATE_LIMIT', message: 'Slow down' }))
+    );
+    component.verifyRecipient();
+    expect(component.verifyRateLimited()).toBe(true);
+  });
 
-      const initialKey = component.currentIdempotencyKey();
+  it('retains Idempotency-Key on 503 unknown status and transitions to UNKNOWN', () => {
+    mockPaymentsService.verifyRecipient.mockReturnValue(
+      of({ registeredName: 'Bob Mehta', maskedAccountNumber: '****0024', verificationToken: 'tok-123' })
+    );
+    mockPaymentsService.transfer.mockReturnValue(
+      throwError(() => ({ status: 503, message: 'Service unavailable' }))
+    );
 
-      component.submitPayment(false);
+    component.recipientForm.controls.toAccountNumber.setValue('100000000024');
+    component.verifyRecipient();
+    component.goToAmount();
+    component.amountForm.patchValue({ fromAccountId: 1, amount: '500' });
+    component.goToReview();
+    component.enterMpinStep();
+    component.mpinForm.controls.mpin.setValue('482916');
+    component.submitTransfer();
 
-      expect(component.canRetry()).toBe(true);
-      expect(component.errorMessage()).toContain('service is temporarily unavailable');
+    expect(component.resultState()).toBe('UNKNOWN');
+    expect(component.activeIdempotencyKey()).toBe('idem-key-222');
+  });
 
-      // Now click Retry
-      mockPaymentsService.deposit.mockReturnValue(of(mockDepositSuccess));
-      component.submitPayment(true);
+  it('shows REJECTED state on wrong MPIN or lockout (422 / 429)', () => {
+    mockPaymentsService.verifyRecipient.mockReturnValue(
+      of({ registeredName: 'Bob Mehta', maskedAccountNumber: '****0024', verificationToken: 'tok-123' })
+    );
+    mockPaymentsService.transfer.mockReturnValue(
+      throwError(() => ({ status: 422, code: 'INVALID_MPIN', message: 'Invalid transaction MPIN.' }))
+    );
 
-      // Verify the SAME idempotency key was passed
-      expect(mockPaymentsService.deposit).toHaveBeenLastCalledWith(
-        1,
-        expect.anything(),
-        initialKey
-      );
-    });
+    component.recipientForm.controls.toAccountNumber.setValue('100000000024');
+    component.verifyRecipient();
+    component.goToAmount();
+    component.amountForm.patchValue({ fromAccountId: 1, amount: '500' });
+    component.goToReview();
+    component.enterMpinStep();
+    component.mpinForm.controls.mpin.setValue('999999');
+    component.submitTransfer();
 
-    it('renews idempotency key after successful transaction when making another', () => {
-      component.handleSuccess(mockDepositSuccess);
-      expect(component.successResult()).toEqual(mockDepositSuccess);
-
-      component.resetFormForAnother();
-
-      expect(mockIdempotencyService.renew).toHaveBeenCalled();
-      expect(component.currentIdempotencyKey()).toBe('renewed-key-222');
-      expect(component.successResult()).toBeNull();
-      expect(component.form.controls.amount.value).toBe('');
-    });
-
-    it('maps 422 INSUFFICIENT_FUNDS to clear inline message', () => {
-      mockPaymentsService.withdraw.mockReturnValue(
-        throwError(() => ({
-          status: 422,
-          error: { code: 'INSUFFICIENT_FUNDS', message: 'Not enough balance' },
-        }))
-      );
-
-      component.switchTab('WITHDRAW');
-      component.form.controls.amount.setValue('9000.00');
-      component.submitPayment(false);
-
-      expect(component.errorMessage()).toContain('Insufficient balance');
-      expect(component.canRetry()).toBe(false);
-    });
-
-    it('maps network timeout to status unknown message retaining key', () => {
-      mockPaymentsService.deposit.mockReturnValue(
-        throwError(() => ({
-          status: 0,
-          message: 'Network connection timeout',
-        }))
-      );
-
-      component.switchTab('DEPOSIT');
-      component.form.controls.amount.setValue('100.00');
-      component.submitPayment(false);
-
-      expect(component.errorMessage()).toContain(
-        'Status unknown, check your history before retrying'
-      );
-      expect(component.canRetry()).toBe(true);
-    });
-
-    it('prevents double-submission when already in-flight', () => {
-      component.submitting.set(true);
-
-      component.submitPayment(false);
-
-      expect(mockPaymentsService.deposit).not.toHaveBeenCalled();
-      expect(mockPaymentsService.withdraw).not.toHaveBeenCalled();
-      expect(mockPaymentsService.transfer).not.toHaveBeenCalled();
-    });
+    expect(component.resultState()).toBe('REJECTED');
+    expect(component.canRetryMpin()).toBe(true);
   });
 });

@@ -25,6 +25,8 @@ const refreshDone$ = new BehaviorSubject<string | null>(null);
 const AUTH_PATHS = [
   '/api/v1/auth/login',
   '/api/v1/auth/register',
+  '/api/v1/auth/verify-email',
+  '/api/v1/auth/resend-otp',
   '/api/v1/auth/refresh',
   '/api/v1/auth/logout',
 ];

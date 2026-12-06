@@ -167,6 +167,14 @@ public class UserRepository {
         return count != null ? count : 0;
     }
 
+    public List<Long> findUserIdsByRole(String roleName) {
+        return jdbc.queryForList(
+            "SELECT ur.user_id FROM user_roles ur JOIN roles r ON ur.role_id = r.id WHERE r.name = ? ORDER BY ur.user_id ASC",
+            Long.class,
+            roleName
+        );
+    }
+
     public Long saveRefreshToken(Long userId, UUID familyId, String tokenHash, OffsetDateTime expiresAt) {
         return jdbc.queryForObject(
             "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at) " +

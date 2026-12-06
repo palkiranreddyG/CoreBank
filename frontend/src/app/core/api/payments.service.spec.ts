@@ -1,111 +1,94 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PaymentsService } from './payments.service';
 import {
-  DepositRequest,
-  WithdrawalRequest,
   TransferRequest,
-  TransactionResponse,
   TransferResponse,
+  VerifyRecipientResponse,
+  TransactionReceiptResponse,
 } from './account.models';
 
-describe('PaymentsService', () => {
+describe('PaymentsService (v2)', () => {
   let service: PaymentsService;
   let httpTesting: HttpTestingController;
 
-  const mockTxResponse: TransactionResponse = {
-    transactionId: 101,
-    reference: 'TXN101',
-    type: 'DEPOSIT',
-    amount: 5000,
-    balanceAfter: 15000,
-    createdAt: '2026-01-01T12:00:00Z',
-  };
-
-  const mockTransferResponse: TransferResponse = {
-    transactionId: 102,
-    reference: 'TRF102',
-    type: 'TRANSFER',
-    amount: 1200,
-    fromAccountId: 1,
-    toMaskedAccount: '********0023',
-    balanceAfter: 13800,
-    createdAt: '2026-01-01T12:05:00Z',
-  };
-
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        PaymentsService,
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
+      providers: [PaymentsService, provideHttpClient(), provideHttpClientTesting()],
     });
     service = TestBed.inject(PaymentsService);
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('deposit sends POST with Idempotency-Key header and request body', () => {
-    const req: DepositRequest = { amount: 5000, description: 'Test deposit' };
-    const key = 'idem-dep-123';
+  it('verifyRecipient posts accountNumber and returns verificationToken', () => {
+    const mockRes: VerifyRecipientResponse = {
+      registeredName: 'Bob Mehta',
+      maskedAccountNumber: '****0909',
+      verificationToken: 'tok-abc-123',
+    };
 
-    let result: TransactionResponse | undefined;
-    service.deposit(1, req, key).subscribe((res) => {
-      result = res;
-    });
+    let result: VerifyRecipientResponse | undefined;
+    service.verifyRecipient('100000000909').subscribe(res => (result = res));
 
-    const httpReq = httpTesting.expectOne('/api/v1/accounts/1/deposits');
-    expect(httpReq.request.method).toBe('POST');
-    expect(httpReq.request.headers.get('Idempotency-Key')).toBe(key);
-    expect(httpReq.request.body).toEqual(req);
-    httpReq.flush(mockTxResponse);
+    const req = httpTesting.expectOne('/api/v1/transfers/verify-recipient');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ accountNumber: '100000000909' });
+    req.flush(mockRes);
 
-    expect(result).toEqual(mockTxResponse);
+    expect(result).toEqual(mockRes);
   });
 
-  it('withdraw sends POST with Idempotency-Key header and request body', () => {
-    const req: WithdrawalRequest = { amount: 2000, description: 'ATM withdrawal' };
-    const key = 'idem-wd-456';
-
-    let result: TransactionResponse | undefined;
-    service.withdraw(1, req, key).subscribe((res) => {
-      result = res;
-    });
-
-    const httpReq = httpTesting.expectOne('/api/v1/accounts/1/withdrawals');
-    expect(httpReq.request.method).toBe('POST');
-    expect(httpReq.request.headers.get('Idempotency-Key')).toBe(key);
-    expect(httpReq.request.body).toEqual(req);
-    httpReq.flush({ ...mockTxResponse, type: 'WITHDRAWAL', amount: 2000 });
-
-    expect(result?.amount).toBe(2000);
-  });
-
-  it('transfer sends POST to /api/v1/transfers with Idempotency-Key header', () => {
-    const req: TransferRequest = {
+  it('transfer sends POST to /api/v1/transfers with Idempotency-Key header, verificationToken, and mpin', () => {
+    const payload: TransferRequest = {
       fromAccountId: 1,
-      toAccountNumber: '100000000023',
+      toAccountNumber: '100000000909',
       amount: 1200,
       description: 'Rent share',
+      verificationToken: 'tok-abc-123',
+      mpin: '482916',
     };
-    const key = 'idem-trf-789';
+    const mockRes: TransferResponse = {
+      transactionId: 102,
+      reference: 'TRF102',
+      type: 'TRANSFER',
+      amount: 1200,
+      fromAccountId: 1,
+      toMaskedAccount: '****0909',
+      balanceAfter: 13800,
+      createdAt: '2026-01-01T12:05:00Z',
+    };
 
     let result: TransferResponse | undefined;
-    service.transfer(req, key).subscribe((res) => {
-      result = res;
-    });
+    service.transfer(payload, 'idem-trf-789').subscribe(res => (result = res));
 
-    const httpReq = httpTesting.expectOne('/api/v1/transfers');
-    expect(httpReq.request.method).toBe('POST');
-    expect(httpReq.request.headers.get('Idempotency-Key')).toBe(key);
-    expect(httpReq.request.body).toEqual(req);
-    httpReq.flush(mockTransferResponse);
+    const req = httpTesting.expectOne('/api/v1/transfers');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('idem-trf-789');
+    expect(req.request.body).toEqual(payload);
+    req.flush(mockRes);
 
-    expect(result).toEqual(mockTransferResponse);
+    expect(result).toEqual(mockRes);
+  });
+
+  it('getReceipt fetches transaction receipt by reference', () => {
+    const mockReceipt: TransactionReceiptResponse = {
+      transactionId: 102,
+      reference: 'TRF102',
+      type: 'TRANSFER',
+      status: 'POSTED',
+      amount: 1200,
+      timestamp: '2026-01-01T12:05:00Z',
+    };
+
+    let result: TransactionReceiptResponse | undefined;
+    service.getReceipt('TRF102').subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/v1/transactions/TRF102');
+    expect(req.request.method).toBe('GET');
+    req.flush(mockReceipt);
+
+    expect(result?.reference).toBe('TRF102');
   });
 });

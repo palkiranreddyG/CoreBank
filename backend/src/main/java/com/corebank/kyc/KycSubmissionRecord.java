@@ -1,5 +1,6 @@
 package com.corebank.kyc;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
@@ -9,6 +10,9 @@ public record KycSubmissionRecord(
     Long id,
     Long customerId,
     String customerName,
+    String customerEmail,
+    String customerPhone,
+    LocalDate dateOfBirth,
     String documentType,
     String maskedDocumentNumber,
     String documentNumberHash,
@@ -16,6 +20,19 @@ public record KycSubmissionRecord(
     String documentContentType,
     Integer documentSizeBytes,
     boolean hasDocument,
+    boolean hasPan,
+    boolean form60Declared,
+    String panMasked,
+    String ovdType,
+    String ovdNumberMasked,
+    String fatherOrSpouseName,
+    String nationality,
+    String addressLine,
+    String city,
+    String state,
+    String postalCode,
+    String occupation,
+    String incomeBand,
     String status,
     String rejectionReason,
     Long reviewedBy,

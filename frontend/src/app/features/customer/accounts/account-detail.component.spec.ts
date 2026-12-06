@@ -120,9 +120,9 @@ describe('AccountDetailComponent', () => {
     fixture = TestBed.createComponent(AccountDetailComponent);
     fixture.detectChanges();
 
-    const banner = fixture.nativeElement.querySelector('.status-banner--frozen');
+    const banner = fixture.nativeElement.querySelector('.cb-banner--warning');
     expect(banner).toBeTruthy();
-    expect(banner?.textContent).toContain('Contact support');
+    expect(banner?.textContent).toContain('Frozen');
   });
 
   it('displays explanatory banner for CLOSED account stating "Read-only"', () => {
@@ -132,7 +132,7 @@ describe('AccountDetailComponent', () => {
     fixture = TestBed.createComponent(AccountDetailComponent);
     fixture.detectChanges();
 
-    const banner = fixture.nativeElement.querySelector('.status-banner--closed');
+    const banner = fixture.nativeElement.querySelector('.cb-banner--closed');
     expect(banner).toBeTruthy();
     expect(banner?.textContent).toContain('Read-only');
   });

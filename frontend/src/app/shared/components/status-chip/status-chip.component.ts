@@ -1,6 +1,17 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
 
-export type AccountStatus = 'ACTIVE' | 'FROZEN' | 'CLOSED' | 'PENDING' | string;
+export type AccountStatus =
+  | 'ACTIVE'
+  | 'FROZEN'
+  | 'CLOSED'
+  | 'PENDING'
+  | 'PENDING_EMAIL'
+  | 'EMAIL_VERIFIED'
+  | 'PROFILE_COMPLETE'
+  | 'KYC_PENDING'
+  | 'KYC_APPROVED'
+  | 'KYC_REJECTED'
+  | string;
 
 interface StatusConfig {
   label: string;
@@ -8,15 +19,23 @@ interface StatusConfig {
 }
 
 const STATUS_MAP: Record<string, StatusConfig> = {
-  ACTIVE:  { label: 'Active',  cssClass: 'status--active'  },
-  FROZEN:  { label: 'Frozen',  cssClass: 'status--frozen'  },
-  CLOSED:  { label: 'Closed',  cssClass: 'status--closed'  },
-  PENDING: { label: 'Pending', cssClass: 'status--pending' },
+  ACTIVE:           { label: 'Active',           cssClass: 'status--active'  },
+  KYC_APPROVED:     { label: 'KYC Approved',     cssClass: 'status--active'  },
+  COMPLETED:        { label: 'Completed',        cssClass: 'status--active'  },
+  FROZEN:           { label: 'Frozen',           cssClass: 'status--frozen'  },
+  KYC_PENDING:      { label: 'KYC Under Review', cssClass: 'status--frozen'  },
+  PENDING:          { label: 'Pending',          cssClass: 'status--pending' },
+  PENDING_EMAIL:    { label: 'Verify Email',     cssClass: 'status--pending' },
+  EMAIL_VERIFIED:   { label: 'Email Verified',   cssClass: 'status--pending' },
+  PROFILE_COMPLETE: { label: 'Profile Ready',    cssClass: 'status--pending' },
+  KYC_REJECTED:     { label: 'KYC Rejected',     cssClass: 'status--rejected' },
+  REJECTED:         { label: 'Rejected',         cssClass: 'status--rejected' },
+  FAILED:           { label: 'Failed',           cssClass: 'status--rejected' },
+  CLOSED:           { label: 'Closed',           cssClass: 'status--closed'  },
 };
 
 /**
- * StatusChipComponent — accessible color-coded status indicator.
- * Maps ACTIVE/FROZEN/CLOSED/PENDING to distinct accessible colors.
+ * StatusChipComponent — accessible WCAG AA+ status badge.
  */
 @Component({
   selector: 'app-status-chip',
@@ -37,12 +56,12 @@ const STATUS_MAP: Record<string, StatusConfig> = {
     .status-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 10px;
-      border-radius: var(--cb-radius-xs);
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.28px;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--cb-radius-full);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
       white-space: nowrap;
     }
 
@@ -53,36 +72,34 @@ const STATUS_MAP: Record<string, StatusConfig> = {
       flex-shrink: 0;
     }
 
-    // ACTIVE — green (WCAG AA: 4.5:1 on white)
     .status--active {
       background: var(--cb-status-active-bg);
       color: var(--cb-status-active);
-
       .status-chip__dot { background: var(--cb-status-active); }
     }
 
-    // FROZEN — amber (WCAG AA: 4.6:1 on white)
     .status--frozen {
       background: var(--cb-status-frozen-bg);
       color: var(--cb-status-frozen);
-
       .status-chip__dot { background: var(--cb-status-frozen); }
     }
 
-    // CLOSED — slate (WCAG AA: 4.7:1 on white)
     .status--closed {
       background: var(--cb-status-closed-bg);
       color: var(--cb-status-closed);
-
       .status-chip__dot { background: var(--cb-status-closed); }
     }
 
-    // PENDING — indigo (WCAG AA: 4.5:1 on white)
     .status--pending {
       background: var(--cb-status-pending-bg);
       color: var(--cb-status-pending);
-
       .status-chip__dot { background: var(--cb-status-pending); }
+    }
+
+    .status--rejected {
+      background: var(--cb-error-bg);
+      color: var(--cb-error);
+      .status-chip__dot { background: var(--cb-error); }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,4 +112,3 @@ export class StatusChipComponent {
     return STATUS_MAP[s] ?? { label: this.status(), cssClass: 'status--closed' };
   });
 }
-

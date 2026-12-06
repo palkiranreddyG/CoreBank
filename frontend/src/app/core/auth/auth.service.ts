@@ -6,7 +6,10 @@ import {
   LoginRequest,
   RegisterRequest,
   RegisterResponse,
+  ResendOtpRequest,
+  ResendOtpResponse,
   UserSummary,
+  VerifyEmailRequest,
 } from '../models/auth.models';
 
 @Injectable({ providedIn: 'root' })
@@ -24,6 +27,12 @@ export class AuthService {
   readonly isAdmin = computed(
     () => this._currentUser()?.roles?.includes('ADMIN') ?? false
   );
+  readonly isTeller = computed(
+    () => this._currentUser()?.roles?.includes('TELLER') ?? false
+  );
+  readonly isCustomer = computed(
+    () => this._currentUser()?.roles?.includes('CUSTOMER') ?? false
+  );
 
   login(req: LoginRequest): Observable<AuthResponse> {
     return this.http
@@ -38,6 +47,20 @@ export class AuthService {
 
   register(req: RegisterRequest): Observable<RegisterResponse> {
     return this.http.post<RegisterResponse>(`${this.API}/register`, req, {
+      withCredentials: true,
+    });
+  }
+
+  verifyEmail(req: VerifyEmailRequest): Observable<{ status: string; message: string }> {
+    return this.http.post<{ status: string; message: string }>(
+      `${this.API}/verify-email`,
+      req,
+      { withCredentials: true }
+    );
+  }
+
+  resendOtp(req: ResendOtpRequest): Observable<ResendOtpResponse> {
+    return this.http.post<ResendOtpResponse>(`${this.API}/resend-otp`, req, {
       withCredentials: true,
     });
   }

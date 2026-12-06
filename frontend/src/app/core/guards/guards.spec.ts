@@ -155,5 +155,17 @@ describe('Auth Route Guards', () => {
       );
       expect(result).toBe(true);
     });
+
+    it('blocks teller from accessing /app customer portal routes', () => {
+      // @ts-expect-error accessing private signal
+      auth._accessToken.set('token');
+      // @ts-expect-error accessing private signal
+      auth._currentUser.set({ id: 2, email: 'teller@corebank.local', roles: ['TELLER'] });
+
+      const result = TestBed.runInInjectionContext(() =>
+        customerGuard(mockRoute, mockState)
+      ) as UrlTree;
+      expect((result as any).commands).toEqual(['/forbidden']);
+    });
   });
 });

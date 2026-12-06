@@ -24,6 +24,21 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
     validate-on-migrate: true
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS:true}
+            required: ${SMTP_STARTTLS_REQUIRED:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 management:
   endpoints:
@@ -34,6 +49,9 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    mail:
+      enabled: false
 
 server:
   port: 8080
@@ -43,6 +61,8 @@ server:
 
 corebank:
   business-zone: Asia/Kolkata
+  mail:
+    from: ${MAIL_FROM:${SMTP_USERNAME:}}
   limits:
     max-transaction: ${MAX_TRANSACTION_LIMIT:200000.00}
     daily-withdrawal: ${DAILY_WITHDRAWAL_LIMIT:100000.00}

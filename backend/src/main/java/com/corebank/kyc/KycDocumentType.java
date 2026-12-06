@@ -1,11 +1,14 @@
 package com.corebank.kyc;
 
 /**
- * Simulated synthetic identity document types accepted during onboarding KYC.
+ * Simulated identity and OVD document types accepted during Indian onboarding KYC.
  */
 public enum KycDocumentType {
     AADHAAR,
     PAN,
     PASSPORT,
-    DRIVING_LICENCE
+    VOTER_ID,
+    DRIVING_LICENCE,
+    NPR_LETTER,
+    NREGA_JOB_CARD
 }

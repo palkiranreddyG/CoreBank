@@ -16,6 +16,13 @@ public record CustomerProfileResponse(
     String occupation,
     String incomeBand,
     String status,
+    boolean onboardingAcknowledged,
+    OffsetDateTime onboardingAckAt,
+    String fatherOrSpouseName,
+    String nationality,
+    String city,
+    String state,
+    String postalCode,
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt
 ) {
@@ -30,6 +37,13 @@ public record CustomerProfileResponse(
             record.occupation(),
             record.incomeBand(),
             record.status(),
+            record.onboardingAckAt() != null || record.onboardingAcknowledged(),
+            record.onboardingAckAt(),
+            record.fatherOrSpouseName(),
+            record.nationality(),
+            record.city(),
+            record.state(),
+            record.postalCode(),
             record.createdAt(),
             record.updatedAt()
         );

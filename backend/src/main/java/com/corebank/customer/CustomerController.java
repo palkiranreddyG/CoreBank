@@ -3,7 +3,9 @@ package com.corebank.customer;
 import com.corebank.common.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,6 +43,13 @@ public class CustomerController {
         CurrentUser currentUser = CurrentUser.getCurrentUser();
         CustomerProfileResponse updated = customerService.completeProfile(currentUser, request);
         return ResponseEntity.ok(updated);
+    }
+
+    @PostMapping({"/me/onboarding/acknowledge", "/me/acknowledge-onboarding"})
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<CustomerProfileResponse> acknowledgeOnboarding() {
+        CurrentUser currentUser = CurrentUser.getCurrentUser();
+        return ResponseEntity.ok(customerService.acknowledgeOnboarding(currentUser));
     }
 }
 

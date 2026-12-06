@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
+import { provideRouter } from '@angular/router';
 import { CustomerProfileComponent } from './profile.component';
 import { CustomersService } from '../../../core/api/customers.service';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CustomerProfile } from '../../../core/api/customer.models';
 
@@ -44,6 +46,13 @@ describe('CustomerProfileComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CustomerProfileComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { currentUser: () => ({ id: 10, email: 'alice@demo.corebank.local', roles: ['CUSTOMER'] }) },
+        },
+      ],
     })
       .overrideProvider(CustomersService, { useValue: mockCustomersService })
       .overrideProvider(NotificationService, { useValue: mockNotificationService })
