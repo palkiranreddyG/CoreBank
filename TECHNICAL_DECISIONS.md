@@ -266,6 +266,18 @@ This document records the foundational architectural decisions, rationale, conte
   2. Add `@fontsource-variable/source-serif-4` (self-hosted open-source SIL OFL display serif for balances and editorial headings, paired with already-bundled `@fontsource-variable/inter` for UI/tables and `material-symbols` outlined icons).
   3. Add two non-breaking owner-scoped backend endpoints to resolve genuine v2 Customer Portal integration gaps: `GET /api/v1/security/mpin/status` (`{"mpinSet": boolean}`) and `POST /api/v1/beneficiaries/{id}/prepare-transfer` (reusing `RecipientVerificationService` to issue a fresh 5-minute `verificationToken` for quick-send without exposing full account numbers in list endpoints).
 
+---
+
+## ADR-026: Real Gmail SMTP Delivery, Indian KYC Requirements & Live SSE Notifications
+
+- **Status:** Accepted
+- **Context:** Customer registration OTP and KYC approval/rejection emails must be dispatched over real Gmail SMTP using environment credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`) without ever exposing OTPs or credentials. Onboarding must enforce Indian KYC norms (PAN or Form 60 + one RBI-accepted OVD) and push live KYC submission alerts to signed-in Admins.
+- **Decision:**
+  1. Add `spring-boot-starter-mail` to `backend/pom.xml` and replace simulated/logging OTP senders (`DevSimulatedMailSender`, `SilentMailSender`) with `SmtpMailSender` (`@Profile("!test & !demo")`), removing `devOtp` and `X-Dev-Otp` from API responses.
+  2. Add forward-only Flyway migration `V6__kyc_indian_requirements.sql` adding `customers.onboarding_acknowledged`, extended Indian KYC demographic/PAN/Form 60/OVD fields on `kyc_submissions`, and expanded `document_type` check constraints (`VOTER_ID`, `NPR_LETTER`, `NREGA_JOB_CARD`).
+  3. Stream real-time in-app notifications via Spring MVC `SseEmitter` (`GET /api/v1/notifications/stream`) triggered in `TransactionSynchronization.afterCommit()` and consumed via authenticated `fetch()` stream on the frontend.
+
+
 
 
 

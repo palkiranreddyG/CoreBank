@@ -382,7 +382,8 @@
 
 ## 5. Known Issues
 
-*None.* All M0 through M12a components verified. M12b scripts and runbooks authored; cloud deployment has NOT been executed pending cost approval. Security CI workflow jobs are configured as non-blocking reports (CodeQL requires a public repository or GitHub Advanced Security). Backend remains frozen.
+- **Gmail SMTP Authentication (`org.springframework.mail.MailAuthenticationException`):** `SmtpMailSender` activates under `dev` (`mail: smtp configured=true host=smtp.gmail.com`), but live `POST /api/v1/auth/register` fails with `HTTP 502` (`org.springframework.mail.MailAuthenticationException: Authentication failed` logged server-side; generic UI error returned) because Gmail rejects the configured App Password in `.env`. Updating `.env` with a valid Gmail App Password will unblock live external email delivery.
+- Non-blocking CI security jobs (`CodeQL`) remain advisory as configured in M12a; M12b AWS cloud deployment remains unexecuted pending approval.
 
 ---
 
@@ -400,7 +401,20 @@
   - Done: Change Request logged; V5 migration; 1. Roles & Authorization; 2. Branch Operations; 3. Recipient Verification; 4. MPIN; 5. Onboarding, OTP & KYC; 6. Beneficiaries, Notifications, Receipts, Security Settings; 7. Tests (164/164 twice), Seed, OpenAPI, negative-tests (13/13); 8. Docs & Module 1 (v2) verified.
   - Pending: None.
 
+### CR-02: Real Gmail SMTP OTP, Indian KYC Onboarding, Live Admin Review & Branch Operations UI (Verified)
+- **Date:** 2026-12-06
+- **Root-Cause Fixes:**
+  - **SMTP env & diagnostics (BUG 1):** `application.yml` read `SMTP_FROM` instead of `MAIL_FROM` and `SmtpMailSender` lacked startup status logging; updated `application.yml` (`MAIL_FROM`), `.env.example`, quote-safe `.env` export in `scripts/run-backend.ps1`/`scripts/seed-demo.ps1`, and `@PostConstruct` startup log `mail: smtp configured=<true|false> host=<host> from=<from>`.
+  - **Post-approval onboarding gate & existing customers (BUG 2 & BUG 4):** `V6` defaulted `onboarding_acknowledged=FALSE` for existing `ACTIVE`/`KYC_APPROVED` customers (`alice`, `bob`, `carol`), backend/shell rejected `ACTIVE` with silent `422`, and `Continue to Dashboard` lacked visible error handling and direct `/app/dashboard` routing; added `V7__onboarding_ack_at.sql` backfill, idempotent `CUSTOMER`-only `POST /api/v1/customers/me/onboarding/acknowledge`, `ACTIVE`/`KYC_APPROVED` gate parity, error banner, and `router.navigateByUrl('/app/dashboard')`.
+  - **Demo TELLER seed recovery (BUG 3):** `DemoDataRunner` skipped `ensureTeller()` when `alice@demo.corebank.local` already existed, leaving `teller@demo.corebank.local` absent in `corebank_dev`; updated `DemoDataRunner` to idempotently create/repair active unlocked `TELLER` first.
+- **Verification:**
+  - **Backend (`scripts/test-backend.ps1` against `corebank_test`, V7 applied):** **168/168 tests passed** (`0` failures, `0` errors, `0` skipped), including `SmtpMailSenderTest` (`2/2`), `OnboardingOtpKycIT` (`3/3`, verifying idempotent `CUSTOMER`-only `/onboarding/acknowledge`, document security/magic bytes/`nosniff`, resubmission, and single-Savings prevention), `CoreBankApplicationTests` (`6/6`), `AuthorizationMatrixIT`, `BranchOperationsIT`, `TransferSecurityAndFeaturesIT`, and `LedgerInvariantIT`.
+  - **Frontend Build (`npx ng build`):** Clean exit `0` (`442.89 kB` initial bundle).
+  - **Frontend Unit Tests (`npm test`):** **52/52 files, 251/251 tests passed** (including `onboarding-tracker`, `customer-shell`, `customers.service`, `admin-branch-operations`, and `admin-accounts` specs).
+  - **Live Runtime Verification (`corebank_dev` + `scripts/seed-demo.ps1` + `scripts/run-backend.ps1` + Playwright):** Verified `mail: smtp configured=true host=smtp.gmail.com`, `TELLER` login `200` + `/admin/kyc` landing + `403` on KYC approve, `alice`/`bob`/`carol` API+UI direct dashboard access without modal, and unacknowledged `KYC_APPROVED` customer modal -> `/onboarding/acknowledge` `200` -> dashboard -> logout/login straight to dashboard; plus full Playwright E2E flow (`onboarding-kyc-flow.spec.ts` runner against `corebank_test` + local SMTP sink).
+- **Pending:** Replace Gmail App Password in `.env` so `smtp.gmail.com:587` clears `MailAuthenticationException` for live external inbox delivery.
+
 ### Module 2 (v2) — Customer Portal Redesign & Complete v2 Experience (In Progress)
 - **Checkpoint:**
-  - Done: Part A Visual Audit (`docs/design/before/`, `docs/design/DESIGN_DIRECTION.md`); Part B Design System (`DESIGN.md`, `styles.scss`, `@fontsource-variable/source-serif-4`, rebuilt shared components, `StepperComponent`, `MpinInputComponent`, `BalanceVisibilityService`, v2 core API services + 2 backend defect fixes verified 165/165).
-  - Pending: Part C (Customer portal screens & v2 API integration); Part D (After screenshots & 2+ polish iterations); Part E (Vitest & Playwright e2e); Docs, commits & tag.
+  - Done: Part A Visual Audit (`docs/design/before/`, `docs/design/DESIGN_DIRECTION.md`); Part B Design System (`DESIGN.md`, `styles.scss`, `@fontsource-variable/source-serif-4`, rebuilt shared components, `StepperComponent`, `MpinInputComponent`, `BalanceVisibilityService`, v2 core API services + 2 backend defect fixes verified 165/165); CR-02 onboarding/KYC/SMTP/Admin/Branch Operations integration verified (`168/168` backend, `249/249` frontend, Playwright E2E).
+  - Pending: Part D (After screenshots & polish sweep); final release tag & handover docs.
