@@ -27,16 +27,16 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
           </div>
 
           <div class="brand-panel__center">
-            <p class="cb-eyebrow" style="margin-bottom: 10px;">Simulated Onboarding</p>
-            <h2 class="brand-panel__tagline">Verify your email to unlock profile setup.</h2>
+            <p class="cb-eyebrow" style="margin-bottom: 10px;">Account Security</p>
+            <h2 class="brand-panel__tagline">Verify your email to unlock KYC onboarding.</h2>
             <p class="brand-panel__body">
-              Email delivery is simulated in this environment. When running in dev or demo mode,
-              the API provides your 6-digit verification code directly for testing.
+              We sent a 6-digit one-time passcode to your registered email address.
+              Enter the code manually to activate your sign-in access.
             </p>
           </div>
 
           <div class="brand-panel__footer">
-            Simulated Email OTP · Codes expire after 10 minutes with limited verification attempts.
+            Email OTP · Codes expire after 10 minutes with a limit of 5 verification attempts.
           </div>
         </div>
       </aside>
@@ -49,10 +49,10 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
           </div>
 
           <header>
-            <p class="cb-eyebrow">Simulated Email OTP</p>
+            <p class="cb-eyebrow">Email Verification</p>
             <h1 class="verify-card__title">Verify your email</h1>
             <p class="verify-card__subtitle">
-              Enter the 6-digit one-time passcode generated for your account.
+              Enter the 6-digit verification code delivered to your email inbox.
             </p>
           </header>
 
@@ -61,32 +61,13 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
               <mat-icon aria-hidden="true">check_circle</mat-icon>
               <div>
                 <strong>Email Verified</strong>
-                <p>Sign in now to complete your customer profile and submit simulated KYC.</p>
+                <p>Sign in now to complete your Indian KYC verification and activate your account.</p>
               </div>
             </div>
             <a routerLink="/login" class="cb-btn cb-btn--primary" style="width:100%;">
               Continue to Sign In
             </a>
           } @else {
-            @if (devOtp()) {
-              <div class="cb-banner cb-banner--info dev-otp-banner" role="status" aria-live="polite">
-                <mat-icon aria-hidden="true">developer_mode</mat-icon>
-                <div class="dev-otp-banner__body">
-                  <strong>Simulated Dev OTP</strong>
-                  <p>
-                    Your development verification code is
-                    <code class="cb-mono dev-otp-code">{{ devOtp() }}</code>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="cb-btn cb-btn--secondary cb-btn--sm"
-                  (click)="fillDevOtp()">
-                  Use code
-                </button>
-              </div>
-            }
-
             @if (errorMessage()) {
               <div class="auth-error-banner" role="alert" aria-live="assertive">
                 <mat-icon aria-hidden="true">error_outline</mat-icon>
@@ -96,7 +77,7 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
 
             @if (statusMessage()) {
               <div class="cb-banner cb-banner--info" role="status" aria-live="polite">
-                <mat-icon aria-hidden="true">info</mat-icon>
+                <mat-icon aria-hidden="true">mark_email_read</mat-icon>
                 <span>{{ statusMessage() }}</span>
               </div>
             }
@@ -111,7 +92,7 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
                   [class.cb-input--invalid]="form.controls.email.touched && form.controls.email.invalid"
                   formControlName="email"
                   autocomplete="email"
-                  placeholder="name@example.com" />
+                  placeholder="name@gmail.com" />
                 @if (form.controls.email.touched && form.controls.email.invalid) {
                   <span class="cb-error-text">Enter the registered email address</span>
                 }
@@ -149,7 +130,7 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
             </form>
 
             <div class="verify-resend">
-              <span class="cb-hint">Didn't receive or lost the code?</span>
+              <span class="cb-hint">Didn't receive the email? Check spam or request another.</span>
               <button
                 type="button"
                 class="cb-btn cb-btn--secondary cb-btn--sm"
@@ -198,17 +179,6 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
       &__subtitle { font-size: 14px; color: var(--cb-ink-secondary); margin-top: 4px; }
     }
 
-    .dev-otp-banner { align-items: center; }
-    .dev-otp-banner__body { flex: 1; }
-    .dev-otp-code {
-      font-size: 14px;
-      font-weight: 700;
-      padding: 2px 8px;
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-xs);
-    }
-
     .verify-form { display: flex; flex-direction: column; gap: var(--cb-space-md); }
     .otp-input { letter-spacing: 0.35em; font-size: 18px; font-weight: 600; text-align: center; }
 
@@ -239,7 +209,6 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
   private readonly onboardingState = inject(OnboardingStateService);
   private readonly notification = inject(NotificationService);
 
-  readonly devOtp = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly resending = signal(false);
   readonly verified = signal(false);
@@ -260,10 +229,7 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
     const initialEmail = queryEmail || stateEmail || '';
     if (initialEmail) {
       this.form.controls.email.setValue(initialEmail);
-    }
-    const pendingDevOtp = this.onboardingState.devOtp();
-    if (pendingDevOtp) {
-      this.devOtp.set(pendingDevOtp);
+      this.statusMessage.set(`A 6-digit verification code was sent to ${initialEmail}.`);
       this.startCooldown(30);
     }
   }
@@ -271,14 +237,6 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.timerId) {
       clearInterval(this.timerId);
-    }
-  }
-
-  fillDevOtp(): void {
-    const code = this.devOtp();
-    if (code) {
-      this.form.controls.otp.setValue(code);
-      this.form.controls.otp.markAsDirty();
     }
   }
 
@@ -322,13 +280,12 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
     this.auth.resendOtp({ email: emailCtrl.value.trim() }).subscribe({
       next: res => {
         this.resending.set(false);
-        this.devOtp.set(res.devOtp ?? null);
-        this.statusMessage.set(res.message || 'A new verification code has been issued.');
+        this.statusMessage.set(res.message || 'A new verification code has been sent to your email.');
         this.startCooldown(30);
       },
       error: (err: ApiError) => {
         this.resending.set(false);
-        this.errorMessage.set(err?.message || 'Unable to resend OTP right now.');
+        this.errorMessage.set(err?.message || 'Unable to resend verification code right now.');
       },
     });
   }

@@ -35,7 +35,6 @@ export interface RegisterResponse {
   dateOfBirth: string;
   address?: string;
   status: string;
-  devOtp?: string;
 }
 
 export interface VerifyEmailRequest {
@@ -50,7 +49,6 @@ export interface ResendOtpRequest {
 export interface ResendOtpResponse {
   status: string;
   message: string;
-  devOtp?: string;
 }
 
 export interface ApiError {

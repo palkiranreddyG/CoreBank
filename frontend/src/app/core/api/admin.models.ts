@@ -187,3 +187,25 @@ export interface ReconciliationResponse {
   transactionsChecked: number;
   mismatches: string[];
 }
+
+export type BranchPaymentMethod = 'CASH' | 'CHEQUE' | 'DD';
+
+export interface BranchOperationRequest {
+  amount: number;
+  paymentMethod: BranchPaymentMethod;
+  receiptReference: string;
+  remarks?: string;
+}
+
+export interface BranchTransactionResponse {
+  transactionId: number;
+  reference: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  paymentMethod: string;
+  receiptReference: string;
+  remarks?: string | null;
+  performedBy: number;
+  createdAt: string;
+}

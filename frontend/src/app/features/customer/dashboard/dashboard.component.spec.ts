@@ -171,7 +171,7 @@ describe('CustomerDashboardComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-onboarding-tracker')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Transfers and account opening are locked');
+    expect(fixture.nativeElement.textContent).toContain('Your KYC Is Awaiting Review');
   });
 
   it('renders error state when accounts API fails', () => {

@@ -144,6 +144,44 @@
 .shell-topbar__right {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.sidenav-nav__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.kyc-nav-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--cb-radius-full);
+  background: var(--cb-primary);
+  color: #fff;
+}
+
+.notif-bell-btn {
+  position: relative;
+  &__dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: var(--cb-radius-full);
+    background: var(--cb-error);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 .shell-topbar__user-btn {

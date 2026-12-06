@@ -8,6 +8,10 @@ export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   if (!auth.isAuthenticated()) return true;
-  const dest = auth.isAdmin() ? '/admin/dashboard' : '/app/dashboard';
+  const dest = auth.isAdmin()
+    ? '/admin/dashboard'
+    : auth.isTeller()
+      ? '/admin/kyc'
+      : '/app/dashboard';
   return router.createUrlTree([dest]);
 };

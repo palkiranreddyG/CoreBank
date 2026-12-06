@@ -94,4 +94,25 @@ describe('CustomersService', () => {
     expect(service.loading()).toBe(false);
     expect(service.error()).toBe('Profile not found');
   });
+
+  it('acknowledgeOnboarding posts to /me/onboarding/acknowledge and updates profile signal', () => {
+    const acked: CustomerProfile = {
+      ...mockProfile,
+      status: 'KYC_APPROVED',
+      onboardingAcknowledged: true,
+      onboardingAckAt: '2026-12-06T14:00:00Z',
+    };
+
+    let result: CustomerProfile | undefined;
+    service.acknowledgeOnboarding().subscribe(res => {
+      result = res;
+    });
+
+    const req = httpTesting.expectOne('/api/v1/customers/me/onboarding/acknowledge');
+    expect(req.request.method).toBe('POST');
+    req.flush(acked);
+
+    expect(result).toEqual(acked);
+    expect(service.profile()).toEqual(acked);
+  });
 });

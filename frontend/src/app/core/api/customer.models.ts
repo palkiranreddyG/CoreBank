@@ -20,6 +20,13 @@ export interface CustomerProfile {
   occupation?: string;
   incomeBand?: string;
   status: CustomerStatus;
+  onboardingAcknowledged?: boolean;
+  onboardingAckAt?: string | null;
+  fatherOrSpouseName?: string;
+  nationality?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
   createdAt?: string;
   updatedAt?: string;
 }

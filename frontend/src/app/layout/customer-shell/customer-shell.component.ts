@@ -2,6 +2,7 @@ import {
   Component,
   ChangeDetectionStrategy,
   signal,
+  computed,
   ViewChild,
   inject,
   OnInit,
@@ -15,14 +16,23 @@ import { MatSidenavModule, MatSidenav } from '@angular/material/sidenav';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Subscription } from 'rxjs';
-import { AuthService } from '../../core';
+import { Subscription, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import {
+  AuthService,
+  CustomersService,
+  AccountsService,
+  Account,
+  NotificationService,
+} from '../../core';
 import {
   NotificationsApiService,
   AppNotification,
 } from '../../core/api/notifications-api.service';
 import { BalanceToggleComponent } from '../../shared/components/balance-toggle/balance-toggle.component';
+import { OnboardingTrackerComponent } from '../../features/customer/onboarding/onboarding-tracker.component';
 
 interface NavItem {
   label: string;
@@ -32,15 +42,15 @@ interface NavItem {
 }
 
 const CUSTOMER_NAV: NavItem[] = [
-  { label: 'Dashboard',     icon: 'home',            route: '/app/dashboard'     },
-  { label: 'Send Money',    icon: 'send',            route: '/app/payments'      },
-  { label: 'Accounts',      icon: 'account_balance', route: '/app/accounts'      },
-  { label: 'Beneficiaries', icon: 'group',           route: '/app/beneficiaries' },
-  { label: 'History',       icon: 'receipt_long',    route: '/app/history'       },
-  { label: 'Statements',    icon: 'description',     route: '/app/statements'    },
-  { label: 'Notifications', icon: 'notifications',   route: '/app/notifications', badge: true },
-  { label: 'Security',      icon: 'shield',          route: '/app/security'      },
-  { label: 'Profile',       icon: 'person',          route: '/app/profile'       },
+  { label: 'Dashboard', icon: 'home', route: '/app/dashboard' },
+  { label: 'Send Money', icon: 'send', route: '/app/payments' },
+  { label: 'Accounts', icon: 'account_balance', route: '/app/accounts' },
+  { label: 'Beneficiaries', icon: 'group', route: '/app/beneficiaries' },
+  { label: 'History', icon: 'receipt_long', route: '/app/history' },
+  { label: 'Statements', icon: 'description', route: '/app/statements' },
+  { label: 'Notifications', icon: 'notifications', route: '/app/notifications', badge: true },
+  { label: 'Security', icon: 'shield', route: '/app/security' },
+  { label: 'Profile', icon: 'person', route: '/app/profile' },
 ];
 
 @Component({
@@ -55,92 +65,109 @@ const CUSTOMER_NAV: NavItem[] = [
     MatIconModule,
     MatMenuModule,
     MatDividerModule,
+    MatProgressSpinnerModule,
     BalanceToggleComponent,
+    OnboardingTrackerComponent,
   ],
   template: `
     <mat-sidenav-container class="shell-container">
-      <!-- Left Rail / Mobile Drawer -->
-      <mat-sidenav
-        #sidenav
-        class="shell-rail"
-        [mode]="drawerMode()"
-        [opened]="drawerOpened()"
-        (closedStart)="drawerOpened.set(false)"
-        fixedInViewport="true"
-        [fixedTopGap]="0"
-        role="navigation"
-        aria-label="Customer navigation">
+      <!-- Left Rail / Mobile Drawer (hidden during restricted onboarding) -->
+      @if (showNormalWorkspace()) {
+        <mat-sidenav
+          #sidenav
+          class="shell-rail"
+          [mode]="drawerMode()"
+          [opened]="drawerOpened()"
+          (openedChange)="drawerOpened.set($event)"
+          fixedInViewport="true"
+          [fixedTopGap]="0"
+          role="navigation"
+          aria-label="Customer navigation">
 
-        <div class="rail-brand">
-          <span class="rail-brand__mark" aria-hidden="true">C</span>
-          <div class="rail-brand__text">
-            <span class="rail-brand__name">CoreBank</span>
-            <span class="rail-brand__sub">Personal Banking</span>
-          </div>
-        </div>
+          <div class="shell-rail__inner">
+            <div class="rail-brand">
+              <span class="rail-brand__mark" aria-hidden="true">C</span>
+              <div class="rail-brand__text">
+                <span class="rail-brand__name">CoreBank</span>
+                <span class="rail-brand__sub">Personal Banking</span>
+              </div>
+            </div>
 
-        <nav class="rail-nav">
-          @for (item of navItems; track item.route) {
-            <a
-              class="rail-nav__item"
-              [routerLink]="item.route"
-              routerLinkActive="rail-nav__item--active"
-              [routerLinkActiveOptions]="{ exact: false }"
-              (click)="isMobile() && sidenav.close()"
-              [attr.aria-label]="item.label">
-              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-              <span class="rail-nav__label">{{ item.label }}</span>
-              @if (item.badge && notificationsApi.unreadCount() > 0) {
-                <span class="rail-nav__badge cb-tabular">
-                  {{ notificationsApi.unreadCount() > 99 ? '99+' : notificationsApi.unreadCount() }}
-                </span>
+            <nav class="rail-nav">
+              @for (item of navItems; track item.route) {
+                <a
+                  class="rail-nav__item"
+                  [routerLink]="item.route"
+                  routerLinkActive="rail-nav__item--active"
+                  [routerLinkActiveOptions]="{ exact: false }"
+                  (click)="isMobile() && sidenav.close()"
+                  [attr.aria-label]="item.label">
+                  <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+                  <span class="rail-nav__label">{{ item.label }}</span>
+                  @if (item.badge && notificationsApi.unreadCount() > 0) {
+                    <span class="rail-nav__badge cb-tabular">
+                      {{ notificationsApi.unreadCount() > 99 ? '99+' : notificationsApi.unreadCount() }}
+                    </span>
+                  }
+                </a>
               }
-            </a>
-          }
-        </nav>
+            </nav>
 
-        <div class="rail-footer">
-          <div class="rail-footer__user">
-            <span class="cb-eyebrow">Signed in</span>
-            <span class="rail-footer__email">{{ currentUser()?.email }}</span>
+            <div class="rail-footer">
+              <div class="rail-footer__user">
+                <span class="cb-eyebrow">Signed in</span>
+                <span class="rail-footer__email">{{ currentUser()?.email }}</span>
+              </div>
+            </div>
           </div>
-        </div>
-      </mat-sidenav>
+        </mat-sidenav>
+      }
 
       <!-- Main Workspace -->
       <mat-sidenav-content class="shell-content">
         <header class="shell-topbar no-print" role="banner">
           <div class="shell-topbar__left">
-            @if (isMobile()) {
+            @if (showNormalWorkspace()) {
               <button
                 type="button"
                 class="cb-icon-btn shell-topbar__menu-btn"
-                (click)="sidenav.toggle()"
-                aria-label="Open navigation menu">
+                (click)="toggleSidebar()"
+                [attr.aria-expanded]="drawerOpened()"
+                aria-label="Toggle navigation sidebar">
                 <mat-icon aria-hidden="true">menu</mat-icon>
               </button>
+            }
+            @if (showNormalWorkspace() && (!drawerOpened() || isMobile())) {
               <span class="shell-topbar__mobile-brand">CoreBank</span>
+            } @else if (!showNormalWorkspace()) {
+              <div class="shell-topbar__brand-inline">
+                <span class="rail-brand__mark" aria-hidden="true">C</span>
+                <span class="shell-topbar__mobile-brand">CoreBank</span>
+              </div>
+              <span class="shell-topbar__env">Customer Onboarding</span>
             } @else {
-              <span class="shell-topbar__env">Demo Environment · Simulated OTP &amp; KYC</span>
+              <span class="shell-topbar__env">CoreBank · Personal Ledger</span>
             }
           </div>
 
           <div class="shell-topbar__right">
-            <app-balance-toggle />
+            @if (showNormalWorkspace()) {
+              <app-balance-toggle />
 
-            <button
-              type="button"
-              class="cb-icon-btn notif-bell-btn"
-              (click)="toggleNotifDrawer()"
-              [attr.aria-expanded]="notifDrawerOpen()"
-              aria-label="Toggle notifications drawer">
-              <mat-icon aria-hidden="true">notifications</mat-icon>
-              @if (notificationsApi.unreadCount() > 0) {
-                <span class="notif-bell-btn__dot cb-tabular" aria-label="Unread notifications">
-                  {{ notificationsApi.unreadCount() > 9 ? '9+' : notificationsApi.unreadCount() }}
-                </span>
-              }
-            </button>
+              <button
+                type="button"
+                class="cb-icon-btn notif-bell-btn"
+                (click)="toggleNotifDrawer()"
+                [attr.aria-expanded]="notifDrawerOpen()"
+                aria-label="Toggle notifications drawer">
+                <mat-icon aria-hidden="true">notifications</mat-icon>
+                @if (notificationsApi.unreadCount() > 0) {
+                  <span class="notif-bell-btn__dot cb-tabular" aria-label="Unread notifications">
+                    {{ notificationsApi.unreadCount() > 9 ? '9+' : notificationsApi.unreadCount() }}
+                  </span>
+                }
+              </button>
+            }
 
             <button
               type="button"
@@ -153,15 +180,17 @@ const CUSTOMER_NAV: NavItem[] = [
             </button>
 
             <mat-menu #userMenu="matMenu">
-              <button mat-menu-item routerLink="/app/profile">
-                <mat-icon aria-hidden="true">person</mat-icon>
-                <span>Profile</span>
-              </button>
-              <button mat-menu-item routerLink="/app/security">
-                <mat-icon aria-hidden="true">shield</mat-icon>
-                <span>Security &amp; MPIN</span>
-              </button>
-              <mat-divider />
+              @if (showNormalWorkspace()) {
+                <button mat-menu-item routerLink="/app/profile">
+                  <mat-icon aria-hidden="true">person</mat-icon>
+                  <span>Profile</span>
+                </button>
+                <button mat-menu-item routerLink="/app/security">
+                  <mat-icon aria-hidden="true">shield</mat-icon>
+                  <span>Security &amp; MPIN</span>
+                </button>
+                <mat-divider />
+              }
               <button mat-menu-item (click)="onSignOut()">
                 <mat-icon aria-hidden="true">logout</mat-icon>
                 <span>Sign out</span>
@@ -171,31 +200,45 @@ const CUSTOMER_NAV: NavItem[] = [
         </header>
 
         <main id="main-content" class="shell-main" tabindex="-1">
-          <router-outlet />
+          @if (loadingGate()) {
+            <div class="shell-gate-loading" role="status" aria-live="polite">
+              <mat-spinner diameter="32" />
+              <span class="cb-hint">Verifying onboarding status…</span>
+            </div>
+          } @else if (onboardingGateActive()) {
+            <app-onboarding-tracker
+              [profile]="profile()"
+              [accounts]="accounts()"
+              (updated)="refreshOnboardingGate()" />
+          } @else {
+            <router-outlet />
+          }
         </main>
 
-        <!-- Mobile Bottom Navigation (<= 768px) -->
-        <nav class="shell-bottom-nav no-print" aria-label="Quick mobile navigation">
-          <a routerLink="/app/dashboard" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
-            <mat-icon aria-hidden="true">home</mat-icon>
-            <span>Home</span>
-          </a>
-          <a routerLink="/app/payments" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
-            <mat-icon aria-hidden="true">send</mat-icon>
-            <span>Send</span>
-          </a>
-          <a routerLink="/app/accounts" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
-            <mat-icon aria-hidden="true">account_balance</mat-icon>
-            <span>Accounts</span>
-          </a>
-          <a routerLink="/app/history" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
-            <mat-icon aria-hidden="true">receipt_long</mat-icon>
-            <span>History</span>
-          </a>
-        </nav>
+        <!-- Mobile Bottom Navigation (<= 768px, hidden during restricted onboarding) -->
+        @if (showNormalWorkspace()) {
+          <nav class="shell-bottom-nav no-print" aria-label="Quick mobile navigation">
+            <a routerLink="/app/dashboard" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
+              <mat-icon aria-hidden="true">home</mat-icon>
+              <span>Home</span>
+            </a>
+            <a routerLink="/app/payments" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
+              <mat-icon aria-hidden="true">send</mat-icon>
+              <span>Send</span>
+            </a>
+            <a routerLink="/app/accounts" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
+              <mat-icon aria-hidden="true">account_balance</mat-icon>
+              <span>Accounts</span>
+            </a>
+            <a routerLink="/app/history" routerLinkActive="bottom-nav--active" class="bottom-nav__item">
+              <mat-icon aria-hidden="true">receipt_long</mat-icon>
+              <span>History</span>
+            </a>
+          </nav>
+        }
 
         <!-- Slide-over Notifications Drawer -->
-        @if (notifDrawerOpen()) {
+        @if (showNormalWorkspace() && notifDrawerOpen()) {
           <div class="notif-backdrop" (click)="closeNotifDrawer()" aria-hidden="true"></div>
           <aside class="notif-drawer" role="dialog" aria-label="Recent notifications">
             <div class="notif-drawer__head">
@@ -252,17 +295,25 @@ const CUSTOMER_NAV: NavItem[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerShellComponent implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('sidenav') sidenav!: MatSidenav;
+  @ViewChild('sidenav') sidenav?: MatSidenav;
 
   private readonly auth = inject(AuthService);
+  private readonly customersService = inject(CustomersService);
+  private readonly accountsService = inject(AccountsService);
+  private readonly notification = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly platformId = inject(PLATFORM_ID);
   readonly notificationsApi = inject(NotificationsApiService);
 
   private bpSub?: Subscription;
+  private liveSub?: Subscription;
   readonly navItems = CUSTOMER_NAV;
   readonly currentUser = this.auth.currentUser;
+  readonly profile = this.customersService.profile;
+  readonly accounts = signal<Account[]>([]);
+  readonly loadingGate = signal(true);
+
   readonly isMobile = signal(false);
   readonly drawerMode = signal<'side' | 'over'>('side');
   readonly drawerOpened = signal(true);
@@ -271,8 +322,29 @@ export class CustomerShellComponent implements OnInit, AfterViewInit, OnDestroy 
   readonly drawerLoading = signal(false);
   readonly drawerItems = signal<AppNotification[]>([]);
 
+  readonly onboardingGateActive = computed(() => {
+    if (this.loadingGate()) return false;
+    const p = this.profile();
+    if (!p) return false;
+    const status = (p.status || '').toUpperCase();
+    const isApproved = status === 'KYC_APPROVED' || status === 'ACTIVE';
+    return !isApproved || p.onboardingAcknowledged !== true;
+  });
+
+  readonly showNormalWorkspace = computed(
+    () => !this.loadingGate() && !this.onboardingGateActive()
+  );
+
   ngOnInit(): void {
-    this.notificationsApi.refreshUnreadCount().subscribe({ error: () => {} });
+    this.refreshOnboardingGate();
+    this.notificationsApi.refreshUnreadCount().subscribe({ error: () => { } });
+    this.notificationsApi.connectStream(() => this.auth.accessToken());
+    this.liveSub = this.notificationsApi.liveNotification$.subscribe(n => {
+      this.notification.info(`${n.title}: ${n.message}`);
+      if (n.type === 'KYC_APPROVED' || n.type === 'KYC_REJECTED') {
+        this.refreshOnboardingGate();
+      }
+    });
   }
 
   ngAfterViewInit(): void {
@@ -287,6 +359,27 @@ export class CustomerShellComponent implements OnInit, AfterViewInit, OnDestroy 
 
   ngOnDestroy(): void {
     this.bpSub?.unsubscribe();
+    this.liveSub?.unsubscribe();
+    this.notificationsApi.disconnectStream();
+  }
+
+  refreshOnboardingGate(): void {
+    forkJoin({
+      profile: this.customersService.getProfile().pipe(catchError(() => of(null))),
+      accounts: this.accountsService.getAccounts().pipe(catchError(() => of([] as Account[]))),
+    }).subscribe({
+      next: ({ accounts }) => {
+        this.accounts.set(accounts);
+        this.loadingGate.set(false);
+      },
+      error: () => {
+        this.loadingGate.set(false);
+      },
+    });
+  }
+
+  toggleSidebar(): void {
+    this.drawerOpened.update(v => !v);
   }
 
   toggleNotifDrawer(): void {

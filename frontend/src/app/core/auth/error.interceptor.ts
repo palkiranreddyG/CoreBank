@@ -6,11 +6,11 @@ import { throwError, catchError } from 'rxjs';
 import { ApiError } from '../models/auth.models';
 
 function friendlyMessage(status: number, body: Partial<ApiError>): string {
-  if (status === 429) return 'Too many attempts — please wait a moment before trying again.';
+  if (status === 429) return body?.message || 'Too many attempts — please wait a moment before trying again.';
   if (status === 503) return 'Service temporarily unavailable — please try again shortly.';
   // Use backend message if safe (no stack traces / SQL keywords)
   const msg = body?.message ?? '';
-  if (msg && !/(Exception|at com\.|at java\.|SQL|ORA-|psql)/i.test(msg)) return msg;
+  if (msg && !/(Exception|at com\.|at java\.|SQL|ORA-|psql|smtp\.gmail|password)/i.test(msg)) return msg;
   return 'An unexpected error occurred. Please try again.';
 }
 

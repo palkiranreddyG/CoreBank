@@ -48,4 +48,10 @@ export class CustomersService {
       tap(p => this._profile.set(p))
     );
   }
+
+  acknowledgeOnboarding(): Observable<CustomerProfile> {
+    return this.http.post<CustomerProfile>(`${this.apiUrl}/me/onboarding/acknowledge`, {}).pipe(
+      tap(p => this._profile.set(p))
+    );
+  }
 }

@@ -7,7 +7,7 @@ import {
   DestroyRef,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject } from 'rxjs';
@@ -21,6 +21,7 @@ import { LoadingSkeletonComponent } from '../../../shared/components/loading-ske
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../../shared/components/error-state/error-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AdminService } from '../../../core/api/admin.service';
 import { AdminAccountItem } from '../../../core/api/admin.models';
@@ -34,6 +35,7 @@ import { AccountActionDialogComponent, AccountActionType } from './account-actio
     CommonModule,
     FormsModule,
     DatePipe,
+    RouterLink,
     MatButtonModule,
     MatIconModule,
     MatDialogModule,
@@ -173,33 +175,46 @@ import { AccountActionDialogComponent, AccountActionType } from './account-actio
                         } @else {
                           <div class="actions-group">
                             @if (acc.status === 'ACTIVE') {
-                              <button
+                              <a
                                 mat-stroked-button
-                                class="action-btn action-btn--freeze"
-                                (click)="openActionDialog(acc, 'FREEZE')"
-                                aria-label="Freeze account">
-                                <mat-icon>lock</mat-icon> Freeze
-                              </button>
+                                class="action-btn"
+                                [routerLink]="['/admin/branch-operations']"
+                                [queryParams]="{ accountNumber: acc.accountNumber }"
+                                aria-label="Branch deposit or withdrawal">
+                                <mat-icon>point_of_sale</mat-icon> Branch Ops
+                              </a>
                             }
 
-                            @if (acc.status === 'FROZEN') {
+                            @if (isAdmin()) {
+                              @if (acc.status === 'ACTIVE') {
+                                <button
+                                  mat-stroked-button
+                                  class="action-btn action-btn--freeze"
+                                  (click)="openActionDialog(acc, 'FREEZE')"
+                                  aria-label="Freeze account">
+                                  <mat-icon>lock</mat-icon> Freeze
+                                </button>
+                              }
+
+                              @if (acc.status === 'FROZEN') {
+                                <button
+                                  mat-stroked-button
+                                  class="action-btn action-btn--unfreeze"
+                                  (click)="openActionDialog(acc, 'UNFREEZE')"
+                                  aria-label="Unfreeze account">
+                                  <mat-icon>lock_open</mat-icon> Unfreeze
+                                </button>
+                              }
+
                               <button
                                 mat-stroked-button
-                                class="action-btn action-btn--unfreeze"
-                                (click)="openActionDialog(acc, 'UNFREEZE')"
-                                aria-label="Unfreeze account">
-                                <mat-icon>lock_open</mat-icon> Unfreeze
+                                color="warn"
+                                class="action-btn action-btn--close"
+                                (click)="openActionDialog(acc, 'CLOSE')"
+                                aria-label="Close account">
+                                <mat-icon>cancel</mat-icon> Close
                               </button>
                             }
-
-                            <button
-                              mat-stroked-button
-                              color="warn"
-                              class="action-btn action-btn--close"
-                              (click)="openActionDialog(acc, 'CLOSE')"
-                              aria-label="Close account">
-                              <mat-icon>cancel</mat-icon> Close
-                            </button>
                           </div>
                         }
                       </td>
@@ -281,11 +296,14 @@ import { AccountActionDialogComponent, AccountActionType } from './account-actio
 })
 export class AdminAccountsComponent implements OnInit {
   private readonly adminService = inject(AdminService);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly isAdmin = this.auth.isAdmin;
 
   readonly accounts = signal<AdminAccountItem[]>([]);
   readonly loading = signal<boolean>(true);

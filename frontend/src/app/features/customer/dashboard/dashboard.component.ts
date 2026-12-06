@@ -90,11 +90,23 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
           </div>
         </app-page-header>
 
-        @if (!isKycApproved() || mpinSet() === false) {
+        @if (!isKycApproved()) {
           <app-onboarding-tracker
             [profile]="profile()"
+            [accounts]="accounts()"
             [mpinSet]="mpinSet()"
             (updated)="loadDashboardData()" />
+        } @else if (mpinSet() === false) {
+          <div class="cb-banner cb-banner--info" role="status" style="margin-bottom: var(--cb-space-lg); justify-content: space-between; align-items: center;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <mat-icon aria-hidden="true">pin</mat-icon>
+              <div>
+                <strong>Configure your 6-digit Transaction MPIN</strong>
+                <p>Set up an MPIN in Security Settings to authorize transfers.</p>
+              </div>
+            </div>
+            <a routerLink="/app/security" class="cb-btn cb-btn--primary cb-btn--sm">Set MPIN</a>
+          </div>
         }
 
         @if (!isKycApproved()) {
@@ -487,7 +499,7 @@ export class CustomerDashboardComponent implements OnInit {
         this.accounts.set(accounts);
         this.beneficiaries.set(beneficiaries);
         this.mpinSet.set(mpinStatus ? mpinStatus.mpinSet : null);
-        this.notificationsApi.refreshUnreadCount().subscribe({ error: () => {} });
+        this.notificationsApi.refreshUnreadCount().subscribe({ error: () => { } });
 
         if (accounts.length === 0) {
           this.recentActivity.set([]);

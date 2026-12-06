@@ -139,8 +139,8 @@ export class RegisterComponent {
       .subscribe({
         next: res => {
           this.isSubmitting.set(false);
-          this.onboardingState.setPendingVerification(res.email || val.email, res.devOtp);
-          this.notification.success('Account created. Enter your verification code.');
+          this.onboardingState.setPendingVerification(res.email || val.email);
+          this.notification.success('Account created. Check your email for the 6-digit verification code.');
           this.router.navigate(['/verify-email']);
         },
         error: (err: ApiError | Error) => {

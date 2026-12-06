@@ -74,6 +74,8 @@ export class LoginComponent {
           this.router.navigateByUrl(returnUrl);
         } else if (res.user.roles.includes('ADMIN')) {
           this.router.navigate(['/admin/dashboard']);
+        } else if (res.user.roles.includes('TELLER')) {
+          this.router.navigate(['/admin/kyc']);
         } else {
           this.router.navigate(['/app/dashboard']);
         }
