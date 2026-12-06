@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * Employee REST controller for reviewing simulated KYC submissions.
  * TELLER and ADMIN can view; only ADMIN can approve or reject.
@@ -39,13 +41,24 @@ public class AdminKycController {
         return ResponseEntity.ok(kycService.listSubmissions(status, page, size));
     }
 
+    @GetMapping("/pending-count")
+    @PreAuthorize("hasAnyRole('TELLER', 'ADMIN')")
+    public ResponseEntity<Map<String, Long>> getPendingCount() {
+        return ResponseEntity.ok(Map.of("pendingCount", kycService.countPending()));
+    }
+
     @GetMapping("/submissions/{id}/document")
     @PreAuthorize("hasAnyRole('TELLER', 'ADMIN')")
-    public ResponseEntity<byte[]> getDocument(@PathVariable Long id) {
+    public ResponseEntity<byte[]> getDocument(
+            @PathVariable Long id,
+            @RequestParam(value = "download", defaultValue = "true") boolean download) {
         KycDocumentPayload payload = kycService.getDocument(id);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType(payload.contentType()));
-        headers.setContentDisposition(ContentDisposition.attachment().filename(payload.fileName()).build());
+        ContentDisposition disposition = download
+            ? ContentDisposition.attachment().filename(payload.fileName()).build()
+            : ContentDisposition.inline().filename(payload.fileName()).build();
+        headers.setContentDisposition(disposition);
         headers.set("X-Content-Type-Options", "nosniff");
         return ResponseEntity.ok().headers(headers).body(payload.data());
     }

@@ -11,7 +11,12 @@ import com.corebank.common.error.NotFoundException;
 import com.corebank.common.security.CurrentUser;
 import com.corebank.customer.CustomerRecord;
 import com.corebank.customer.CustomerRepository;
+import com.corebank.identity.MailSender;
+import com.corebank.identity.UserRecord;
+import com.corebank.identity.UserRepository;
 import com.corebank.notification.NotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,36 +25,51 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * Service managing simulated KYC onboarding submissions and employee review workflows.
+ * Service managing simulated Indian KYC onboarding submissions and employee review workflows.
  * All KYC documents and checks are simulated; no external government APIs are called.
  */
 @Service
 public class KycService {
 
+    private static final Logger log = LoggerFactory.getLogger(KycService.class);
     private static final int MAX_FILE_BYTES = 1_048_576; // 1 MB
+    private static final Pattern PAN_PATTERN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
+    private static final Pattern AADHAAR_PATTERN = Pattern.compile("^[0-9]{12}$");
+    private static final Pattern PASSPORT_PATTERN = Pattern.compile("^[A-Z][0-9]{7}$");
+    private static final Pattern VOTER_ID_PATTERN = Pattern.compile("^[A-Z]{3}[0-9]{7}$");
+    private static final Pattern DL_PATTERN = Pattern.compile("^[A-Z0-9-]{8,20}$");
+    private static final Pattern PIN_PATTERN = Pattern.compile("^[1-9][0-9]{5}$");
 
     private final KycRepository kycRepository;
     private final CustomerRepository customerRepository;
+    private final UserRepository userRepository;
     private final AccountService accountService;
     private final AuditService auditService;
     private final NotificationService notificationService;
+    private final MailSender mailSender;
 
     public KycService(
             KycRepository kycRepository,
             CustomerRepository customerRepository,
+            UserRepository userRepository,
             AccountService accountService,
             AuditService auditService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            MailSender mailSender) {
         this.kycRepository = kycRepository;
         this.customerRepository = customerRepository;
+        this.userRepository = userRepository;
         this.accountService = accountService;
         this.auditService = auditService;
         this.notificationService = notificationService;
+        this.mailSender = mailSender;
     }
 
     @Transactional
@@ -58,6 +78,16 @@ public class KycService {
             String rawDocumentType,
             String rawDocumentNumber,
             MultipartFile file) {
+        return submitKyc(currentUser, rawDocumentType, rawDocumentNumber, file, KycAdditionalDetails.empty());
+    }
+
+    @Transactional
+    public KycSubmissionItem submitKyc(
+            CurrentUser currentUser,
+            String rawDocumentType,
+            String rawDocumentNumber,
+            MultipartFile file,
+            KycAdditionalDetails details) {
         if (currentUser == null) {
             throw new NotFoundException("CUSTOMER_NOT_FOUND", "Authenticated customer not found.");
         }
@@ -73,23 +103,80 @@ public class KycService {
             );
         }
 
+        KycAdditionalDetails safeDetails = details != null ? details : KycAdditionalDetails.empty();
+        List<FieldErrorItem> fieldErrors = new ArrayList<>();
+
         KycDocumentType docType = parseDocumentType(rawDocumentType);
-        String docNumber = rawDocumentNumber != null ? rawDocumentNumber.trim() : "";
+        String docNumber = rawDocumentNumber != null ? rawDocumentNumber.trim().toUpperCase() : "";
         if (docNumber.length() < 4 || docNumber.length() > 30) {
-            throw new FieldValidationException(List.of(
-                new FieldErrorItem("documentNumber", "documentNumber must be between 4 and 30 characters.")
-            ));
+            fieldErrors.add(new FieldErrorItem("documentNumber", "documentNumber must be between 4 and 30 characters."));
+        } else {
+            validateDocumentFormat(docType, docNumber, "documentNumber", fieldErrors);
+        }
+
+        boolean hasPan = safeDetails.hasPan() == null || safeDetails.hasPan();
+        boolean form60Declared = Boolean.TRUE.equals(safeDetails.form60Declared());
+        String panMasked = null;
+        String panHash = null;
+
+        if (safeDetails.hasPan() != null) {
+            if (hasPan) {
+                String pan = safeDetails.panNumber() != null ? safeDetails.panNumber().trim().toUpperCase() : "";
+                if (!PAN_PATTERN.matcher(pan).matches()) {
+                    fieldErrors.add(new FieldErrorItem("panNumber", "Valid 10-character PAN (e.g. ABCDE1234F) is required unless Form 60 is declared."));
+                } else {
+                    panMasked = maskDocumentNumber(pan);
+                    panHash = sha256Hex("PAN:" + pan);
+                }
+            } else if (!form60Declared) {
+                fieldErrors.add(new FieldErrorItem("form60Declared", "Form 60 declaration is required when PAN is not provided."));
+            }
+        } else if (docType == KycDocumentType.PAN && fieldErrors.isEmpty()) {
+            panMasked = maskDocumentNumber(docNumber);
+            panHash = sha256Hex("PAN:" + docNumber);
+        }
+
+        String ovdType = null;
+        String ovdMasked = null;
+        String ovdHash = null;
+        if (safeDetails.ovdType() != null && !safeDetails.ovdType().isBlank()) {
+            KycDocumentType parsedOvd = parseDocumentType(safeDetails.ovdType());
+            if (parsedOvd == KycDocumentType.PAN) {
+                fieldErrors.add(new FieldErrorItem("ovdType", "Select an Officially Valid Document (Aadhaar, Passport, Voter ID, or Driving Licence)."));
+            } else {
+                ovdType = parsedOvd.name();
+                String ovdNum = safeDetails.ovdNumber() != null ? safeDetails.ovdNumber().trim().toUpperCase() : docNumber;
+                validateDocumentFormat(parsedOvd, ovdNum, "ovdNumber", fieldErrors);
+                ovdMasked = maskDocumentNumber(ovdNum);
+                ovdHash = sha256Hex(ovdType + ":" + ovdNum);
+            }
+        }
+
+        String postalCode = trimOrNull(safeDetails.postalCode());
+        if (postalCode != null && !PIN_PATTERN.matcher(postalCode).matches()) {
+            fieldErrors.add(new FieldErrorItem("postalCode", "PIN code must be a valid 6-digit Indian postal code."));
+        }
+
+        if (!fieldErrors.isEmpty()) {
+            throw new FieldValidationException(fieldErrors);
+        }
+
+        if (safeDetails.requireDocument() && (file == null || file.isEmpty())) {
+            throw new BusinessException("DOCUMENT_REQUIRED", "A supporting identity/OVD document (PNG, JPG, or PDF) is required.");
         }
 
         String masked = maskDocumentNumber(docNumber);
-        String docHash = sha256Hex(docType.name() + ":" + docNumber.toUpperCase());
+        String docHash = sha256Hex(docType.name() + ":" + docNumber);
 
         String fileName = null;
         String contentType = null;
         Integer sizeBytes = null;
         byte[] data = null;
 
-        if (file != null && !file.isEmpty()) {
+        if (file != null) {
+            if (file.isEmpty()) {
+                throw new BusinessException("INVALID_DOCUMENT_FILE", "Uploaded document file cannot be empty.");
+            }
             if (file.getSize() > MAX_FILE_BYTES) {
                 throw new BusinessException("FILE_TOO_LARGE", "Uploaded document exceeds maximum allowed size of 1 MB.");
             }
@@ -110,6 +197,29 @@ public class KycService {
             }
         }
 
+        String fatherOrSpouse = trimOrNull(safeDetails.fatherOrSpouseName());
+        String nationality = trimOrNull(safeDetails.nationality());
+        String addressLine = trimOrNull(safeDetails.addressLine());
+        String city = trimOrNull(safeDetails.city());
+        String state = trimOrNull(safeDetails.state());
+        String occupation = trimOrNull(safeDetails.occupation());
+        String incomeBand = trimOrNull(safeDetails.incomeBand());
+
+        if (fatherOrSpouse != null || nationality != null || addressLine != null || city != null || state != null || postalCode != null || occupation != null || incomeBand != null) {
+            String combinedAddress = buildCombinedAddress(addressLine, city, state, postalCode);
+            customerRepository.updateKycDemographicDetails(
+                customer.id(),
+                fatherOrSpouse,
+                nationality,
+                combinedAddress,
+                city,
+                state,
+                postalCode,
+                occupation,
+                incomeBand
+            );
+        }
+
         Long submissionId = kycRepository.insert(
             customer.id(),
             docType.name(),
@@ -118,7 +228,22 @@ public class KycService {
             fileName,
             contentType,
             sizeBytes,
-            data
+            data,
+            hasPan,
+            form60Declared,
+            panMasked,
+            panHash,
+            ovdType,
+            ovdMasked,
+            ovdHash,
+            fatherOrSpouse,
+            nationality,
+            addressLine != null ? addressLine : customer.address(),
+            city,
+            state,
+            postalCode,
+            occupation != null ? occupation : customer.occupation(),
+            incomeBand != null ? incomeBand : customer.incomeBand()
         );
 
         customerRepository.updateStatus(customer.id(), "KYC_PENDING");
@@ -130,6 +255,15 @@ public class KycService {
             submissionId.toString(),
             Map.of("documentType", docType.name(), "maskedDocumentNumber", masked, "simulated", true)
         );
+
+        for (Long adminUserId : userRepository.findUserIdsByRole("ADMIN")) {
+            notificationService.notifyInTransaction(
+                adminUserId,
+                "KYC_SUBMITTED",
+                "New KYC Submission",
+                customer.fullName() + " submitted " + docType.name() + " KYC (#" + submissionId + ") for review."
+            );
+        }
 
         KycSubmissionRecord saved = kycRepository.findById(submissionId)
             .orElseThrow(() -> new NotFoundException("KYC_NOT_FOUND", "Saved KYC submission not found."));
@@ -168,6 +302,11 @@ public class KycService {
     }
 
     @Transactional(readOnly = true)
+    public long countPending() {
+        return kycRepository.countSubmissions("PENDING");
+    }
+
+    @Transactional(readOnly = true)
     public KycDocumentPayload getDocument(Long submissionId) {
         return kycRepository.findDocumentById(submissionId)
             .orElseThrow(() -> new NotFoundException("KYC_DOCUMENT_NOT_FOUND", "KYC document not found for submission: " + submissionId));
@@ -182,13 +321,13 @@ public class KycService {
             throw new BusinessException("INVALID_KYC_TRANSITION", "Only PENDING KYC submissions can be approved.");
         }
 
-        CustomerRecord customer = customerRepository.findById(submission.customerId())
+        CustomerRecord customer = customerRepository.findByIdForUpdate(submission.customerId())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer not found: " + submission.customerId()));
 
         kycRepository.updateDecision(submissionId, "APPROVED", null, adminUser.userId());
         customerRepository.updateStatus(customer.id(), "KYC_APPROVED");
 
-        // Auto-open the customer's first SAVINGS account upon KYC approval
+        // Auto-open the customer's first SAVINGS account upon KYC approval (idempotent/duplicate-safe)
         AccountResponse openedAccount = accountService.openInitialSavingsAccountForKyc(adminUser.userId(), customer);
 
         auditService.record(
@@ -211,7 +350,21 @@ public class KycService {
             "Your simulated KYC verification is approved. Savings account " + maskedAcct + " has been opened."
         );
 
-        return KycSubmissionItem.from(kycRepository.findById(submissionId).orElseThrow());
+        Boolean emailDelivered = null;
+        String emailError = null;
+        String customerEmail = userRepository.findById(customer.userId()).map(UserRecord::email).orElse(null);
+        if (customerEmail != null) {
+            try {
+                mailSender.sendKycApprovedEmail(customerEmail, customer.fullName(), maskedAcct);
+                emailDelivered = true;
+            } catch (RuntimeException ex) {
+                log.warn("KYC approved for customerId={}, but email delivery failed: {}", customer.id(), ex.getMessage());
+                emailDelivered = false;
+                emailError = ex.getMessage();
+            }
+        }
+
+        return KycSubmissionItem.from(kycRepository.findById(submissionId).orElseThrow(), emailDelivered, emailError);
     }
 
     @Transactional
@@ -229,7 +382,7 @@ public class KycService {
             throw new BusinessException("INVALID_KYC_TRANSITION", "Only PENDING KYC submissions can be rejected.");
         }
 
-        CustomerRecord customer = customerRepository.findById(submission.customerId())
+        CustomerRecord customer = customerRepository.findByIdForUpdate(submission.customerId())
             .orElseThrow(() -> new NotFoundException("CUSTOMER_NOT_FOUND", "Customer not found: " + submission.customerId()));
 
         String trimmedReason = reason.trim();
@@ -251,22 +404,73 @@ public class KycService {
             "Your simulated KYC submission was rejected: " + trimmedReason + ". You may resubmit."
         );
 
-        return KycSubmissionItem.from(kycRepository.findById(submissionId).orElseThrow());
+        Boolean emailDelivered = null;
+        String emailError = null;
+        String customerEmail = userRepository.findById(customer.userId()).map(UserRecord::email).orElse(null);
+        if (customerEmail != null) {
+            try {
+                mailSender.sendKycRejectedEmail(customerEmail, customer.fullName(), trimmedReason);
+                emailDelivered = true;
+            } catch (RuntimeException ex) {
+                log.warn("KYC rejected for customerId={}, but email delivery failed: {}", customer.id(), ex.getMessage());
+                emailDelivered = false;
+                emailError = ex.getMessage();
+            }
+        }
+
+        return KycSubmissionItem.from(kycRepository.findById(submissionId).orElseThrow(), emailDelivered, emailError);
     }
 
     private KycDocumentType parseDocumentType(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new FieldValidationException(List.of(
-                new FieldErrorItem("documentType", "documentType must be AADHAAR, PAN, PASSPORT, or DRIVING_LICENCE.")
+                new FieldErrorItem("documentType", "documentType must be AADHAAR, PAN, PASSPORT, VOTER_ID, DRIVING_LICENCE, NPR_LETTER, or NREGA_JOB_CARD.")
             ));
         }
         try {
             return KycDocumentType.valueOf(raw.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new FieldValidationException(List.of(
-                new FieldErrorItem("documentType", "documentType must be AADHAAR, PAN, PASSPORT, or DRIVING_LICENCE.")
+                new FieldErrorItem("documentType", "documentType must be AADHAAR, PAN, PASSPORT, VOTER_ID, DRIVING_LICENCE, NPR_LETTER, or NREGA_JOB_CARD.")
             ));
         }
+    }
+
+    private void validateDocumentFormat(KycDocumentType type, String value, String fieldName, List<FieldErrorItem> errors) {
+        boolean valid = switch (type) {
+            case PAN -> PAN_PATTERN.matcher(value).matches();
+            case AADHAAR -> AADHAAR_PATTERN.matcher(value).matches();
+            case PASSPORT -> PASSPORT_PATTERN.matcher(value).matches();
+            case VOTER_ID -> VOTER_ID_PATTERN.matcher(value).matches();
+            case DRIVING_LICENCE -> DL_PATTERN.matcher(value).matches();
+            case NPR_LETTER, NREGA_JOB_CARD -> value.length() >= 6 && value.length() <= 30;
+        };
+        if (!valid) {
+            String msg = switch (type) {
+                case PAN -> "PAN must be 10 characters (e.g. ABCDE1234F).";
+                case AADHAAR -> "Aadhaar number must be exactly 12 numeric digits.";
+                case PASSPORT -> "Indian Passport number must be 1 letter followed by 7 digits (e.g. A1234567).";
+                case VOTER_ID -> "Voter ID (EPIC) must be 3 letters followed by 7 digits (e.g. ABC1234567).";
+                case DRIVING_LICENCE -> "Driving Licence number must be 8 to 20 alphanumeric characters.";
+                default -> "Document number format is invalid.";
+            };
+            errors.add(new FieldErrorItem(fieldName, msg));
+        }
+    }
+
+    private String trimOrNull(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private String buildCombinedAddress(String addressLine, String city, String state, String postalCode) {
+        List<String> parts = new ArrayList<>();
+        if (addressLine != null) parts.add(addressLine);
+        if (city != null) parts.add(city);
+        if (state != null) parts.add(state);
+        if (postalCode != null) parts.add(postalCode);
+        return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
     private String maskDocumentNumber(String docNumber) {

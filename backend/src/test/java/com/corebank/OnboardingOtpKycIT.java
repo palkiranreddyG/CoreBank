@@ -296,5 +296,165 @@ class OnboardingOtpKycIT {
         assertThat(accounts).hasSize(1);
         assertThat(accounts.get(0).type()).isEqualTo("SAVINGS");
         assertThat(accounts.get(0).status()).isEqualTo("ACTIVE");
+
+        // Re-approving an already approved submission must fail and never create a duplicate Savings account
+        mockMvc.perform(post("/api/v1/admin/kyc/" + sub2Id + "/approve")
+                .header("Authorization", "Bearer " + admin.token()))
+            .andExpect(status().isUnprocessableEntity());
+        assertThat(accountRepository.findByCustomerId(unapproved.customerId())).hasSize(1);
+
+        // Customer onboarding acknowledgement workflow (CUSTOMER-only, sets onboarding_ack_at idempotently)
+        mockMvc.perform(post("/api/v1/customers/me/onboarding/acknowledge")
+                .header("Authorization", "Bearer " + teller.token()))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/customers/me/onboarding/acknowledge")
+                .header("Authorization", "Bearer " + admin.token()))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/customers/me")
+                .header("Authorization", "Bearer " + unapproved.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.onboardingAcknowledged").value(false))
+            .andExpect(jsonPath("$.onboardingAckAt").doesNotExist());
+
+        MvcResult ack1 = mockMvc.perform(post("/api/v1/customers/me/onboarding/acknowledge")
+                .header("Authorization", "Bearer " + unapproved.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.onboardingAcknowledged").value(true))
+            .andExpect(jsonPath("$.onboardingAckAt").isNotEmpty())
+            .andReturn();
+        String firstAckAt = objectMapper.readTree(ack1.getResponse().getContentAsString()).get("onboardingAckAt").asText();
+
+        // Calling acknowledge again is idempotent and preserves original onboardingAckAt
+        mockMvc.perform(post("/api/v1/customers/me/onboarding/acknowledge")
+                .header("Authorization", "Bearer " + unapproved.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.onboardingAcknowledged").value(true))
+            .andExpect(jsonPath("$.onboardingAckAt").value(firstAckAt));
+    }
+
+    @Test
+    @DisplayName("Indian KYC requirements, admin notification, decision emails, document preview, and email failure rollback on OTP")
+    void indianKycFlowAdminNotificationAndEmailDelivery() throws Exception {
+        // 1. OTP delivery failure rolls back registration cleanly
+        String failEmail = testSupport.uniqueEmail("mailfail");
+        testMailSender.failNextSend(new com.corebank.common.error.EmailDeliveryException("SMTP delivery unavailable"));
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "email": "%s",
+                        "password": "StrongPassword123!",
+                        "fullName": "Mail Fail User",
+                        "phone": "%s",
+                        "dateOfBirth": "1994-05-10"
+                    }
+                    """.formatted(failEmail, testSupport.uniquePhone())))
+            .andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("EMAIL_DELIVERY_FAILED"));
+        Integer userCount = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM users WHERE lower(email) = lower(?)", Integer.class, failEmail);
+        assertThat(userCount).isZero();
+
+        // 2. Normal customer completes Indian KYC with Form 60 + Voter ID (Driving Licence not required)
+        TestSupport.TestCustomer cust = testSupport.createVerifiedCustomerWithoutKyc("indkyc", "StrongPassword123!");
+        TestSupport.TestEmployee teller = testSupport.createTeller();
+        TestSupport.TestEmployee admin = testSupport.getAdmin();
+
+        mockMvc.perform(put("/api/v1/customers/me/profile-completion")
+                .header("Authorization", "Bearer " + cust.token())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"address":"10 MG Road, Bengaluru, Karnataka - 560001","occupation":"Salaried","incomeBand":"10L_25L"}
+                    """))
+            .andExpect(status().isOk());
+
+        // Missing required document when requireDocument=true -> 422 DOCUMENT_REQUIRED
+        mockMvc.perform(multipart("/api/v1/kyc/submissions")
+                .param("documentType", "VOTER_ID")
+                .param("documentNumber", "ABC1234567")
+                .param("hasPan", "false")
+                .param("form60Declared", "true")
+                .param("ovdType", "VOTER_ID")
+                .param("ovdNumber", "ABC1234567")
+                .param("requireDocument", "true")
+                .header("Authorization", "Bearer " + cust.token()))
+            .andExpect(status().isUnprocessableEntity())
+            .andExpect(jsonPath("$.code").value("DOCUMENT_REQUIRED"));
+
+        // Invalid PAN format rejected -> 400 VALIDATION_FAILED
+        byte[] validPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4};
+        MockMultipartFile pngFile = new MockMultipartFile("file", "voter.png", "image/png", validPng);
+        mockMvc.perform(multipart("/api/v1/kyc/submissions")
+                .file(pngFile)
+                .param("documentType", "VOTER_ID")
+                .param("documentNumber", "ABC1234567")
+                .param("hasPan", "true")
+                .param("panNumber", "INVALID")
+                .param("ovdType", "VOTER_ID")
+                .param("ovdNumber", "ABC1234567")
+                .param("requireDocument", "true")
+                .header("Authorization", "Bearer " + cust.token()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[?(@.field == 'panNumber')]").exists());
+
+        // Valid Form 60 + Voter ID + PNG upload -> 201 + Admin notification + pending-count
+        MvcResult subRes = mockMvc.perform(multipart("/api/v1/kyc/submissions")
+                .file(pngFile)
+                .param("documentType", "VOTER_ID")
+                .param("documentNumber", "ABC1234567")
+                .param("hasPan", "false")
+                .param("form60Declared", "true")
+                .param("ovdType", "VOTER_ID")
+                .param("ovdNumber", "ABC1234567")
+                .param("fatherOrSpouseName", "Rajesh Kumar")
+                .param("nationality", "Indian")
+                .param("addressLine", "10 MG Road")
+                .param("city", "Bengaluru")
+                .param("state", "Karnataka")
+                .param("postalCode", "560001")
+                .param("occupation", "Salaried")
+                .param("incomeBand", "10L_25L")
+                .param("requireDocument", "true")
+                .header("Authorization", "Bearer " + cust.token()))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.form60Declared").value(true))
+            .andExpect(jsonPath("$.ovdType").value("VOTER_ID"))
+            .andExpect(jsonPath("$.customerEmail").value(cust.email()))
+            .andReturn();
+        Long subId = objectMapper.readTree(subRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Admin received live notification and pending-count >= 1
+        mockMvc.perform(get("/api/v1/notifications?unread=true")
+                .header("Authorization", "Bearer " + admin.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[?(@.type == 'KYC_SUBMITTED')]").exists());
+
+        mockMvc.perform(get("/api/v1/admin/kyc/pending-count")
+                .header("Authorization", "Bearer " + teller.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.pendingCount").isNumber());
+
+        // Inline document preview works for TELLER/ADMIN
+        mockMvc.perform(get("/api/v1/admin/kyc/submissions/" + subId + "/document?download=false")
+                .header("Authorization", "Bearer " + teller.token()))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("inline")));
+
+        // TELLER cannot decide
+        mockMvc.perform(post("/api/v1/admin/kyc/" + subId + "/approve")
+                .header("Authorization", "Bearer " + teller.token()))
+            .andExpect(status().isForbidden());
+
+        // ADMIN approves -> emailDelivered=true and TestMailSender received APPROVED decision email
+        mockMvc.perform(post("/api/v1/admin/kyc/" + subId + "/approve")
+                .header("Authorization", "Bearer " + admin.token()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("APPROVED"))
+            .andExpect(jsonPath("$.emailDelivered").value(true));
+
+        assertThat(testMailSender.getLastDecision(cust.email())).isNotNull();
+        assertThat(testMailSender.getLastDecision(cust.email()).type()).isEqualTo("APPROVED");
     }
 }

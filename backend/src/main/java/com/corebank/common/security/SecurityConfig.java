@@ -87,7 +87,7 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts").hasAnyRole("TELLER", "ADMIN");
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/admin/accounts/*/branch-deposits", "/api/v1/admin/accounts/*/branch-withdrawals").hasAnyRole("TELLER", "ADMIN");
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/transactions").hasAnyRole("TELLER", "ADMIN");
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/kyc/submissions", "/api/v1/admin/kyc/submissions/**").hasAnyRole("TELLER", "ADMIN");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/admin/kyc/submissions", "/api/v1/admin/kyc/submissions/**", "/api/v1/admin/kyc/pending-count").hasAnyRole("TELLER", "ADMIN");
 
                 // All remaining /api/v1/admin/** endpoints require ADMIN
                 auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");

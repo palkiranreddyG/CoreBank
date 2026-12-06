@@ -18,6 +18,10 @@ Get-Content $EnvPath | ForEach-Object {
         $idx = $line.IndexOf("=")
         $key = $line.Substring(0, $idx).Trim()
         $val = $line.Substring($idx + 1).Trim()
+        if (($val.StartsWith('"') -and $val.EndsWith('"') -and $val.Length -ge 2) -or
+            ($val.StartsWith("'") -and $val.EndsWith("'") -and $val.Length -ge 2)) {
+            $val = $val.Substring(1, $val.Length - 2)
+        }
         [System.Environment]::SetEnvironmentVariable($key, $val, [System.EnvironmentVariableTarget]::Process)
     }
 }

@@ -66,9 +66,15 @@ public class AccountService {
 
     @Transactional
     public AccountResponse openInitialSavingsAccountForKyc(Long actorUserId, CustomerRecord customer) {
-        int existing = accountRepository.countNonClosedAccountsByCustomerId(customer.id());
-        if (existing > 0) {
-            return AccountResponse.from(accountRepository.findByCustomerId(customer.id()).get(0), true);
+        var existingAccounts = accountRepository.findByCustomerId(customer.id()).stream()
+            .filter(acc -> !"CLOSED".equalsIgnoreCase(acc.status()))
+            .toList();
+        if (!existingAccounts.isEmpty()) {
+            var savings = existingAccounts.stream()
+                .filter(acc -> "SAVINGS".equalsIgnoreCase(acc.type()))
+                .findFirst()
+                .orElse(existingAccounts.get(0));
+            return AccountResponse.from(savings, true);
         }
         return createCustomerAccount(actorUserId, customer, "SAVINGS");
     }

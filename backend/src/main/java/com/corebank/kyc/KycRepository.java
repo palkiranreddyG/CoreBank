@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,12 +17,34 @@ import java.util.Optional;
 @Repository
 public class KycRepository {
 
+    private static final String BASE_SELECT =
+        "SELECT k.id, k.customer_id, c.full_name AS customer_name, u.email AS customer_email, " +
+        "c.phone AS customer_phone, c.date_of_birth AS customer_dob, " +
+        "k.document_type, k.masked_document_number, k.document_number_hash, k.document_file_name, " +
+        "k.document_content_type, k.document_size_bytes, (k.document_data IS NOT NULL) AS has_document, " +
+        "k.has_pan, k.form60_declared, k.pan_masked, k.ovd_type, k.ovd_number_masked, " +
+        "COALESCE(k.father_or_spouse_name, c.father_or_spouse_name) AS father_or_spouse_name, " +
+        "COALESCE(k.nationality, c.nationality) AS nationality, " +
+        "COALESCE(k.address_line, c.address) AS address_line, " +
+        "COALESCE(k.city, c.city) AS city, " +
+        "COALESCE(k.state, c.state) AS state, " +
+        "COALESCE(k.postal_code, c.postal_code) AS postal_code, " +
+        "COALESCE(k.occupation, c.occupation) AS occupation, " +
+        "COALESCE(k.income_band, c.income_band) AS income_band, " +
+        "k.status, k.rejection_reason, k.reviewed_by, k.reviewed_at, k.submitted_at " +
+        "FROM kyc_submissions k " +
+        "JOIN customers c ON c.id = k.customer_id " +
+        "JOIN users u ON u.id = c.user_id ";
+
     private final JdbcTemplate jdbc;
 
     private final RowMapper<KycSubmissionRecord> rowMapper = (rs, rowNum) -> new KycSubmissionRecord(
         rs.getLong("id"),
         rs.getLong("customer_id"),
         rs.getString("customer_name"),
+        rs.getString("customer_email"),
+        rs.getString("customer_phone"),
+        rs.getObject("customer_dob", LocalDate.class),
         rs.getString("document_type"),
         rs.getString("masked_document_number"),
         rs.getString("document_number_hash"),
@@ -29,6 +52,19 @@ public class KycRepository {
         rs.getString("document_content_type"),
         rs.getObject("document_size_bytes", Integer.class),
         rs.getBoolean("has_document"),
+        rs.getBoolean("has_pan"),
+        rs.getBoolean("form60_declared"),
+        rs.getString("pan_masked"),
+        rs.getString("ovd_type"),
+        rs.getString("ovd_number_masked"),
+        rs.getString("father_or_spouse_name"),
+        rs.getString("nationality"),
+        rs.getString("address_line"),
+        rs.getString("city"),
+        rs.getString("state"),
+        rs.getString("postal_code"),
+        rs.getString("occupation"),
+        rs.getString("income_band"),
         rs.getString("status"),
         rs.getString("rejection_reason"),
         rs.getObject("reviewed_by", Long.class),
@@ -48,26 +84,42 @@ public class KycRepository {
             String fileName,
             String contentType,
             Integer sizeBytes,
-            byte[] documentData) {
+            byte[] documentData,
+            boolean hasPan,
+            boolean form60Declared,
+            String panMasked,
+            String panHash,
+            String ovdType,
+            String ovdNumberMasked,
+            String ovdNumberHash,
+            String fatherOrSpouseName,
+            String nationality,
+            String addressLine,
+            String city,
+            String state,
+            String postalCode,
+            String occupation,
+            String incomeBand) {
         return jdbc.queryForObject(
-            "INSERT INTO kyc_submissions (customer_id, document_type, masked_document_number, document_number_hash, " +
-            "document_file_name, document_content_type, document_size_bytes, document_data, status, submitted_at) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', now()) RETURNING id",
+            "INSERT INTO kyc_submissions (" +
+            "customer_id, document_type, masked_document_number, document_number_hash, " +
+            "document_file_name, document_content_type, document_size_bytes, document_data, " +
+            "has_pan, form60_declared, pan_masked, pan_hash, ovd_type, ovd_number_masked, ovd_number_hash, " +
+            "father_or_spouse_name, nationality, address_line, city, state, postal_code, occupation, income_band, " +
+            "status, submitted_at) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', now()) RETURNING id",
             Long.class,
             customerId, documentType, maskedDocumentNumber, documentNumberHash,
-            fileName, contentType, sizeBytes, documentData
+            fileName, contentType, sizeBytes, documentData,
+            hasPan, form60Declared, panMasked, panHash, ovdType, ovdNumberMasked, ovdNumberHash,
+            fatherOrSpouseName, nationality, addressLine, city, state, postalCode, occupation, incomeBand
         );
     }
 
     public Optional<KycSubmissionRecord> findLatestByCustomerId(Long customerId) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT k.id, k.customer_id, c.full_name AS customer_name, k.document_type, " +
-                "k.masked_document_number, k.document_number_hash, k.document_file_name, " +
-                "k.document_content_type, k.document_size_bytes, (k.document_data IS NOT NULL) AS has_document, " +
-                "k.status, k.rejection_reason, k.reviewed_by, k.reviewed_at, k.submitted_at " +
-                "FROM kyc_submissions k JOIN customers c ON c.id = k.customer_id " +
-                "WHERE k.customer_id = ? ORDER BY k.submitted_at DESC, k.id DESC LIMIT 1",
+                BASE_SELECT + "WHERE k.customer_id = ? ORDER BY k.submitted_at DESC, k.id DESC LIMIT 1",
                 rowMapper,
                 customerId
             ));
@@ -79,11 +131,7 @@ public class KycRepository {
     public Optional<KycSubmissionRecord> findById(Long id) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT k.id, k.customer_id, c.full_name AS customer_name, k.document_type, " +
-                "k.masked_document_number, k.document_number_hash, k.document_file_name, " +
-                "k.document_content_type, k.document_size_bytes, (k.document_data IS NOT NULL) AS has_document, " +
-                "k.status, k.rejection_reason, k.reviewed_by, k.reviewed_at, k.submitted_at " +
-                "FROM kyc_submissions k JOIN customers c ON c.id = k.customer_id WHERE k.id = ?",
+                BASE_SELECT + "WHERE k.id = ?",
                 rowMapper,
                 id
             ));
@@ -95,11 +143,7 @@ public class KycRepository {
     public Optional<KycSubmissionRecord> findByIdForUpdate(Long id) {
         try {
             return Optional.ofNullable(jdbc.queryForObject(
-                "SELECT k.id, k.customer_id, c.full_name AS customer_name, k.document_type, " +
-                "k.masked_document_number, k.document_number_hash, k.document_file_name, " +
-                "k.document_content_type, k.document_size_bytes, (k.document_data IS NOT NULL) AS has_document, " +
-                "k.status, k.rejection_reason, k.reviewed_by, k.reviewed_at, k.submitted_at " +
-                "FROM kyc_submissions k JOIN customers c ON c.id = k.customer_id WHERE k.id = ? FOR UPDATE OF k",
+                BASE_SELECT + "WHERE k.id = ? FOR UPDATE OF k",
                 rowMapper,
                 id
             ));
@@ -133,7 +177,7 @@ public class KycRepository {
     public long countSubmissions(String status) {
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM kyc_submissions WHERE 1=1");
         List<Object> params = new ArrayList<>();
-        if (status != null && !status.isBlank()) {
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.trim())) {
             sql.append(" AND status = ?");
             params.add(status.trim().toUpperCase());
         }
@@ -142,15 +186,9 @@ public class KycRepository {
     }
 
     public List<KycSubmissionRecord> findSubmissions(String status, int limit, int offset) {
-        StringBuilder sql = new StringBuilder(
-            "SELECT k.id, k.customer_id, c.full_name AS customer_name, k.document_type, " +
-            "k.masked_document_number, k.document_number_hash, k.document_file_name, " +
-            "k.document_content_type, k.document_size_bytes, (k.document_data IS NOT NULL) AS has_document, " +
-            "k.status, k.rejection_reason, k.reviewed_by, k.reviewed_at, k.submitted_at " +
-            "FROM kyc_submissions k JOIN customers c ON c.id = k.customer_id WHERE 1=1"
-        );
+        StringBuilder sql = new StringBuilder(BASE_SELECT + "WHERE 1=1");
         List<Object> params = new ArrayList<>();
-        if (status != null && !status.isBlank()) {
+        if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status.trim())) {
             sql.append(" AND k.status = ?");
             params.add(status.trim().toUpperCase());
         }

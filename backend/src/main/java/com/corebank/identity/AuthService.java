@@ -64,7 +64,6 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final SecureRandom secureRandom;
     private final boolean cookieSecure;
-    private final boolean exposeDevOtp;
     private final List<String> allowedOrigins;
 
     public AuthService(
@@ -94,7 +93,6 @@ public class AuthService {
 
         boolean isDevOrTest = env.acceptsProfiles(Profiles.of("dev", "test"));
         this.cookieSecure = !isDevOrTest;
-        this.exposeDevOtp = env.acceptsProfiles(Profiles.of("dev", "demo"));
 
         this.allowedOrigins = Arrays.stream(allowedOriginsStr.split(","))
             .map(String::trim)
@@ -174,8 +172,7 @@ public class AuthService {
             phone,
             dob,
             request.address(),
-            "PENDING_EMAIL",
-            exposeDevOtp ? otpCode : null
+            "PENDING_EMAIL"
         );
     }
 
@@ -233,16 +230,14 @@ public class AuthService {
                 auditService.record(user.id(), "OTP_RESENT", "USER", user.id().toString(), Map.of());
                 return new ResendOtpResponse(
                     "ok",
-                    "If the account is pending verification, a verification code has been sent.",
-                    exposeDevOtp ? otpCode : null
+                    "If the account is pending verification, a verification code has been sent."
                 );
             }
         }
 
         return new ResendOtpResponse(
             "ok",
-            "If the account is pending verification, a verification code has been sent.",
-            null
+            "If the account is pending verification, a verification code has been sent."
         );
     }
 

@@ -1,13 +1,9 @@
 package com.corebank.identity;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 /**
- * Response body for simulated OTP resend. {@code devOtp} is populated ONLY in dev/demo profiles.
+ * Response body for OTP resend requests.
  */
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ResendOtpResponse(
     String status,
-    String message,
-    String devOtp
+    String message
 ) {}
