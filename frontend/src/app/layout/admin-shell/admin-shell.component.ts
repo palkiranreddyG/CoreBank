@@ -38,15 +38,15 @@ interface NavItem {
 }
 
 const ADMIN_NAV: NavItem[] = [
-  { label: 'Dashboard',       icon: 'dashboard',       route: '/admin/dashboard',      adminOnly: true  },
-  { label: 'KYC Review',      icon: 'verified_user',   route: '/admin/kyc',               kycBadge: true   },
-  { label: 'Branch Operations', icon: 'point_of_sale', route: '/admin/branch-operations'                    },
-  { label: 'Customers',       icon: 'people',          route: '/admin/customers'                           },
-  { label: 'Accounts',        icon: 'account_balance', route: '/admin/accounts'                         },
-  { label: 'Transactions',    icon: 'receipt_long',    route: '/admin/transactions'                     },
-  { label: 'Interest',        icon: 'percent',         route: '/admin/interest',       adminOnly: true  },
-  { label: 'Audit',           icon: 'policy',          route: '/admin/audit',          adminOnly: true  },
-  { label: 'Reconciliation',  icon: 'balance',         route: '/admin/reconciliation', adminOnly: true  },
+  { label: 'Dashboard', icon: 'dashboard', route: '/admin/dashboard', adminOnly: true },
+  { label: 'KYC Review', icon: 'verified_user', route: '/admin/kyc', kycBadge: true },
+  { label: 'Branch Operations', icon: 'point_of_sale', route: '/admin/branch-operations' },
+  { label: 'Customers', icon: 'people', route: '/admin/customers' },
+  { label: 'Accounts', icon: 'account_balance', route: '/admin/accounts' },
+  { label: 'Transactions', icon: 'receipt_long', route: '/admin/transactions' },
+  { label: 'Interest', icon: 'percent', route: '/admin/interest', adminOnly: true },
+  { label: 'Audit', icon: 'policy', route: '/admin/audit', adminOnly: true },
+  { label: 'Reconciliation', icon: 'balance', route: '/admin/reconciliation', adminOnly: true },
 ];
 
 @Component({
@@ -284,14 +284,14 @@ export class AdminShellComponent implements OnInit, AfterViewInit, OnDestroy {
   private liveSub?: Subscription;
 
   ngOnInit(): void {
-    this.notificationsApi.refreshUnreadCount().subscribe({ error: () => {} });
-    this.adminService.getPendingKycCount().subscribe({ error: () => {} });
+    this.notificationsApi.refreshUnreadCount().subscribe({ error: () => { } });
+    this.adminService.getPendingKycCount().subscribe({ error: () => { } });
     this.notificationsApi.connectStream(() => this.auth.accessToken());
 
     this.liveSub = this.notificationsApi.liveNotification$.subscribe(n => {
       this.notification.info(`${n.title}: ${n.message}`);
       if (n.type === 'KYC_SUBMITTED') {
-        this.adminService.getPendingKycCount().subscribe({ error: () => {} });
+        this.adminService.getPendingKycCount().subscribe({ error: () => { } });
       }
       if (this.notifDrawerOpen()) {
         this.drawerItems.update(list => [n, ...list]);
