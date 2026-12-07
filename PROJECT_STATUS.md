@@ -425,4 +425,5 @@
   - UI Admin & Status Pages: Restyled admin dashboard, KYC queue & strong-glass document/rejection modals, branch operations, customers, customer detail, accounts, transactions, interest, audit, reconciliation, forbidden, and not-found with warm-paper cards, pale-tinted Material/native controls, Source Serif 4 hierarchy, and CSS-only stagger motion.
   - UI Home Landing (Step 1): Rebuilt `/` landing page (`HomeComponent`, `hero.webp`/`hero.png`, navbar, hero, 4 feature cards, 3-step onboarding, security panel, footer, responsive layout, `ng build` clean).
   - UI Home Landing (Verified): Completed 3 visual diff passes against `home-target.png` (`1672x941`, `1440x900`, `1280x800`, `390x844` in `screenshots/home/`), click/scroll/contrast checks, emoji scan (0 hits), `ng build` clean, `npm test` 253/253 passed.
-  - Pending: None for Home; final backend/portal regression if desired.
+  - UI Login Page (Step 1): Restyled `/login` (`login.component.html`/`.scss`, `login-bg.webp`/`login-bg.png`, full-bleed backdrop + left overview + right liquid-glass card, `ng build` clean).
+  - Pending: Visual diff passes against `login-target.png`, live backend functional click-tests, and final `npm test`.
