@@ -203,8 +203,8 @@ import { AdminCustomerItem } from '../../../core/api/admin.models';
     .clear-search-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--cb-ink-secondary); padding: 4px; display: flex; align-items: center; }
     .clear-search-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .filter-select-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
-    .filter-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-    .filter-select { height: 40px; padding: 0 10px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-canvas); color: var(--cb-ink); font-size: 13px; }
+    .filter-label { font-size: 12px; font-weight: 500; color: var(--cb-ink-secondary); letter-spacing: 0.01em; }
+    .filter-select { height: 40px; padding: 0 12px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-surface); color: var(--cb-ink); font-size: 13px; }
     .filter-select:focus { outline: none; border-color: var(--cb-primary); }
     .reset-filters-btn { height: 40px; }
     .table-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-lg); box-shadow: var(--cb-shadow-1); }

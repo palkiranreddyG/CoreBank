@@ -263,27 +263,27 @@ import { AccountActionDialogComponent, AccountActionType } from './account-actio
     .clear-search-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--cb-ink-secondary); padding: 4px; display: flex; align-items: center; }
     .clear-search-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .filter-select-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
-    .filter-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-    .filter-select { height: 40px; padding: 0 10px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-canvas); color: var(--cb-ink); font-size: 13px; }
+    .filter-label { font-size: 12px; font-weight: 500; color: var(--cb-ink-secondary); letter-spacing: 0.01em; }
+    .filter-select { height: 40px; padding: 0 12px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); background: var(--cb-surface); color: var(--cb-ink); font-size: 13px; }
     .filter-select:focus { outline: none; border-color: var(--cb-primary); }
     .reset-filters-btn { height: 40px; }
     .table-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-lg); box-shadow: var(--cb-shadow-1); }
     .table-summary { font-size: 13px; color: var(--cb-ink-secondary); margin-bottom: var(--cb-space-md); }
     .table-wrap { overflow-x: auto; }
-    .ref-code { font-size: 12px; font-family: monospace; background: var(--cb-canvas); padding: 2px 6px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
+    .ref-code { font-size: 12px; font-family: var(--cb-font-mono); background: var(--cb-surface-subtle); padding: 2px 8px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
     .font-500 { font-weight: 500; }
     .text-muted { color: var(--cb-ink-secondary); font-size: 13px; }
     .text-right { text-align: right; }
     .cell-truncate { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-    .kind-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
+    .kind-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
     .kind-chip--customer { background: var(--cb-surface-tint); color: var(--cb-ink); }
     .kind-chip--system { background: var(--cb-lavender); color: var(--cb-primary); }
     .actions-cell { white-space: nowrap; }
-    .actions-group { display: inline-flex; gap: 6px; justify-content: flex-end; }
-    .action-btn { height: 30px; padding: 0 10px; font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--cb-radius-pill); }
+    .actions-group { display: inline-flex; gap: 8px; justify-content: flex-end; }
+    .action-btn { height: 32px; padding: 0 12px; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--cb-radius-pill); }
     .action-btn mat-icon { font-size: 14px; width: 14px; height: 14px; }
-    .action-btn--freeze { color: #c87200; border-color: rgba(200, 114, 0, 0.4); }
-    .action-btn--unfreeze { color: var(--cb-success); border-color: rgba(46, 125, 50, 0.4); }
+    .action-btn--freeze { color: var(--cb-warning); border-color: rgba(140, 78, 0, 0.35); }
+    .action-btn--unfreeze { color: var(--cb-success); border-color: rgba(15, 107, 67, 0.35); }
     .system-protected-label { font-size: 11px; color: var(--cb-ink-secondary); font-style: italic; }
     .closed-label { font-size: 11px; color: var(--cb-ink-secondary); }
     .admin-pagination { display: flex; justify-content: center; align-items: center; gap: var(--cb-space-md); margin-top: var(--cb-space-lg); padding-top: var(--cb-space-md); border-top: 1px solid var(--cb-border); }

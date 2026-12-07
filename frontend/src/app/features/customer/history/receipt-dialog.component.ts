@@ -92,12 +92,12 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     </div>
   `,
   styles: [`
-    .receipt-dialog { padding: var(--cb-space-lg); min-width: min(460px, 90vw); }
+    .receipt-dialog { padding: var(--cb-space-lg); min-width: min(460px, 90vw); color: var(--cb-on-glass-strong); }
     .receipt-dialog__head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-    .receipt-dialog__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; margin: 4px 0 0; padding: 0; }
-    .receipt-amount-hero { text-align: center; padding: 14px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-sm); margin-bottom: 12px; }
-    .receipt-amount-hero__num { font-size: 32px; font-weight: 500; margin-top: 4px; }
-    .receipt-dialog__actions { gap: 8px; padding-top: 14px; }
+    .receipt-dialog__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; margin: 4px 0 0; padding: 0; color: #FFFFFF; }
+    .receipt-amount-hero { text-align: center; padding: 16px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--cb-radius-sm); margin-bottom: 12px; }
+    .receipt-amount-hero__num { font-size: 32px; font-weight: 500; margin-top: 4px; color: #FFFFFF; }
+    .receipt-dialog__actions { gap: 8px; padding-top: 16px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

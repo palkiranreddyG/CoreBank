@@ -127,15 +127,15 @@
 }
 
 .cb-error-box {
-  background-color: #fdf2f2;
-  border: 1px solid #f8d7da;
+  background-color: var(--cb-error-bg);
+  border: 1px solid rgba(180, 35, 24, 0.24);
 }
 
 .cb-error-indicator {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background-color: #e02424;
+  background-color: var(--cb-error);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -145,13 +145,13 @@
 }
 
 .cb-error-title {
-  color: #991b1b;
+  color: var(--cb-error);
   font-size: 14px;
 }
 
 .cb-error-desc {
   margin: 4px 0 0;
-  color: #7f1d1d;
+  color: #7A1A12;
   font-size: 13px;
 }
 

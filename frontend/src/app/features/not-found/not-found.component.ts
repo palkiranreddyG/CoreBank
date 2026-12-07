@@ -26,7 +26,7 @@ import { MatButtonModule } from '@angular/material/button';
       display: flex;
       align-items: center;
       justify-content: center;
-      background: var(--cb-canvas);
+      background: transparent;
       padding: var(--cb-space-xl);
       text-align: center;
     }
@@ -36,13 +36,19 @@ import { MatButtonModule } from '@angular/material/button';
       align-items: center;
       gap: var(--cb-space-md);
       max-width: 420px;
+      background: var(--cb-surface);
+      border: 1px solid var(--cb-border);
+      border-radius: var(--cb-radius-lg);
+      padding: var(--cb-space-xxl);
+      box-shadow: var(--cb-shadow-2);
     }
     .not-found__code {
-      font-size: 80px;
-      font-weight: 480;
+      font-family: var(--cb-font-display);
+      font-size: 72px;
+      font-weight: 500;
       line-height: 1;
-      color: var(--cb-lavender);
-      letter-spacing: -4px;
+      color: var(--cb-primary);
+      letter-spacing: -2px;
       display: block;
     }
     .not-found__title {

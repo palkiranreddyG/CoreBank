@@ -37,6 +37,7 @@ import { MatIconModule } from '@angular/material/icon';
       background: var(--cb-surface);
       border-radius: var(--cb-radius-md);
       border: 1px solid var(--cb-border);
+      box-shadow: var(--cb-shadow-1);
       min-height: 220px;
     }
 

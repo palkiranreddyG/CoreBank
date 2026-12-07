@@ -187,10 +187,10 @@ import { NotificationService } from '../../../core/services/notification.service
     .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin-bottom: 14px; }
     .profile-dl { margin: 0; }
     .profile-dl__row {
-      display: flex; flex-direction: column; gap: 3px;
-      padding: 10px 0; border-bottom: 1px solid var(--cb-border);
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 12px 0; border-bottom: 1px solid var(--cb-border);
       &:last-child { border-bottom: none; }
-      dt { font-size: 11px; font-weight: 600; color: var(--cb-ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+      dt { font-size: 12px; font-weight: 500; color: var(--cb-ink-muted); letter-spacing: 0.01em; }
       dd { font-size: 14px; color: var(--cb-ink); margin: 0; word-break: break-word; }
     }
     .profile-form { display: flex; flex-direction: column; gap: var(--cb-space-md); }

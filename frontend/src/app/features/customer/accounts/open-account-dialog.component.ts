@@ -121,9 +121,10 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     }
 
     .open-account-dialog {
-      padding: var(--cb-space-md);
-      min-width: 320px;
+      padding: var(--cb-space-lg);
+      min-width: min(320px, 90vw);
       max-width: 520px;
+      color: var(--cb-on-glass-strong);
     }
 
     .dialog-header {
@@ -136,9 +137,10 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     .dialog-header__icon {
       width: 44px;
       height: 44px;
-      border-radius: var(--cb-radius-md);
-      background-color: var(--cb-lavender);
-      color: var(--cb-primary);
+      border-radius: var(--cb-radius-sm);
+      background-color: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -152,17 +154,18 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     }
 
     .dialog-title {
+      font-family: var(--cb-font-display);
       font-size: 20px;
       font-weight: 500;
-      color: var(--cb-ink);
+      color: #FFFFFF;
       margin: 0;
       line-height: 1.25;
     }
 
     .dialog-subtitle {
       font-size: 13px;
-      color: var(--cb-ink-secondary);
-      margin: 2px 0 0 0;
+      color: var(--cb-on-glass-strong-muted);
+      margin: 4px 0 0 0;
     }
 
     .dialog-body {
@@ -173,15 +176,15 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
       display: flex;
       align-items: flex-start;
       gap: var(--cb-space-sm);
-      background-color: var(--cb-error-bg);
-      border: 1px solid rgba(211, 47, 47, 0.2);
+      background-color: rgba(220, 38, 38, 0.22);
+      border: 1px solid rgba(248, 113, 113, 0.45);
       border-radius: var(--cb-radius-sm);
       padding: var(--cb-space-sm) var(--cb-space-md);
       margin-bottom: var(--cb-space-md);
     }
 
     .dialog-error-icon {
-      color: var(--cb-error);
+      color: #FCA5A5;
       font-size: 20px;
       width: 20px;
       height: 20px;
@@ -197,12 +200,12 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     .dialog-error-title {
       display: block;
       font-weight: 600;
-      color: var(--cb-error);
+      color: #FECACA;
     }
 
     .dialog-error-msg {
       margin: 2px 0 0 0;
-      color: var(--cb-ink);
+      color: #FFFFFF;
     }
 
     .type-fieldset {
@@ -214,7 +217,7 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     .type-legend {
       font-size: 13px;
       font-weight: 500;
-      color: var(--cb-ink-secondary);
+      color: var(--cb-on-glass-strong-muted);
       margin-bottom: var(--cb-space-sm);
     }
 
@@ -229,20 +232,21 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
       align-items: flex-start;
       gap: var(--cb-space-sm);
       padding: var(--cb-space-sm) var(--cb-space-md);
-      border: 1px solid var(--cb-border);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: var(--cb-radius-md);
-      background: var(--cb-surface);
+      background: rgba(255, 255, 255, 0.08);
       cursor: pointer;
-      transition: border-color var(--cb-transition), box-shadow var(--cb-transition);
+      transition: border-color var(--cb-transition), background-color var(--cb-transition), box-shadow var(--cb-transition);
 
       &:hover {
-        border-color: var(--cb-periwinkle);
+        border-color: rgba(255, 255, 255, 0.36);
+        background: rgba(255, 255, 255, 0.12);
       }
 
       &--selected {
-        border-color: var(--cb-primary);
-        background: var(--cb-surface-tint);
-        box-shadow: 0 0 0 1px var(--cb-primary);
+        border-color: #93C5FD;
+        background: rgba(255, 255, 255, 0.16);
+        box-shadow: 0 0 0 1px #93C5FD;
       }
     }
 
@@ -265,33 +269,44 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
     .type-card__name {
       font-size: 15px;
       font-weight: 500;
-      color: var(--cb-ink);
+      color: #FFFFFF;
     }
 
     .type-badge {
       font-size: 11px;
-      font-weight: 500;
+      font-weight: 600;
       padding: 2px 8px;
       border-radius: var(--cb-radius-xs);
-      background: var(--cb-lavender);
-      color: var(--cb-primary);
+      background: rgba(147, 197, 253, 0.20);
+      color: #DBEAFE;
 
       &--neutral {
-        background: #f1f2f6;
-        color: var(--cb-ink-secondary);
+        background: rgba(255, 255, 255, 0.14);
+        color: var(--cb-on-glass-strong);
       }
     }
 
     .type-card__desc {
       font-size: 13px;
-      color: var(--cb-ink-secondary);
-      line-height: 1.4;
+      color: var(--cb-on-glass-strong-muted);
+      line-height: 1.45;
       margin: 0;
     }
 
     .dialog-actions {
       padding-top: var(--cb-space-md);
       gap: var(--cb-space-xs);
+
+      button[mat-stroked-button] {
+        color: #FFFFFF !important;
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+      }
+
+      button[mat-flat-button] {
+        background: #FFFFFF !important;
+        color: #0F2342 !important;
+      }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

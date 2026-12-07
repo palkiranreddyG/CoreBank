@@ -1,9 +1,18 @@
 .auth-form-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   display: flex;
   flex-direction: column;
   gap: var(--cb-space-lg);
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  padding: var(--cb-space-xxl);
+  box-shadow: var(--cb-shadow-2);
+
+  @media (max-width: 600px) {
+    padding: var(--cb-space-xl);
+  }
 
   &__mobile-brand {
     display: none;
@@ -43,8 +52,8 @@
 .brand-step {
   display: flex;
   align-items: center;
-  gap: 10px;
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--cb-primary); flex-shrink: 0; }
+  gap: 12px;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #93C5FD; flex-shrink: 0; }
 }
 
 .auth-form {

@@ -1,10 +1,18 @@
 .auth-form-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   display: flex;
   flex-direction: column;
   gap: var(--cb-space-md);
-  padding: var(--cb-space-md) 0;
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  padding: var(--cb-space-xxl);
+  box-shadow: var(--cb-shadow-2);
+
+  @media (max-width: 600px) {
+    padding: var(--cb-space-xl);
+  }
 
   &__mobile-brand {
     display: none;
@@ -44,8 +52,8 @@
 .brand-step {
   display: flex;
   align-items: center;
-  gap: 10px;
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--cb-primary); flex-shrink: 0; }
+  gap: 12px;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: #93C5FD; flex-shrink: 0; }
 }
 
 .auth-form {
@@ -77,16 +85,16 @@
 }
 
 .password-checklist {
-  background: var(--cb-surface);
+  background: var(--cb-surface-subtle);
   border: 1px solid var(--cb-border);
   border-radius: var(--cb-radius-sm);
-  padding: 10px 14px;
+  padding: 12px 16px;
 
   &__title {
     font-size: 12px;
     font-weight: 600;
     color: var(--cb-ink-secondary);
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
 
   &__list {
@@ -100,11 +108,11 @@
   &__item {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: 12px;
     color: var(--cb-ink-muted);
 
-    mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--cb-ink-muted); }
+    mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--cb-ink-muted); }
 
     &.is-met {
       color: var(--cb-success);

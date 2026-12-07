@@ -158,10 +158,19 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
   styles: [`
     .verify-card {
       width: 100%;
-      max-width: 420px;
+      max-width: 460px;
       display: flex;
       flex-direction: column;
       gap: var(--cb-space-lg);
+      background: var(--cb-surface);
+      border: 1px solid var(--cb-border);
+      border-radius: var(--cb-radius-lg);
+      padding: var(--cb-space-xxl);
+      box-shadow: var(--cb-shadow-2);
+
+      @media (max-width: 600px) {
+        padding: var(--cb-space-xl);
+      }
 
       &__mobile-brand {
         display: none;

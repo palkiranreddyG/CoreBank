@@ -370,7 +370,7 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
     .kyc-detail {
       display: flex; flex-direction: column; gap: 2px;
       &--wide { grid-column: span 2; @media (max-width: 640px) { grid-column: span 1; } }
-      &__label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cb-ink-muted); }
+      &__label { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; color: var(--cb-ink-muted); }
       &__val { font-size: 13.5px; color: var(--cb-ink); }
     }
     .modal-backdrop {

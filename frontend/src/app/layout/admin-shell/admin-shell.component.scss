@@ -6,14 +6,18 @@
 }
 
 .shell-container {
-  height: 100vh;
+  min-height: 100vh;
+  background: transparent;
 }
 
-// Sidenav uses night world (same as customer)
+// Sidenav uses strong navy glass (matching customer shell)
 .shell-sidenav {
   width: var(--cb-sidebar-width);
-  background: var(--cb-night) !important;
-  border-right: none !important;
+  background: var(--cb-glass-strong-surface) !important;
+  -webkit-backdrop-filter: var(--cb-glass-strong-filter);
+  backdrop-filter: var(--cb-glass-strong-filter);
+  border-right: var(--cb-glass-strong-border) !important;
+  box-shadow: var(--cb-glass-strong-highlight), var(--cb-shadow-3);
 }
 
 .sidenav-brand {
@@ -28,7 +32,7 @@
   width: 10px;
   height: 10px;
   border-radius: var(--cb-radius-full);
-  background: var(--cb-primary);
+  background: #93C5FD;
   flex-shrink: 0;
 }
 
@@ -39,19 +43,17 @@
 }
 
 .sidenav-brand__name {
-  font-size: 17px;
-  font-weight: 480;
-  color: var(--cb-on-dark);
-  letter-spacing: 0.3px;
+  font-family: var(--cb-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: #FFFFFF;
   line-height: 1;
 }
 
 .sidenav-brand__badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--cb-primary);
+  color: var(--cb-on-glass-strong-muted);
   line-height: 1;
 }
 
@@ -60,50 +62,48 @@
 }
 
 .sidenav-nav__item {
-  color: var(--cb-fog) !important;
+  color: rgba(244, 247, 252, 0.84) !important;
   border-radius: var(--cb-radius-sm) !important;
-  margin-bottom: 2px;
-  transition: background var(--cb-transition), color var(--cb-transition);
+  margin-bottom: 4px;
+  transition: background-color var(--cb-transition), color var(--cb-transition);
   position: relative;
 
   mat-icon {
-    color: var(--cb-fog) !important;
+    color: rgba(226, 235, 248, 0.80) !important;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
   }
 
   &:hover {
-    background: rgba(237, 237, 243, 0.08) !important;
-    color: var(--cb-on-dark) !important;
-    mat-icon { color: var(--cb-on-dark) !important; }
+    background: rgba(255, 255, 255, 0.10) !important;
+    color: #FFFFFF !important;
+
+    mat-icon { color: #FFFFFF !important; }
   }
 
   &.sidenav-nav__item--active {
-    background: rgba(82, 102, 235, 0.15) !important;
-    color: var(--cb-on-dark) !important;
-    mat-icon { color: var(--cb-primary) !important; }
+    background: var(--cb-nav-active-bg) !important;
+    color: #0F2342 !important;
+    box-shadow: var(--cb-nav-active-shadow);
+    font-weight: 600;
 
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 3px;
-      height: 60%;
-      background: var(--cb-primary);
-      border-radius: 0 var(--cb-radius-xs) var(--cb-radius-xs) 0;
-    }
+    mat-icon { color: #143258 !important; }
   }
 }
 
-// Top bar
+// Top bar (subtle glass)
 .shell-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: var(--cb-topbar-height);
   padding: 0 var(--cb-space-xl);
-  background: var(--cb-surface);
-  border-bottom: 1px solid var(--cb-border);
+  background: var(--cb-glass-subtle-surface);
+  -webkit-backdrop-filter: var(--cb-glass-subtle-filter);
+  backdrop-filter: var(--cb-glass-subtle-filter);
+  border-bottom: var(--cb-glass-subtle-border);
+  box-shadow: var(--cb-glass-subtle-highlight), var(--cb-shadow-1);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -120,21 +120,20 @@
 }
 
 .shell-topbar__app-name {
-  font-size: 17px;
-  font-weight: 480;
+  font-family: var(--cb-font-display);
+  font-size: 18px;
+  font-weight: 600;
   color: var(--cb-ink);
-  letter-spacing: 0.3px;
 }
 
 .shell-topbar__admin-badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   color: var(--cb-primary);
-  background: var(--cb-status-pending-bg);
-  padding: 2px 8px;
-  border-radius: var(--cb-radius-xs);
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-border);
+  padding: 4px 10px;
+  border-radius: var(--cb-radius-full);
 
   @media (max-width: 480px) {
     display: none;
@@ -157,27 +156,29 @@
 
 .kyc-nav-badge {
   font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
+  font-weight: 600;
+  padding: 2px 8px;
   border-radius: var(--cb-radius-full);
-  background: var(--cb-primary);
-  color: #fff;
+  background: #D92D20;
+  color: #FFFFFF;
 }
 
 .notif-bell-btn {
   position: relative;
+  border-radius: var(--cb-radius-full);
+
   &__dot {
     position: absolute;
     top: 4px;
     right: 4px;
-    min-width: 17px;
-    height: 17px;
+    min-width: 18px;
+    height: 18px;
     padding: 0 4px;
     border-radius: var(--cb-radius-full);
     background: var(--cb-error);
-    color: #fff;
+    color: #FFFFFF;
     font-size: 10px;
-    font-weight: 700;
+    font-weight: 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -195,7 +196,7 @@
 
 .shell-topbar__user-label {
   font-size: 14px;
-  font-weight: 420;
+  font-weight: 500;
 
   @media (max-width: 480px) {
     display: none;
@@ -206,12 +207,14 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background: transparent;
 }
 
 .shell-main {
   flex: 1;
   padding: var(--cb-space-xl);
-  background: var(--cb-canvas);
+  background: transparent;
+  overflow-x: clip;
 
   @media (max-width: 600px) {
     padding: var(--cb-space-md);
@@ -225,7 +228,6 @@
     color: inherit !important;
   }
   .shell-sidenav mat-divider {
-    border-color: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
   }
 }
-

@@ -167,7 +167,7 @@ import { AdminCustomerDetail } from '../../../core/api/admin.models';
     .section-title { font-size: 16px; font-weight: 600; color: var(--cb-ink); margin: 0; }
     .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--cb-space-lg); }
     .info-item { display: flex; flex-direction: column; gap: 4px; }
-    .info-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .info-label { font-size: 12px; font-weight: 500; color: var(--cb-ink-secondary); letter-spacing: 0.01em; }
     .info-value { font-size: 14px; color: var(--cb-ink); word-break: break-word; }
     .font-mono { font-family: monospace; font-size: 13px; }
     .font-500 { font-weight: 500; }

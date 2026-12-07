@@ -131,7 +131,7 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
         } @else {
           <!-- Asymmetric Top Band: Hero Balance (7 cols) + 30-Day Cashflow (5 cols) -->
           <div class="dash-top-band cb-stagger">
-            <section class="cb-card hero-ledger" aria-label="Total liquidity overview">
+            <section class="cb-card cb-glass-subtle hero-ledger" aria-label="Total liquidity overview">
               <div class="hero-ledger__head">
                 <div>
                   <span class="cb-eyebrow">Total Available Balance</span>
@@ -172,7 +172,7 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
               </div>
             </section>
 
-            <section class="cb-card cashflow-card" aria-label="30-day cashflow summary">
+            <section class="cb-card cb-glass-strong cashflow-card" aria-label="30-day cashflow summary">
               <div class="cashflow-card__head">
                 <div>
                   <span class="cb-eyebrow">Last 30 Days</span>
@@ -373,45 +373,77 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
       justify-content: space-between;
       gap: var(--cb-space-lg);
       &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-      &__amount { margin: 8px 0 4px; }
+      &__amount { margin: 8px 0 4px; color: var(--cb-ink); }
       &__meta { font-size: 13px; color: var(--cb-ink-secondary); }
-      &__currency { padding: 4px 8px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-xs); }
+      &__currency {
+        padding: 4px 10px;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid var(--cb-border);
+        border-radius: var(--cb-radius-xs);
+        color: var(--cb-ink-secondary);
+      }
     }
-    .quick-actions-bar { display: flex; flex-wrap: wrap; gap: 8px; padding-top: var(--cb-space-md); border-top: 1px solid var(--cb-border); }
+    .quick-actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: var(--cb-space-md);
+      border-top: 1px solid var(--cb-border);
+
+      .cb-btn {
+        padding: 0 12px;
+        font-size: 13.5px;
+      }
+
+      .cb-btn--secondary {
+        background: rgba(255, 255, 255, 0.86);
+      }
+    }
     .disabled-link { opacity: 0.5; pointer-events: none; }
     .section-heading { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; color: var(--cb-ink); }
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); padding-bottom: 10px; border-bottom: 1px solid var(--cb-border); }
-    .cashflow-card { display: flex; flex-direction: column; justify-content: space-between; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); padding-bottom: 12px; border-bottom: 1px solid var(--cb-border); }
+    .cashflow-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+
+      .section-heading { color: #FFFFFF; }
+      .cashflow-row__labels { color: var(--cb-on-glass-strong); }
+    }
     .cashflow-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); }
     .unread-pill {
-      display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
-      padding: 4px 10px; border-radius: var(--cb-radius-full);
-      background: var(--cb-primary-tint); color: var(--cb-primary); text-decoration: none;
-      mat-icon { font-size: 15px; width: 15px; height: 15px; }
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+      padding: 4px 12px; border-radius: var(--cb-radius-full);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #FFFFFF; text-decoration: none;
+      transition: background-color var(--cb-transition);
+      &:hover { background: rgba(255, 255, 255, 0.22); }
+      mat-icon { font-size: 16px; width: 16px; height: 16px; }
     }
-    .cashflow-bars { display: flex; flex-direction: column; gap: 14px; }
-    .cashflow-row__labels { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 6px; }
-    .cashflow-track { height: 8px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-full); overflow: hidden; }
+    .cashflow-bars { display: flex; flex-direction: column; gap: 16px; }
+    .cashflow-row__labels { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 8px; }
+    .cashflow-track { height: 8px; background: rgba(255, 255, 255, 0.14); border-radius: var(--cb-radius-full); overflow: hidden; }
     .cashflow-fill { height: 100%; border-radius: var(--cb-radius-full); transition: width var(--cb-transition-med); }
-    .cashflow-fill--in { background: var(--cb-success); }
-    .cashflow-fill--out { background: var(--cb-primary); }
-    .accounts-list { display: flex; flex-direction: column; gap: 10px; }
+    .cashflow-fill--in { background: #34D399; }
+    .cashflow-fill--out { background: #93C5FD; }
+    .accounts-list { display: flex; flex-direction: column; gap: 12px; }
     .account-row {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      padding: 12px 14px; border-radius: var(--cb-radius-sm);
+      padding: 12px 16px; border-radius: var(--cb-radius-sm);
       background: var(--cb-surface-tint); border: 1px solid var(--cb-border);
-      text-decoration: none; color: inherit; transition: border-color var(--cb-transition);
-      &:hover { border-color: var(--cb-primary); }
+      text-decoration: none; color: inherit; transition: border-color var(--cb-transition), background-color var(--cb-transition);
+      &:hover { border-color: var(--cb-primary); background: var(--cb-surface-subtle); }
       &__top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-      &__type { font-size: 14px; font-weight: 600; }
+      &__type { font-size: 14px; font-weight: 600; color: var(--cb-ink); }
       &__num { font-size: 12.5px; color: var(--cb-ink-secondary); }
     }
-    .ben-shortcuts { display: flex; flex-direction: column; gap: 10px; }
+    .ben-shortcuts { display: flex; flex-direction: column; gap: 12px; }
     .ben-chip-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding-bottom: 10px; border-bottom: 1px solid var(--cb-border);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--cb-border);
       &:last-child { border-bottom: none; padding-bottom: 0; }
-      &__info { display: flex; flex-direction: column; min-width: 0; strong { font-size: 13.5px; } }
+      &__info { display: flex; flex-direction: column; min-width: 0; strong { font-size: 13.5px; color: var(--cb-ink); } }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

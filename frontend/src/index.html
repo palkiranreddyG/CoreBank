@@ -10,13 +10,13 @@
     .cb-splash {
       position: fixed;
       inset: 0;
-      background: #0f1017;
+      background: linear-gradient(135deg, #F8F5EE 0%, #EDF2F8 48%, #D7E5F5 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: #ffffff;
+      color: #0F1C2E;
       z-index: 99999;
     }
     .cb-splash__brand {
@@ -29,8 +29,7 @@
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #5266eb;
-      box-shadow: 0 0 12px rgba(82, 102, 235, 0.8);
+      background: #143258;
     }
     .cb-splash__title {
       font-size: 22px;
@@ -40,13 +39,16 @@
     .cb-splash__spinner {
       width: 24px;
       height: 24px;
-      border: 2px solid rgba(255, 255, 255, 0.15);
-      border-top-color: #5266eb;
+      border: 2px solid rgba(20, 50, 88, 0.16);
+      border-top-color: #143258;
       border-radius: 50%;
       animation: cb-spin 0.8s linear infinite;
     }
     @keyframes cb-spin {
       to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cb-splash__spinner { animation: none; }
     }
   </style>
 </head>

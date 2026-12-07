@@ -36,7 +36,7 @@ import { Component, ChangeDetectionStrategy, input, computed } from '@angular/co
       background: linear-gradient(
         90deg,
         var(--cb-surface-subtle) 25%,
-        #FAF8F4 50%,
+        var(--cb-surface) 50%,
         var(--cb-surface-subtle) 75%
       );
       background-size: 200% 100%;

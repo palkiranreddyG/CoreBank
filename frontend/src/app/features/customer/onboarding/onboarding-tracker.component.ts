@@ -555,7 +555,7 @@ function ovdNumberValidator(control: AbstractControl): ValidationErrors | null {
     }
     .onboarding-modal {
       width: 100%;
-      box-shadow: var(--cb-shadow-3, 0 18px 40px rgba(15, 23, 42, 0.08));
+      box-shadow: var(--cb-shadow-2);
       &--compact { max-width: 540px; text-align: center; padding: var(--cb-space-xl); }
       &--form { max-width: 780px; padding: var(--cb-space-xl); }
       &__icon-wrap {

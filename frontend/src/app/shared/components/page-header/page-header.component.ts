@@ -51,12 +51,12 @@ import { Component, ChangeDetectionStrategy, input } from '@angular/core';
     }
 
     .page-header__eyebrow {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      text-transform: none;
       color: var(--cb-ink-muted);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .page-header__title {

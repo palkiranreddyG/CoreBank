@@ -205,11 +205,11 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
     .kyc-callout { margin-bottom: var(--cb-space-lg); justify-content: space-between; align-items: center; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-md); }
     .sub-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-xl); }
-    .sub-kpi-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md); padding: var(--cb-space-md); display: flex; flex-direction: column; gap: 4px; }
-    .sub-kpi-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .sub-kpi-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md); padding: var(--cb-space-md); box-shadow: var(--cb-shadow-1); display: flex; flex-direction: column; gap: 4px; }
+    .sub-kpi-label { font-size: 12px; font-weight: 500; color: var(--cb-ink-muted); letter-spacing: 0.01em; }
     .sub-kpi-val { font-size: 18px; font-weight: 600; color: var(--cb-ink); }
     .text-success { color: var(--cb-success); }
-    .text-warning { color: #c87200; }
+    .text-warning { color: var(--cb-warning); }
     .text-muted { color: var(--cb-ink-secondary); }
     .analytics-grid { display: grid; grid-template-columns: 3fr 2fr; gap: var(--cb-space-xl); align-items: start; }
     .chart-card, .top-accounts-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-xl); box-shadow: var(--cb-shadow-1); }
@@ -219,16 +219,16 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
     .chart-legend { display: flex; gap: var(--cb-space-md); font-size: 12px; color: var(--cb-ink-secondary); }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
-    .dot-deposit { background: #5266eb; }
-    .dot-withdrawal { background: #94a3b8; }
+    .dot-deposit { background: var(--cb-primary); }
+    .dot-withdrawal { background: #78A0D5; }
     .chart-body { height: 240px; display: flex; align-items: flex-end; padding-top: var(--cb-space-md); }
     .chart-empty { width: 100%; text-align: center; color: var(--cb-ink-secondary); font-size: 13px; align-self: center; }
     .bars-container { width: 100%; height: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
     .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
     .bar-pair { width: 100%; height: calc(100% - 24px); display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
-    .bar-fill { width: 45%; max-width: 14px; border-radius: 2px 2px 0 0; transition: height 0.3s ease; min-height: 2px; }
-    .bar-deposit { background: #5266eb; }
-    .bar-withdrawal { background: #94a3b8; }
+    .bar-fill { width: 45%; max-width: 14px; border-radius: 2px 2px 0 0; transition: height 0.3s var(--cb-ease); min-height: 2px; }
+    .bar-deposit { background: var(--cb-primary); }
+    .bar-withdrawal { background: #78A0D5; }
     .bar-label { font-size: 11px; color: var(--cb-ink-secondary); }
     .top-accounts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--cb-space-md); }
     .view-all-link { font-size: 12px; color: var(--cb-primary); text-decoration: none; font-weight: 500; }

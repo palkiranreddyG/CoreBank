@@ -151,7 +151,7 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
     .accounts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .accounts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
       gap: var(--cb-space-lg);
     }
     .account-card {

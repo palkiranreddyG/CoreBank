@@ -70,18 +70,18 @@ import { ReconciliationResponse } from '../../../core/api/admin.models';
     }
   `,
   styles: [`
-    .cb-recon-note { font-size:14px; color:var(--cb-muted,#555); max-width:720px; line-height:1.6; margin-bottom:24px; }
+    .cb-recon-note { font-size:14px; color:var(--cb-ink-secondary); max-width:720px; line-height:1.6; margin-bottom:24px; }
     .cb-recon-actions { display:flex; align-items:center; gap:16px; margin-bottom:24px; }
-    .cb-last-run { font-size:13px; color:var(--cb-muted,#666); }
-    .cb-recon-banner { display:flex; align-items:flex-start; gap:12px; padding:16px 20px; border-radius:8px; margin-bottom:24px; }
-    .cb-recon-banner--ok { background:#e6f4ea; color:#137333; }
-    .cb-recon-banner--mismatch { background:#fce8e6; color:#c5221f; }
+    .cb-last-run { font-size:13px; color:var(--cb-ink-muted); }
+    .cb-recon-banner { display:flex; align-items:flex-start; gap:12px; padding:16px 20px; border-radius:var(--cb-radius-sm); margin-bottom:24px; }
+    .cb-recon-banner--ok { background:var(--cb-success-bg); color:var(--cb-success); border:1px solid rgba(15, 107, 67, 0.25); }
+    .cb-recon-banner--mismatch { background:var(--cb-error-bg); color:var(--cb-error); border:1px solid rgba(180, 35, 24, 0.25); }
     .cb-recon-banner mat-icon { font-size:28px; width:28px; height:28px; flex-shrink:0; }
-    .cb-recon-banner__status { font-size:18px; font-weight:700; }
-    .cb-recon-banner__meta { font-size:13px; margin-top:4px; opacity:.85; }
-    .cb-mismatch-list { padding:16px; background:#fff8f8; border:1px solid #f5c6c6; border-radius:8px; }
+    .cb-recon-banner__status { font-size:18px; font-weight:600; }
+    .cb-recon-banner__meta { font-size:13px; margin-top:4px; opacity:.9; }
+    .cb-mismatch-list { padding:16px; background:var(--cb-error-bg); border:1px solid rgba(180, 35, 24, 0.28); border-radius:var(--cb-radius-sm); }
     .cb-section-label { font-size:14px; font-weight:600; margin-bottom:12px; }
-    .cb-mismatch-item { font-size:13px; font-family:monospace; color:#c5221f; padding:4px 0; }
+    .cb-mismatch-item { font-size:13px; font-family:var(--cb-font-mono); color:var(--cb-error); padding:4px 0; }
   `],
 })
 export class AdminReconciliationComponent {

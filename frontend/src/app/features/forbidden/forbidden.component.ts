@@ -34,15 +34,15 @@ import { AuthService } from '../../core';
       display: flex;
       align-items: center;
       justify-content: center;
-      background: var(--cb-canvas);
+      background: transparent;
       padding: var(--cb-space-xl);
     }
     .forbidden-card {
       background: var(--cb-surface);
-      border-radius: var(--cb-radius-md);
+      border-radius: var(--cb-radius-lg);
       padding: var(--cb-space-xxl);
       border: 1px solid var(--cb-border);
-      box-shadow: var(--cb-shadow-1);
+      box-shadow: var(--cb-shadow-2);
       width: 100%;
       max-width: 480px;
       text-align: center;
@@ -55,8 +55,8 @@ import { AuthService } from '../../core';
       width: 56px;
       height: 56px;
       border-radius: var(--cb-radius-full);
-      background: #fdf2f2;
-      color: #991b1b;
+      background: var(--cb-error-bg);
+      color: var(--cb-error);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -70,8 +70,7 @@ import { AuthService } from '../../core';
     .forbidden-card__code {
       font-size: 13px;
       font-weight: 500;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      letter-spacing: 0.01em;
       color: var(--cb-ink-secondary);
     }
     .forbidden-card__title {

@@ -523,15 +523,15 @@ export type TransferResultState = 'NONE' | 'PROCESSING' | 'SUCCESS' | 'REJECTED'
     }
     .token-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: var(--cb-radius-full); background: var(--cb-surface); color: var(--cb-success); }
     .save-ben-row { margin-top: 12px; }
-    .save-ben-form { display: flex; gap: 8px; align-items: center; max-width: 360px; }
+    .save-ben-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 360px; input { flex: 1 1 180px; min-width: 0; } }
     .recipient-summary-pill {
-      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+      display: flex; align-items: center; gap: 8px; padding: 12px;
       background: var(--cb-success-bg); border-radius: var(--cb-radius-sm); font-size: 13.5px; color: var(--cb-success);
     }
     .amount-input-wrap { display: flex; align-items: center; gap: 8px; }
     .amount-prefix { font-family: var(--cb-font-display); font-size: 24px; color: var(--cb-ink-secondary); }
     .amount-input { font-size: 20px; font-weight: 600; }
-    .step-actions { display: flex; gap: 10px; margin-top: var(--cb-space-md); flex-wrap: wrap; }
+    .step-actions { display: flex; gap: 12px; margin-top: var(--cb-space-md); flex-wrap: wrap; }
     .step-actions--split { justify-content: space-between; }
     .result-card { text-align: center; padding: var(--cb-space-xxl) var(--cb-space-xl); display: flex; flex-direction: column; align-items: center; gap: 10px; }
     .result-card__title { font-family: var(--cb-font-display); font-size: 26px; font-weight: 500; }
@@ -847,10 +847,10 @@ export class CustomerPaymentsComponent implements OnInit {
           this.transferResult.set(res);
           this.resultState.set('SUCCESS');
           this.activeIdempotencyKey.set(null);
-          this.notificationsApi.refreshUnreadCount().subscribe({ error: () => {} });
+          this.notificationsApi.refreshUnreadCount().subscribe({ error: () => { } });
           this.accountsService.getAccounts().subscribe({
             next: accs => this.accounts.set(accs),
-            error: () => {},
+            error: () => { },
           });
         },
         error: (err: ApiError) => {
