@@ -56,10 +56,12 @@
 
 .shell-user-btn {
   max-width: 240px;
+  min-width: 0;
   border-radius: var(--cb-radius-full) !important;
   padding: 0 12px 0 6px !important;
 
   &__email {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

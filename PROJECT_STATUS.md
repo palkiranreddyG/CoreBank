@@ -421,4 +421,5 @@
   - UI Shells: Customer & Admin strong-navy wave-glass sidebars with frosted active items, MPIN trust footer card, subtle-glass topbars, and initials avatars.
   - UI Dashboard: Replicated target layout with subtle-glass hero wave card, decorative glass artwork panel, solid accounts/activity/quick-actions cards, and dark strong-glass 30-day cashflow panel.
   - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
-  - Pending: Auth & home pages, admin/teller pages, final verification & screenshots.
+  - UI Admin Shell Fix: Fixed admin/teller sidebar viewport positioning, topbar user chip spacing/truncation, C brand mark + role overline, and rail sign-out (`repro` verified at 1440x900).
+  - Pending: Admin/teller & status pages redesign, final verification & screenshots.

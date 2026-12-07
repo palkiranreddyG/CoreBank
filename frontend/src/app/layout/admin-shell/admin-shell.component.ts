@@ -94,10 +94,10 @@ const ADMIN_NAV: NavItem[] = [
 
         <!-- Brand -->
         <div class="sidenav-brand">
-          <span class="sidenav-brand__dot" aria-hidden="true"></span>
+          <span class="rail-brand__mark" aria-hidden="true">C</span>
           <div class="sidenav-brand__text">
             <span class="sidenav-brand__name">CoreBank</span>
-            <span class="sidenav-brand__badge">{{ isAdmin() ? 'Admin' : 'Teller' }}</span>
+            <span class="sidenav-brand__badge cb-eyebrow">{{ isAdmin() ? 'Admin' : 'Teller' }}</span>
           </div>
         </div>
 
@@ -128,6 +128,17 @@ const ADMIN_NAV: NavItem[] = [
             }
           </mat-nav-list>
         </nav>
+
+        <div class="rail-footer">
+          <div class="rail-footer__user">
+            <span class="cb-eyebrow">Signed in</span>
+            <span class="rail-footer__email">{{ currentUser()?.email }}</span>
+          </div>
+          <button type="button" class="rail-signout-btn" (click)="onSignOut()">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+            <span>Sign out</span>
+          </button>
+        </div>
       </mat-sidenav>
 
       <!-- Main content area -->
@@ -163,13 +174,13 @@ const ADMIN_NAV: NavItem[] = [
             </button>
 
             <button
-              mat-button
+              type="button"
+              class="cb-btn cb-btn--secondary cb-btn--sm shell-topbar__user-btn"
               [matMenuTriggerFor]="userMenu"
-              class="shell-topbar__user-btn"
               aria-label="Admin user menu">
               <span class="shell-user-avatar" aria-hidden="true">{{ (currentUser()?.email || 'AD').slice(0, 2).toUpperCase() }}</span>
               <span class="shell-topbar__user-label">{{ currentUser()?.email || 'Admin' }}</span>
-              <mat-icon>arrow_drop_down</mat-icon>
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
             </button>
 
             <mat-menu #userMenu="matMenu">

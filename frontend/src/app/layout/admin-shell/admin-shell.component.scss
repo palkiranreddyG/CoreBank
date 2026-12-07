@@ -17,8 +17,16 @@
   backdrop-filter: var(--cb-glass-strong-filter);
   border-right: var(--cb-glass-strong-border) !important;
   box-shadow: var(--cb-glass-strong-highlight), var(--cb-shadow-3);
-  position: relative;
   overflow: hidden;
+
+  ::ng-deep .mat-drawer-inner-container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+  }
 }
 
 .sidenav-brand {
@@ -29,14 +37,6 @@
   gap: var(--cb-space-sm);
   padding: var(--cb-space-lg) var(--cb-space-md);
   height: var(--cb-topbar-height);
-}
-
-.sidenav-brand__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--cb-radius-full);
-  background: var(--cb-mist-blue);
-  flex-shrink: 0;
 }
 
 .sidenav-brand__text {
@@ -54,16 +54,44 @@
 }
 
 .sidenav-brand__badge {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--cb-on-glass-strong-muted);
-  line-height: 1;
+  line-height: 1.2;
 }
 
 .sidenav-nav {
   position: relative;
   z-index: 1;
+  flex: 1;
   padding: var(--cb-space-sm);
+}
+
+.rail-signout-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--cb-radius-sm);
+  border: 1px solid rgba(219, 229, 242, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cb-warm-paper);
+  font-family: var(--cb-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--cb-transition), border-color var(--cb-transition);
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(219, 229, 242, 0.30);
+  }
 }
 
 .sidenav-nav__item {
@@ -169,9 +197,11 @@
 }
 
 .shell-topbar__user-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 240px;
   color: var(--cb-ink) !important;
   background: var(--cb-warm-paper) !important;
   border: 1px solid var(--cb-border) !important;
@@ -180,10 +210,14 @@
 }
 
 .shell-topbar__user-label {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
-  @media (max-width: 480px) {
+  @media (max-width: 600px) {
     display: none;
   }
 }
