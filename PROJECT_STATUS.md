@@ -423,4 +423,5 @@
   - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
   - UI Admin Shell Fix: Fixed admin/teller sidebar viewport positioning, topbar user chip spacing/truncation, C brand mark + role overline, and rail sign-out (`repro` verified at 1440x900).
   - UI Admin & Status Pages: Restyled admin dashboard, KYC queue & strong-glass document/rejection modals, branch operations, customers, customer detail, accounts, transactions, interest, audit, reconciliation, forbidden, and not-found with warm-paper cards, pale-tinted Material/native controls, Source Serif 4 hierarchy, and CSS-only stagger motion.
-  - Pending: Final tests, emoji/diff checks, and 1440/390 Playwright screenshots.
+  - UI Home Landing (Step 1): Rebuilt `/` landing page (`HomeComponent`, `hero.webp`/`hero.png`, navbar, hero, 4 feature cards, 3-step onboarding, security panel, footer, responsive layout, `ng build` clean).
+  - Pending: Visual diff passes against `home-target.png`, Playwright verification, and final `npm test`.
