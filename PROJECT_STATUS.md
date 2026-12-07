@@ -427,4 +427,5 @@
   - UI Home Landing (Verified): Completed 3 visual diff passes against `home-target.png` (`1672x941`, `1440x900`, `1280x800`, `390x844` in `screenshots/home/`), click/scroll/contrast checks, emoji scan (0 hits), `ng build` clean, `npm test` 253/253 passed.
   - UI Login Page (Step 1): Restyled `/login` (`login.component.html`/`.scss`, `login-bg.webp`/`login-bg.png`, full-bleed backdrop + left overview + right liquid-glass card, `ng build` clean).
   - UI Login Page (Step 2): Completed 3 visual diff passes against `login-target.png` (`1672x941`, `1440x900`, `1280x800`, `390x844` in `screenshots/login/`), contrast `14.33:1` / `7.23:1`, `ng build` clean.
-  - Pending: Live backend functional click-tests and final `npm test`.
+  - UI Register Page (Step 1): Restyled `/register` (`register.component.html`/`.scss`, full-bleed backdrop + sticky onboarding column + liquid-glass form card, `ng build` clean).
+  - Pending: Visual diff passes against `1802x873` target specs, live backend functional click-tests, and final `npm test`.
