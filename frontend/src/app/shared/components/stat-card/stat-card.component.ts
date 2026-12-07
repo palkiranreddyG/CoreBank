@@ -38,10 +38,11 @@ import { MoneyComponent } from '../money/money.component';
     }
 
     .stat-card__label {
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
-      text-transform: none;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.2;
       color: var(--cb-ink-muted);
       margin-bottom: var(--cb-space-xs);
     }
