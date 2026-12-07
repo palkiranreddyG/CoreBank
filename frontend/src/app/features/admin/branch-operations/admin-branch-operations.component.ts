@@ -52,7 +52,7 @@ import { parseToPaise } from '../../../shared/utils/money.utils';
       title="Branch Operations"
       subtitle="Execute counter deposits and withdrawals on active customer accounts with receipt tracking" />
 
-    <div class="branch-wrap">
+    <div class="branch-wrap cb-page-enter cb-stagger">
       <!-- 1. Account Lookup Card -->
       <section class="cb-card branch-card" aria-label="Select Customer Account">
         <div class="branch-card__head">
@@ -106,7 +106,7 @@ import { parseToPaise } from '../../../shared/utils/money.utils';
         }
 
         @if (selectedAccount(); as acc) {
-          <div class="selected-account-banner" role="region" aria-label="Selected account details">
+          <div class="selected-account-banner cb-glass-subtle" role="region" aria-label="Selected account details">
             <div>
               <span class="cb-eyebrow">Selected Account</span>
               <div class="selected-account-banner__title">
@@ -275,46 +275,54 @@ import { parseToPaise } from '../../../shared/utils/money.utils';
   `,
   styles: [`
     :host { display: block; }
-    .branch-wrap { padding: 0 var(--cb-space-xl) var(--cb-space-xl); max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--cb-space-lg); }
+    .branch-wrap { padding: 0 0 var(--cb-space-xl); max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--cb-space-lg); }
     .branch-card { padding: var(--cb-space-lg); display: flex; flex-direction: column; gap: var(--cb-space-md); }
     .branch-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-    .branch-card__title { font-size: 17px; font-weight: 600; margin: 0; color: var(--cb-ink); }
+    .branch-card__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; margin: 0; color: var(--cb-ink); }
     .search-input-wrap { position: relative; display: flex; align-items: center; }
     .search-input-wrap mat-icon { position: absolute; left: 12px; color: var(--cb-ink-secondary); pointer-events: none; }
     .search-field { padding-left: 38px; width: 100%; }
     .account-results { display: flex; flex-direction: column; gap: 8px; }
     .account-pick {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      padding: 10px 14px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm);
-      background: var(--cb-surface-tint); cursor: pointer; text-align: left;
-      &:hover { border-color: var(--cb-primary); }
-      &__num { font-weight: 600; margin-right: 10px; }
-      &__name { font-size: 13.5px; color: var(--cb-ink); }
-      &__right { display: flex; align-items: center; gap: 10px; }
+      padding: 12px 14px; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm);
+      background: var(--cb-pale-lilac); cursor: pointer; text-align: left;
+      transition: border-color var(--cb-transition), background-color var(--cb-transition), transform var(--cb-transition);
+      &:hover { border-color: var(--cb-slate-blue); background: var(--cb-mist-blue); transform: translateY(-1px); }
+      &:active { transform: scale(0.99); }
+      &__num { font-weight: 600; margin-right: 10px; color: var(--cb-ink); }
+      &__name { font-size: 13.5px; color: var(--cb-ink-secondary); }
+      &__right { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--cb-ink); }
     }
     .selected-account-banner {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      padding: 14px 16px; border-radius: var(--cb-radius-sm);
-      background: var(--cb-surface-tint); border: 1px solid var(--cb-border);
-      &__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-weight: 500; }
+      padding: 14px 16px; border-radius: var(--cb-radius-md);
+      &__title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; font-weight: 500; color: var(--cb-ink); }
       &__bal { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+      @media (max-width: 520px) { &__bal { text-align: left; } }
     }
-    .mode-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--cb-border); padding-bottom: 12px; }
+    .mode-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--cb-border); padding-bottom: 12px; flex-wrap: wrap; }
     .mode-tab {
       display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
       border-radius: var(--cb-radius-full); border: 1px solid var(--cb-border);
-      background: var(--cb-surface); color: var(--cb-ink-secondary); font-weight: 500; cursor: pointer;
+      background: var(--cb-pale-lilac); color: var(--cb-ink-secondary); font-size: 13.5px; font-weight: 600; cursor: pointer;
+      transition: background-color var(--cb-transition), color var(--cb-transition), border-color var(--cb-transition), transform var(--cb-transition);
       mat-icon { font-size: 18px; width: 18px; height: 18px; }
-      &--active { background: var(--cb-primary); color: #fff; border-color: var(--cb-primary); }
+      &:hover { background: var(--cb-mist-blue); color: var(--cb-ink); }
+      &:active { transform: scale(0.98); }
+      &--active {
+        background: var(--cb-deep-navy); color: var(--cb-warm-paper); border-color: var(--cb-deep-navy);
+        &:hover { background: var(--cb-navy); color: var(--cb-warm-paper); }
+      }
     }
     .branch-form { display: flex; flex-direction: column; gap: var(--cb-space-md); }
     .branch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cb-space-md); @media (max-width: 640px) { grid-template-columns: 1fr; } }
-    .receipt-input-row { display: flex; gap: 8px; align-items: center; }
+    .receipt-input-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .branch-actions { display: flex; justify-content: flex-end; }
     .receipt-card { border-left: 4px solid var(--cb-success); }
     .receipt-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
     .receipt-card__badge { display: flex; align-items: center; gap: 10px; mat-icon { color: var(--cb-success); font-size: 26px; width: 26px; height: 26px; } }
-    .receipt-ref-pill { font-size: 12px; padding: 4px 10px; border-radius: var(--cb-radius-xs); background: var(--cb-surface-subtle); border: 1px solid var(--cb-border); }
+    .receipt-ref-pill { font-size: 12px; padding: 4px 10px; border-radius: var(--cb-radius-xs); background: var(--cb-pale-lilac); color: var(--cb-ink); border: 1px solid var(--cb-border); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

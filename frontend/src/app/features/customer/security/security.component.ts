@@ -145,7 +145,7 @@ import { AuthService, ApiError, NotificationService } from '../../../core';
     :host { display: block; }
     .sec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cb-space-xl); @media (max-width: 860px) { grid-template-columns: 1fr; } }
     .sec-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+    .section-title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; margin-bottom: 4px; }
     .mpin-badge {
       font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: var(--cb-radius-full);
       background: var(--cb-warning-bg); color: var(--cb-warning); white-space: nowrap; flex-shrink: 0;

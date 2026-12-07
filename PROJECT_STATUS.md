@@ -417,4 +417,10 @@
 ### Module 2 (v2) — Customer Portal Redesign & Complete v2 Experience (In Progress)
 - **Checkpoint:**
   - Done: Part A Visual Audit (`docs/design/before/`, `docs/design/DESIGN_DIRECTION.md`); Part B Design System (`DESIGN.md`, `styles.scss`, `@fontsource-variable/source-serif-4`, rebuilt shared components, `StepperComponent`, `MpinInputComponent`, `BalanceVisibilityService`, v2 core API services + 2 backend defect fixes verified 165/165); CR-02 onboarding/KYC/SMTP/Admin/Branch Operations integration verified (`168/168` backend, `249/249` frontend, Playwright E2E).
-  - Pending: Part D (After screenshots & polish sweep); final release tag & handover docs.
+  - UI Liquid-Glass Foundation: Self-hosted Plus Jakarta Sans + Source Serif 4 fonts, warm-paper/navy-glass tokens, fixed orb/wave backdrop, elevation/motion utilities, `npx ng build` clean.
+  - UI Shells: Customer & Admin strong-navy wave-glass sidebars with frosted active items, MPIN trust footer card, subtle-glass topbars, and initials avatars.
+  - UI Dashboard: Replicated target layout with subtle-glass hero wave card, decorative glass artwork panel, solid accounts/activity/quick-actions cards, and dark strong-glass 30-day cashflow panel.
+  - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
+  - UI Admin Shell Fix: Fixed admin/teller sidebar viewport positioning, topbar user chip spacing/truncation, C brand mark + role overline, and rail sign-out (`repro` verified at 1440x900).
+  - UI Admin & Status Pages: Restyled admin dashboard, KYC queue & strong-glass document/rejection modals, branch operations, customers, customer detail, accounts, transactions, interest, audit, reconciliation, forbidden, and not-found with warm-paper cards, pale-tinted Material/native controls, Source Serif 4 hierarchy, and CSS-only stagger motion.
+  - Pending: Final tests, emoji/diff checks, and 1440/390 Playwright screenshots.

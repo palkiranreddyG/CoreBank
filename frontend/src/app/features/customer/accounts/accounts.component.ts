@@ -91,7 +91,7 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
         <div class="accounts-grid" role="list" aria-label="Customer accounts list">
           @for (acc of accounts(); track acc.id) {
             <article
-              class="cb-card account-card"
+              class="cb-card cb-card--interactive account-card"
               role="listitem"
               [class.account-card--frozen]="acc.status === 'FROZEN'"
               [class.account-card--closed]="acc.status === 'CLOSED'">
@@ -151,14 +151,14 @@ import { OpenAccountDialogComponent } from './open-account-dialog.component';
     .accounts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .accounts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
       gap: var(--cb-space-lg);
     }
     .account-card {
       display: flex; flex-direction: column; justify-content: space-between;
-      &--closed { background: var(--cb-surface-subtle); }
+      &--closed { background: var(--cb-pale-lilac); }
       &__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-      &__type { display: block; font-size: 16px; font-weight: 600; color: var(--cb-ink); }
+      &__type { display: block; font-size: 17px; font-weight: 600; color: var(--cb-ink); }
       &__number { display: block; font-size: 13px; color: var(--cb-ink-secondary); margin-top: 2px; }
       &__balance-block { margin: var(--cb-space-lg) 0 var(--cb-space-md); }
       &__balance-val { margin-top: 4px; }

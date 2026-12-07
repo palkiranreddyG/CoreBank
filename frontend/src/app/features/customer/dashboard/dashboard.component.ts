@@ -129,12 +129,24 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
             [actionLabel]="isKycApproved() ? 'Open Account' : ''"
             (action)="openAccountDialog()" />
         } @else {
-          <!-- Asymmetric Top Band: Hero Balance (7 cols) + 30-Day Cashflow (5 cols) -->
+          <!-- Asymmetric Top Band: Hero Balance Glass (7 cols) + Decorative Glass Feature Panel (5 cols) -->
           <div class="dash-top-band cb-stagger">
-            <section class="cb-card hero-ledger" aria-label="Total liquidity overview">
+            <section class="cb-card cb-glass-subtle hero-ledger" aria-label="Total liquidity overview">
+              <svg class="hero-ledger__wave" viewBox="0 0 640 280" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cb-hero-wave" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3d5f91" stop-opacity="0.10" />
+                    <stop offset="55%" stop-color="#1b3a63" stop-opacity="0.18" />
+                    <stop offset="100%" stop-color="#dbe5f2" stop-opacity="0.28" />
+                  </linearGradient>
+                </defs>
+                <path d="M-20 190 C 120 120, 280 230, 440 130 C 530 75, 595 50, 660 35 L 660 300 L -20 300 Z" fill="url(#cb-hero-wave)" />
+                <path d="M-20 225 C 140 165, 310 125, 480 185 C 560 210, 615 160, 660 130 L 660 300 L -20 300 Z" fill="url(#cb-hero-wave)" opacity="0.65" />
+              </svg>
+
               <div class="hero-ledger__head">
                 <div>
-                  <span class="cb-eyebrow">Total Available Balance</span>
+                  <span class="cb-eyebrow">Available Balance</span>
                   <div class="hero-ledger__amount">
                     <app-money [amount]="totalBalance()" size="hero" [masked]="balanceHidden()" />
                   </div>
@@ -172,58 +184,34 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
               </div>
             </section>
 
-            <section class="cb-card cashflow-card" aria-label="30-day cashflow summary">
-              <div class="cashflow-card__head">
-                <div>
-                  <span class="cb-eyebrow">Last 30 Days</span>
-                  <h2 class="section-heading">Inflow &amp; Outflow</h2>
-                </div>
-                @if (unreadCount() > 0) {
-                  <a routerLink="/app/notifications" class="unread-pill">
-                    <mat-icon aria-hidden="true">notifications_active</mat-icon>
-                    <span>{{ unreadCount() }} unread</span>
-                  </a>
-                }
+            <aside class="cb-card cb-glass-subtle promo-glass" aria-label="Verified banking security">
+              <div class="promo-glass__copy">
+                <span class="cb-eyebrow">Verified Ledger</span>
+                <h2 class="promo-glass__title">Protected Transfers &amp; Controls</h2>
+                <p class="promo-glass__desc">
+                  Recipient name verification and 6-digit MPIN authorization on every transfer.
+                </p>
+                <a routerLink="/app/security" class="cb-btn cb-btn--primary cb-btn--sm promo-glass__cta">
+                  <span>Security</span>
+                  <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                </a>
               </div>
 
-              @if (cashflow30d().inflow === 0 && cashflow30d().outflow === 0) {
-                <p class="cb-hint" style="margin-top: 12px;">
-                  No posted credits or debits in the last 30 days.
-                </p>
-              } @else {
-                <div class="cashflow-bars">
-                  <div class="cashflow-row">
-                    <div class="cashflow-row__labels">
-                      <span>Inflow</span>
-                      <span class="cb-credit cb-tabular">
-                        +<app-money [amount]="cashflow30d().inflow" [masked]="balanceHidden()" />
-                      </span>
-                    </div>
-                    <div class="cashflow-track">
-                      <div class="cashflow-fill cashflow-fill--in" [style.width.%]="inflowBarPct()"></div>
-                    </div>
-                  </div>
-
-                  <div class="cashflow-row">
-                    <div class="cashflow-row__labels">
-                      <span>Outflow</span>
-                      <span class="cb-debit cb-tabular">
-                        −<app-money [amount]="cashflow30d().outflow" [masked]="balanceHidden()" />
-                      </span>
-                    </div>
-                    <div class="cashflow-track">
-                      <div class="cashflow-fill cashflow-fill--out" [style.width.%]="outflowBarPct()"></div>
-                    </div>
-                  </div>
+              <div class="promo-glass__art" aria-hidden="true">
+                <span class="promo-orb promo-orb--lg"></span>
+                <span class="promo-orb promo-orb--sm"></span>
+                <span class="promo-ring"></span>
+                <div class="abstract-card">
+                  <span class="abstract-card__mark">CoreBank</span>
                 </div>
-              }
-            </section>
+              </div>
+            </aside>
           </div>
 
-          <!-- Asymmetric Bottom Band: Accounts + Beneficiaries (5 cols) | Recent Activity (7 cols) -->
+          <!-- Asymmetric Bottom Band: Accounts + Quick Actions/Send (5 cols) | Recent Activity + 30d Cashflow (7 cols) -->
           <div class="dash-bottom-band cb-stagger">
             <div class="dash-col-side">
-              <section class="cb-card" aria-labelledby="accounts-heading">
+              <section class="cb-card cb-card--interactive" aria-labelledby="accounts-heading">
                 <div class="card-header">
                   <div>
                     <h2 id="accounts-heading" class="section-heading">Your Accounts</h2>
@@ -233,17 +221,23 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
                 </div>
 
                 <div class="accounts-list" role="list">
-                  @for (acc of accounts(); track acc.id) {
+                  @for (acc of accounts(); track acc.id; let isFirst = $first) {
                     <a
                       class="account-row"
+                      [class.account-row--featured]="isFirst && acc.status === 'ACTIVE'"
                       role="listitem"
                       [routerLink]="['/app/accounts', acc.id]">
-                      <div>
-                        <div class="account-row__top">
-                          <span class="account-row__type">{{ acc.type }} Account</span>
-                          <app-status-chip [status]="acc.status" />
+                      <div class="account-row__left">
+                        <span class="account-row__icon" aria-hidden="true">
+                          <mat-icon>account_balance</mat-icon>
+                        </span>
+                        <div>
+                          <div class="account-row__top">
+                            <span class="account-row__type">{{ acc.type }} Account</span>
+                            <app-status-chip [status]="acc.status" />
+                          </div>
+                          <span class="account-row__num cb-mono">{{ acc.accountNumber | maskedAccount:true }}</span>
                         </div>
-                        <span class="account-row__num cb-mono">{{ acc.accountNumber | maskedAccount:true }}</span>
                       </div>
                       <app-money [amount]="acc.balance" size="large" [masked]="balanceHidden()" />
                     </a>
@@ -251,20 +245,39 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
                 </div>
               </section>
 
-              <section class="cb-card" aria-labelledby="ben-heading">
+              <section class="cb-card cb-card--interactive" aria-labelledby="ben-heading">
                 <div class="card-header">
                   <div>
-                    <h2 id="ben-heading" class="section-heading">Quick Send</h2>
-                    <p class="cb-hint">Verified beneficiaries</p>
+                    <h2 id="ben-heading" class="section-heading">Quick Actions</h2>
+                    <p class="cb-hint">Direct shortcuts &amp; verified beneficiaries</p>
                   </div>
                   <a routerLink="/app/beneficiaries" class="cb-btn cb-btn--ghost cb-btn--sm">Manage</a>
                 </div>
 
+                <div class="quick-tiles" aria-label="Portal shortcuts">
+                  <a routerLink="/app/payments" class="quick-tile">
+                    <mat-icon aria-hidden="true">send</mat-icon>
+                    <span>Send money</span>
+                  </a>
+                  <a routerLink="/app/beneficiaries" class="quick-tile">
+                    <mat-icon aria-hidden="true">group</mat-icon>
+                    <span>Beneficiaries</span>
+                  </a>
+                  <a routerLink="/app/statements" class="quick-tile">
+                    <mat-icon aria-hidden="true">description</mat-icon>
+                    <span>Statements</span>
+                  </a>
+                  <a routerLink="/app/security" class="quick-tile">
+                    <mat-icon aria-hidden="true">shield</mat-icon>
+                    <span>Security</span>
+                  </a>
+                </div>
+
                 @if (beneficiaries().length === 0) {
-                  <p class="cb-hint">No saved beneficiaries yet. Verify any recipient when sending money to save them.</p>
+                  <p class="cb-hint" style="margin-top: 12px;">No saved beneficiaries yet. Verify any recipient when sending money to save them.</p>
                 } @else {
                   <div class="ben-shortcuts">
-                    @for (b of beneficiaries().slice(0, 4); track b.id) {
+                    @for (b of beneficiaries().slice(0, 3); track b.id) {
                       <div class="ben-chip-row">
                         <div class="ben-chip-row__info">
                           <strong>{{ b.nickname }}</strong>
@@ -284,65 +297,121 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
               </section>
             </div>
 
-            <section class="cb-card" aria-labelledby="activity-heading">
-              <div class="card-header">
-                <div>
-                  <h2 id="activity-heading" class="section-heading">Recent Activity</h2>
-                  <p class="cb-hint">Latest verified ledger postings</p>
+            <div class="dash-col-main">
+              <section class="cb-card cb-card--interactive" aria-labelledby="activity-heading">
+                <div class="card-header">
+                  <div>
+                    <h2 id="activity-heading" class="section-heading">Recent Activity</h2>
+                    <p class="cb-hint">Latest verified ledger postings</p>
+                  </div>
+                  <a routerLink="/app/history" class="cb-btn cb-btn--ghost cb-btn--sm">Full history</a>
                 </div>
-                <a routerLink="/app/history" class="cb-btn cb-btn--ghost cb-btn--sm">Full history</a>
-              </div>
 
-              @if (recentActivity().length === 0) {
-                <app-empty-state
-                  icon="receipt_long"
-                  title="No transactions yet"
-                  description="Recent transfers and ledger entries across your accounts will appear here." />
-              } @else {
-                <div class="transactions-list" role="list">
-                  @for (tx of recentActivity(); track tx.transactionId) {
-                    @let credit = isCredit(tx.direction);
-                    <div class="tx-item" role="listitem">
-                      <div
-                        class="tx-item__icon"
-                        [class.tx-item__icon--cr]="credit"
-                        [class.tx-item__icon--dr]="!credit">
-                        <mat-icon aria-hidden="true">{{ credit ? 'south_west' : 'north_east' }}</mat-icon>
+                @if (recentActivity().length === 0) {
+                  <app-empty-state
+                    icon="receipt_long"
+                    title="No transactions yet"
+                    description="Recent transfers and ledger entries across your accounts will appear here." />
+                } @else {
+                  <div class="transactions-list" role="list">
+                    @for (tx of recentActivity(); track tx.transactionId) {
+                      @let credit = isCredit(tx.direction);
+                      <div class="tx-item" role="listitem">
+                        <div
+                          class="tx-item__icon"
+                          [class.tx-item__icon--cr]="credit"
+                          [class.tx-item__icon--dr]="!credit">
+                          <mat-icon aria-hidden="true">{{ credit ? 'south_west' : 'north_east' }}</mat-icon>
+                        </div>
+
+                        <div class="tx-item__info">
+                          <div class="tx-item__headline">
+                            <span class="tx-item__desc">{{ tx.description || tx.type }}</span>
+                            <span
+                              class="tx-direction-tag"
+                              [class.tx-direction-tag--cr]="credit"
+                              [class.tx-direction-tag--dr]="!credit">
+                              {{ credit ? 'CR' : 'DR' }}
+                            </span>
+                          </div>
+                          <div class="tx-item__subline cb-tabular">
+                            <span>{{ tx.postedAt | date:'mediumDate' }}</span>
+                            @if (tx.accountType) {
+                              <span> · {{ tx.accountType }}</span>
+                            }
+                            @if (tx.reference) {
+                              <span> · <code class="cb-mono">{{ tx.reference }}</code></span>
+                            }
+                          </div>
+                        </div>
+
+                        <div
+                          class="tx-item__amount cb-tabular"
+                          [class.tx-item__amount--cr]="credit"
+                          [class.tx-item__amount--dr]="!credit">
+                          <span>{{ credit ? '+' : '−' }}</span>
+                          <app-money [amount]="tx.amount" />
+                        </div>
                       </div>
+                    }
+                  </div>
+                }
+              </section>
 
-                      <div class="tx-item__info">
-                        <div class="tx-item__headline">
-                          <span class="tx-item__desc">{{ tx.description || tx.type }}</span>
-                          <span
-                            class="tx-direction-tag"
-                            [class.tx-direction-tag--cr]="credit"
-                            [class.tx-direction-tag--dr]="!credit">
-                            {{ credit ? 'CR' : 'DR' }}
+              <section class="cb-card cb-glass-strong cashflow-card" aria-label="30-day cashflow summary">
+                <svg class="cashflow-card__wave" viewBox="0 0 560 180" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M-20 130 C 110 85, 240 165, 380 95 C 460 55, 520 45, 580 35 L 580 200 L -20 200 Z" fill="rgba(219, 229, 242, 0.10)" />
+                  <path d="M-20 155 C 150 115, 310 90, 440 135 C 510 155, 550 120, 580 100 L 580 200 L -20 200 Z" fill="rgba(61, 95, 145, 0.16)" />
+                </svg>
+
+                <div class="cashflow-card__inner">
+                  <div class="cashflow-card__head">
+                    <div>
+                      <span class="cb-eyebrow">Last 30 Days</span>
+                      <h2 class="section-heading">Inflow &amp; Outflow</h2>
+                    </div>
+                    @if (unreadCount() > 0) {
+                      <a routerLink="/app/notifications" class="unread-pill">
+                        <mat-icon aria-hidden="true">notifications_active</mat-icon>
+                        <span>{{ unreadCount() }} unread</span>
+                      </a>
+                    }
+                  </div>
+
+                  @if (cashflow30d().inflow === 0 && cashflow30d().outflow === 0) {
+                    <p class="cb-hint" style="margin-top: 12px;">
+                      No posted credits or debits in the last 30 days.
+                    </p>
+                  } @else {
+                    <div class="cashflow-bars">
+                      <div class="cashflow-row">
+                        <div class="cashflow-row__labels">
+                          <span>Inflow</span>
+                          <span class="cb-credit cb-tabular cb-display">
+                            +<app-money [amount]="cashflow30d().inflow" [masked]="balanceHidden()" />
                           </span>
                         </div>
-                        <div class="tx-item__subline cb-tabular">
-                          <span>{{ tx.postedAt | date:'mediumDate' }}</span>
-                          @if (tx.accountType) {
-                            <span> · {{ tx.accountType }}</span>
-                          }
-                          @if (tx.reference) {
-                            <span> · <code class="cb-mono">{{ tx.reference }}</code></span>
-                          }
+                        <div class="cashflow-track">
+                          <div class="cashflow-fill cashflow-fill--in" [style.width.%]="inflowBarPct()"></div>
                         </div>
                       </div>
 
-                      <div
-                        class="tx-item__amount cb-tabular"
-                        [class.tx-item__amount--cr]="credit"
-                        [class.tx-item__amount--dr]="!credit">
-                        <span>{{ credit ? '+' : '−' }}</span>
-                        <app-money [amount]="tx.amount" />
+                      <div class="cashflow-row">
+                        <div class="cashflow-row__labels">
+                          <span>Outflow</span>
+                          <span class="cb-debit cb-tabular cb-display">
+                            −<app-money [amount]="cashflow30d().outflow" [masked]="balanceHidden()" />
+                          </span>
+                        </div>
+                        <div class="cashflow-track">
+                          <div class="cashflow-fill cashflow-fill--out" [style.width.%]="outflowBarPct()"></div>
+                        </div>
                       </div>
                     </div>
                   }
                 </div>
-              }
-            </section>
+              </section>
+            </div>
           </div>
         }
       }
@@ -352,67 +421,9 @@ import { OnboardingTrackerComponent } from '../onboarding/onboarding-tracker.com
     :host { display: block; }
     .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dashboard-skeleton { display: flex; flex-direction: column; gap: var(--cb-space-md); }
-    .dash-top-band {
-      display: grid;
-      grid-template-columns: 7fr 5fr;
-      gap: var(--cb-space-lg);
-      margin-bottom: var(--cb-space-lg);
-      @media (max-width: 900px) { grid-template-columns: 1fr; }
-    }
-    .dash-bottom-band {
-      display: grid;
-      grid-template-columns: 5fr 7fr;
-      gap: var(--cb-space-lg);
-      align-items: start;
-      @media (max-width: 960px) { grid-template-columns: 1fr; }
-    }
-    .dash-col-side { display: flex; flex-direction: column; gap: var(--cb-space-lg); }
-    .hero-ledger {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: var(--cb-space-lg);
-      &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-      &__amount { margin: 8px 0 4px; }
-      &__meta { font-size: 13px; color: var(--cb-ink-secondary); }
-      &__currency { padding: 4px 8px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-xs); }
-    }
-    .quick-actions-bar { display: flex; flex-wrap: wrap; gap: 8px; padding-top: var(--cb-space-md); border-top: 1px solid var(--cb-border); }
     .disabled-link { opacity: 0.5; pointer-events: none; }
-    .section-heading { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; color: var(--cb-ink); }
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); padding-bottom: 10px; border-bottom: 1px solid var(--cb-border); }
-    .cashflow-card { display: flex; flex-direction: column; justify-content: space-between; }
-    .cashflow-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); }
-    .unread-pill {
-      display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
-      padding: 4px 10px; border-radius: var(--cb-radius-full);
-      background: var(--cb-primary-tint); color: var(--cb-primary); text-decoration: none;
-      mat-icon { font-size: 15px; width: 15px; height: 15px; }
-    }
-    .cashflow-bars { display: flex; flex-direction: column; gap: 14px; }
-    .cashflow-row__labels { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 6px; }
-    .cashflow-track { height: 8px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-full); overflow: hidden; }
-    .cashflow-fill { height: 100%; border-radius: var(--cb-radius-full); transition: width var(--cb-transition-med); }
-    .cashflow-fill--in { background: var(--cb-success); }
-    .cashflow-fill--out { background: var(--cb-primary); }
-    .accounts-list { display: flex; flex-direction: column; gap: 10px; }
-    .account-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      padding: 12px 14px; border-radius: var(--cb-radius-sm);
-      background: var(--cb-surface-tint); border: 1px solid var(--cb-border);
-      text-decoration: none; color: inherit; transition: border-color var(--cb-transition);
-      &:hover { border-color: var(--cb-primary); }
-      &__top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-      &__type { font-size: 14px; font-weight: 600; }
-      &__num { font-size: 12.5px; color: var(--cb-ink-secondary); }
-    }
-    .ben-shortcuts { display: flex; flex-direction: column; gap: 10px; }
-    .ben-chip-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding-bottom: 10px; border-bottom: 1px solid var(--cb-border);
-      &:last-child { border-bottom: none; padding-bottom: 0; }
-      &__info { display: flex; flex-direction: column; min-width: 0; strong { font-size: 13.5px; } }
-    }
+    .section-heading { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -0.015em; color: var(--cb-ink); }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: var(--cb-space-md); padding-bottom: 12px; border-bottom: 1px solid var(--cb-border); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

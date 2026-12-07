@@ -44,7 +44,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
       title="Admin Dashboard"
       subtitle="Institutional liquidity, customer base, and volume analytics" />
 
-    <div class="admin-dash-wrap">
+    <div class="admin-dash-wrap cb-page-enter">
       @if (loading()) {
         <app-loading-skeleton type="card" [rows]="4" />
       }
@@ -58,7 +58,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
       @if (!loading() && !error() && stats(); as s) {
         @if (pendingKycCount() > 0) {
-          <div class="cb-banner cb-banner--warning kyc-callout" role="status">
+          <div class="cb-banner cb-banner--warning cb-glass-subtle kyc-callout" role="status">
             <div style="display:flex; align-items:center; gap:10px;">
               <mat-icon aria-hidden="true">verified_user</mat-icon>
               <div>
@@ -71,7 +71,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         }
 
         <!-- Primary KPI Metrics -->
-        <section class="kpi-grid" aria-label="Core Banking Metrics">
+        <section class="kpi-grid cb-stagger" aria-label="Core Banking Metrics">
           <app-stat-card
             label="Total Customer Balance"
             [value]="s.totalCustomerBalance"
@@ -102,7 +102,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         </section>
 
         <!-- Secondary Breakdown Cards -->
-        <section class="sub-kpi-grid" aria-label="Account Status Breakdown">
+        <section class="sub-kpi-grid cb-stagger" aria-label="Account Status Breakdown">
           <div class="sub-kpi-card">
             <span class="sub-kpi-label">Active Accounts</span>
             <span class="sub-kpi-val text-success">{{ s.activeAccounts }}</span>
@@ -122,7 +122,7 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
         </section>
 
         <!-- Analytics Grid: Chart + Top Accounts -->
-        <div class="analytics-grid">
+        <div class="analytics-grid cb-stagger">
           <!-- Monthly Volume Chart -->
           <section class="chart-card" aria-label="Monthly Flow Chart">
             <div class="chart-card__header">
@@ -201,47 +201,88 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
   `,
   styles: [`
     :host { display: block; }
-    .admin-dash-wrap { padding: var(--cb-space-lg) var(--cb-space-xl); max-width: 1400px; margin: 0 auto; }
+    .admin-dash-wrap { padding: 0 0 var(--cb-space-xl); max-width: 1400px; margin: 0 auto; }
     .kyc-callout { margin-bottom: var(--cb-space-lg); justify-content: space-between; align-items: center; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-md); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-md); }
     .sub-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cb-space-md); margin-bottom: var(--cb-space-xl); }
-    .sub-kpi-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md); padding: var(--cb-space-md); display: flex; flex-direction: column; gap: 4px; }
-    .sub-kpi-label { font-size: 11px; font-weight: 500; color: var(--cb-ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-    .sub-kpi-val { font-size: 18px; font-weight: 600; color: var(--cb-ink); }
+    .sub-kpi-card {
+      background: var(--cb-surface);
+      border: 1px solid var(--cb-border);
+      border-radius: var(--cb-radius-md);
+      padding: var(--cb-space-md) var(--cb-space-lg);
+      box-shadow: var(--cb-shadow-1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform var(--cb-transition-med), box-shadow var(--cb-transition-med), border-color var(--cb-transition);
+    }
+    .sub-kpi-card:hover { transform: translateY(-2px); box-shadow: var(--cb-shadow-2); border-color: var(--cb-border-strong); }
+    .sub-kpi-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--cb-ink-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .sub-kpi-val {
+      font-family: var(--cb-font-display);
+      font-size: 22px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+      color: var(--cb-ink);
+    }
     .text-success { color: var(--cb-success); }
-    .text-warning { color: #c87200; }
-    .text-muted { color: var(--cb-ink-secondary); }
+    .text-warning { color: var(--cb-warning); }
+    .text-muted { color: var(--cb-ink-muted); }
     .analytics-grid { display: grid; grid-template-columns: 3fr 2fr; gap: var(--cb-space-xl); align-items: start; }
-    .chart-card, .top-accounts-card { background: var(--cb-surface); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-lg); padding: var(--cb-space-xl); box-shadow: var(--cb-shadow-1); }
+    .chart-card, .top-accounts-card {
+      background: var(--cb-surface);
+      border: 1px solid var(--cb-border);
+      border-radius: var(--cb-radius-lg);
+      padding: var(--cb-space-xl);
+      box-shadow: var(--cb-shadow-1);
+    }
     .chart-card__header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--cb-space-lg); flex-wrap: wrap; gap: var(--cb-space-sm); }
-    .chart-card__title { font-size: 16px; font-weight: 600; color: var(--cb-ink); margin: 0; }
-    .chart-card__subtitle { font-size: 12px; color: var(--cb-ink-secondary); margin: 2px 0 0 0; }
-    .chart-legend { display: flex; gap: var(--cb-space-md); font-size: 12px; color: var(--cb-ink-secondary); }
+    .chart-card__title {
+      font-family: var(--cb-font-display);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--cb-ink);
+      margin: 0;
+    }
+    .chart-card__subtitle { font-size: 13.5px; color: var(--cb-ink-muted); margin: 4px 0 0 0; }
+    .chart-legend { display: flex; gap: var(--cb-space-md); font-size: 12px; font-weight: 500; color: var(--cb-ink-secondary); }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
-    .dot-deposit { background: #5266eb; }
-    .dot-withdrawal { background: #94a3b8; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+    .dot-deposit { background: var(--cb-deep-navy); }
+    .dot-withdrawal { background: var(--cb-slate-blue); }
     .chart-body { height: 240px; display: flex; align-items: flex-end; padding-top: var(--cb-space-md); }
-    .chart-empty { width: 100%; text-align: center; color: var(--cb-ink-secondary); font-size: 13px; align-self: center; }
-    .bars-container { width: 100%; height: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
-    .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+    .chart-empty { width: 100%; text-align: center; color: var(--cb-ink-muted); font-size: 13.5px; align-self: center; }
+    .bars-container { width: 100%; height: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--cb-border); }
+    .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
     .bar-pair { width: 100%; height: calc(100% - 24px); display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
-    .bar-fill { width: 45%; max-width: 14px; border-radius: 2px 2px 0 0; transition: height 0.3s ease; min-height: 2px; }
-    .bar-deposit { background: #5266eb; }
-    .bar-withdrawal { background: #94a3b8; }
-    .bar-label { font-size: 11px; color: var(--cb-ink-secondary); }
-    .top-accounts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--cb-space-md); }
-    .view-all-link { font-size: 12px; color: var(--cb-primary); text-decoration: none; font-weight: 500; }
+    .bar-fill { width: 45%; max-width: 16px; border-radius: 4px 4px 0 0; transition: height 0.3s var(--cb-ease); min-height: 2px; }
+    .bar-deposit { background: var(--cb-deep-navy); }
+    .bar-withdrawal { background: var(--cb-slate-blue); }
+    .bar-label { font-size: 11.5px; color: var(--cb-ink-muted); font-weight: 500; }
+    .top-accounts-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: var(--cb-space-md); flex-wrap: wrap; }
+    .view-all-link { font-size: 13px; color: var(--cb-primary); text-decoration: none; font-weight: 600; }
     .view-all-link:hover { text-decoration: underline; }
-    .table-wrap { overflow-x: auto; }
-    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--cb-radius-full); background: var(--cb-lavender); color: var(--cb-primary); font-size: 11px; font-weight: 600; }
-    .ref-code { font-size: 12px; font-family: monospace; background: var(--cb-canvas); padding: 2px 6px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
-    .cell-truncate { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+    .table-wrap { overflow-x: auto; border-radius: var(--cb-radius-sm); border: 1px solid var(--cb-border); }
+    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--cb-radius-full); background: var(--cb-mist-blue); color: var(--cb-deep-navy); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .ref-code { font-size: 12px; font-family: var(--cb-font-mono); background: var(--cb-pale-lilac); color: var(--cb-ink); padding: 2px 6px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
+    .cell-truncate { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
     .text-right { text-align: right; }
     .font-500 { font-weight: 500; }
-    .empty-note { font-size: 13px; color: var(--cb-ink-secondary); }
+    .empty-note { font-size: 13.5px; color: var(--cb-ink-muted); }
     @media (max-width: 1024px) {
       .analytics-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .chart-card, .top-accounts-card { padding: var(--cb-space-lg); }
     }
   `],
 })

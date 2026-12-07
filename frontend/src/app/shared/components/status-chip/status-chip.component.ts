@@ -57,11 +57,12 @@ const STATUS_MAP: Record<string, StatusConfig> = {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 10px;
+      padding: 4px 10px;
       border-radius: var(--cb-radius-full);
-      font-size: 11.5px;
+      border: 1px solid transparent;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       white-space: nowrap;
     }
 
@@ -74,30 +75,35 @@ const STATUS_MAP: Record<string, StatusConfig> = {
 
     .status--active {
       background: var(--cb-status-active-bg);
+      border-color: rgba(15, 107, 67, 0.20);
       color: var(--cb-status-active);
       .status-chip__dot { background: var(--cb-status-active); }
     }
 
     .status--frozen {
       background: var(--cb-status-frozen-bg);
+      border-color: rgba(140, 78, 0, 0.22);
       color: var(--cb-status-frozen);
       .status-chip__dot { background: var(--cb-status-frozen); }
     }
 
     .status--closed {
       background: var(--cb-status-closed-bg);
+      border-color: var(--cb-border);
       color: var(--cb-status-closed);
       .status-chip__dot { background: var(--cb-status-closed); }
     }
 
     .status--pending {
       background: var(--cb-status-pending-bg);
+      border-color: rgba(20, 50, 88, 0.18);
       color: var(--cb-status-pending);
       .status-chip__dot { background: var(--cb-status-pending); }
     }
 
     .status--rejected {
       background: var(--cb-error-bg);
+      border-color: rgba(180, 35, 24, 0.22);
       color: var(--cb-error);
       .status-chip__dot { background: var(--cb-error); }
     }

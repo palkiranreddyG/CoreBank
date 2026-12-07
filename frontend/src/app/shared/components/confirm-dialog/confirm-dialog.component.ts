@@ -61,20 +61,21 @@ export interface ConfirmDialogData {
       padding: var(--cb-space-lg);
       min-width: 300px;
       max-width: 440px;
+      color: var(--cb-on-glass-strong);
     }
 
     .confirm-dialog__title {
       font-family: var(--cb-font-display);
       font-size: 22px;
       font-weight: 500;
-      color: var(--cb-ink);
+      color: var(--cb-warm-paper);
       margin-bottom: var(--cb-space-xs);
     }
 
     .confirm-dialog__content p {
       font-size: 14.5px;
       line-height: 1.5;
-      color: var(--cb-ink-secondary);
+      color: var(--cb-on-glass-strong-muted);
     }
 
     .confirm-dialog__actions {
@@ -82,9 +83,22 @@ export interface ConfirmDialogData {
       gap: var(--cb-space-xs);
     }
 
+    .confirm-dialog__cancel {
+      color: var(--cb-warm-paper) !important;
+      background: rgba(255, 255, 255, 0.10) !important;
+      border: 1px solid rgba(219, 229, 242, 0.24) !important;
+    }
+
     .confirm-dialog__confirm {
       min-width: 100px;
+      background: var(--cb-warm-paper) !important;
+      color: var(--cb-deep-navy) !important;
       mat-spinner { display: inline-block; margin: 0 auto; }
+
+      &[color="warn"] {
+        background: var(--cb-error) !important;
+        color: var(--cb-warm-paper) !important;
+      }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

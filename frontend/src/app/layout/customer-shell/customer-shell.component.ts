@@ -84,6 +84,17 @@ const CUSTOMER_NAV: NavItem[] = [
           role="navigation"
           aria-label="Customer navigation">
 
+          <svg class="rail-wave" viewBox="0 0 248 800" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="cb-rail-wave-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#dbe5f2" stop-opacity="0.16" />
+                <stop offset="60%" stop-color="#3d5f91" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#0f2342" stop-opacity="0.05" />
+              </linearGradient>
+            </defs>
+            <path d="M-20 180 C 60 120, 160 260, 268 170 L 268 480 C 170 400, 70 520, -20 430 Z" fill="url(#cb-rail-wave-grad)" />
+            <path d="M-20 560 C 80 480, 170 640, 268 540 L 268 820 L -20 820 Z" fill="url(#cb-rail-wave-grad)" />
+          </svg>
           <div class="shell-rail__inner">
             <div class="rail-brand">
               <span class="rail-brand__mark" aria-hidden="true">C</span>
@@ -114,6 +125,10 @@ const CUSTOMER_NAV: NavItem[] = [
             </nav>
 
             <div class="rail-footer">
+              <div class="rail-footer__trust">
+                <mat-icon aria-hidden="true">verified_user</mat-icon>
+                <span>Protected by MPIN and verified transfers</span>
+              </div>
               <div class="rail-footer__user">
                 <span class="cb-eyebrow">Signed in</span>
                 <span class="rail-footer__email">{{ currentUser()?.email }}</span>
@@ -174,8 +189,8 @@ const CUSTOMER_NAV: NavItem[] = [
               class="cb-btn cb-btn--secondary cb-btn--sm shell-user-btn"
               [matMenuTriggerFor]="userMenu"
               aria-label="Account menu">
-              <mat-icon aria-hidden="true">account_circle</mat-icon>
-              <span class="shell-user-btn__email">{{ currentUser()?.email || 'Account' }}</span>
+              <span class="shell-user-avatar" aria-hidden="true">{{ (profile()?.fullName || currentUser()?.email || 'CB').slice(0, 2).toUpperCase() }}</span>
+              <span class="shell-user-btn__email">{{ profile()?.fullName || currentUser()?.email || 'Account' }}</span>
               <mat-icon aria-hidden="true">expand_more</mat-icon>
             </button>
 

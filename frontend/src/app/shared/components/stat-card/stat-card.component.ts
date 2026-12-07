@@ -33,14 +33,16 @@ import { MoneyComponent } from '../money/money.component';
       border-radius: var(--cb-radius-md);
       padding: var(--cb-space-lg);
       border: 1px solid var(--cb-border);
+      box-shadow: var(--cb-shadow-1);
       height: 100%;
     }
 
     .stat-card__label {
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      line-height: 1.2;
       color: var(--cb-ink-muted);
       margin-bottom: var(--cb-space-xs);
     }

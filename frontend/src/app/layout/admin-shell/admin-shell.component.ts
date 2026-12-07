@@ -80,12 +80,24 @@ const ADMIN_NAV: NavItem[] = [
         role="navigation"
         aria-label="Admin navigation">
 
+        <svg class="rail-wave" viewBox="0 0 248 800" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cb-admin-rail-wave" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#dbe5f2" stop-opacity="0.16" />
+              <stop offset="60%" stop-color="#3d5f91" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#0f2342" stop-opacity="0.05" />
+            </linearGradient>
+          </defs>
+          <path d="M-20 180 C 60 120, 160 260, 268 170 L 268 480 C 170 400, 70 520, -20 430 Z" fill="url(#cb-admin-rail-wave)" />
+          <path d="M-20 560 C 80 480, 170 640, 268 540 L 268 820 L -20 820 Z" fill="url(#cb-admin-rail-wave)" />
+        </svg>
+
         <!-- Brand -->
         <div class="sidenav-brand">
-          <span class="sidenav-brand__dot" aria-hidden="true"></span>
+          <span class="rail-brand__mark" aria-hidden="true">C</span>
           <div class="sidenav-brand__text">
             <span class="sidenav-brand__name">CoreBank</span>
-            <span class="sidenav-brand__badge">{{ isAdmin() ? 'Admin' : 'Teller' }}</span>
+            <span class="sidenav-brand__badge cb-eyebrow">{{ isAdmin() ? 'Admin' : 'Teller' }}</span>
           </div>
         </div>
 
@@ -116,6 +128,17 @@ const ADMIN_NAV: NavItem[] = [
             }
           </mat-nav-list>
         </nav>
+
+        <div class="rail-footer">
+          <div class="rail-footer__user">
+            <span class="cb-eyebrow">Signed in</span>
+            <span class="rail-footer__email">{{ currentUser()?.email }}</span>
+          </div>
+          <button type="button" class="rail-signout-btn" (click)="onSignOut()">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+            <span>Sign out</span>
+          </button>
+        </div>
       </mat-sidenav>
 
       <!-- Main content area -->
@@ -151,13 +174,13 @@ const ADMIN_NAV: NavItem[] = [
             </button>
 
             <button
-              mat-button
+              type="button"
+              class="cb-btn cb-btn--secondary cb-btn--sm shell-topbar__user-btn"
               [matMenuTriggerFor]="userMenu"
-              class="shell-topbar__user-btn"
               aria-label="Admin user menu">
-              <mat-icon>admin_panel_settings</mat-icon>
+              <span class="shell-user-avatar" aria-hidden="true">{{ (currentUser()?.email || 'AD').slice(0, 2).toUpperCase() }}</span>
               <span class="shell-topbar__user-label">{{ currentUser()?.email || 'Admin' }}</span>
-              <mat-icon>arrow_drop_down</mat-icon>
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
             </button>
 
             <mat-menu #userMenu="matMenu">

@@ -148,25 +148,45 @@ export interface AccountActionDialogResult {
   `,
   styles: [`
     :host { display: block; }
-    .action-dialog { padding: 4px; }
-    .dialog-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; margin: 0 0 12px 0; color: var(--cb-ink); }
-    .icon-freeze { color: #c87200; }
-    .icon-unfreeze { color: var(--cb-success); }
-    .icon-close { color: var(--cb-error); }
-    .dialog-content { display: flex; flex-direction: column; gap: 14px; min-width: 380px; max-width: 480px; padding: 0 !important; }
-    .account-summary-box { background: var(--cb-surface-tint); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-    .summary-row { display: flex; justify-content: space-between; align-items: center; }
-    .summary-label { color: var(--cb-ink-secondary); font-size: 12px; }
-    .summary-code { font-family: monospace; font-size: 13px; background: var(--cb-canvas); padding: 2px 6px; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
-    .summary-val { color: var(--cb-ink); }
+    .action-dialog { padding: var(--cb-space-md); color: var(--cb-on-glass-strong); }
+    .dialog-title { display: flex; align-items: center; gap: 8px; font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin: 0 0 12px 0; color: #FFFFFF; }
+    .icon-freeze { color: #FCD34D; }
+    .icon-unfreeze { color: #6EE7B7; }
+    .icon-close { color: #FCA5A5; }
+    .dialog-content { display: flex; flex-direction: column; gap: 16px; min-width: min(380px, 88vw); max-width: 480px; padding: 0 !important; color: var(--cb-on-glass-strong); }
+    .account-summary-box { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--cb-radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .summary-label { color: var(--cb-on-glass-strong-muted); font-size: 12px; }
+    .summary-code { font-family: var(--cb-font-mono); font-size: 13px; background: rgba(255, 255, 255, 0.12); color: #FFFFFF; padding: 2px 8px; border-radius: var(--cb-radius-xs); border: 1px solid rgba(255, 255, 255, 0.18); }
+    .summary-val { color: #FFFFFF; }
     .font-500 { font-weight: 500; }
-    .warning-banner { display: flex; align-items: flex-start; gap: 10px; background: #fffbeb; border: 1px solid #fef3c7; color: #92400e; padding: 10px 12px; border-radius: var(--cb-radius-sm); font-size: 12px; line-height: 1.4; }
-    .warning-banner p { margin: 2px 0 0 0; }
-    .warning-icon { color: #d97706; font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; }
-    .reason-form { margin-top: 4px; }
-    .form-textarea { resize: vertical; min-height: 70px; height: auto; padding: 8px 12px; width: 100%; box-sizing: border-box; }
-    .dialog-actions { padding: 16px 0 4px 0 !important; gap: 8px; }
-    .confirm-btn { height: 40px; padding: 0 20px; border-radius: var(--cb-radius-pill); }
+    .warning-banner { display: flex; align-items: flex-start; gap: 10px; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.40); color: #FEF3C7; padding: 12px; border-radius: var(--cb-radius-sm); font-size: 12.5px; line-height: 1.45; }
+    .warning-banner p { margin: 4px 0 0 0; }
+    .warning-icon { color: #FCD34D; font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; }
+    .reason-form { margin-top: 4px; .form-label { color: #FFFFFF; } .form-error { color: #FCA5A5; } }
+    .form-textarea { resize: vertical; min-height: 76px; height: auto; padding: 8px 12px; width: 100%; box-sizing: border-box; }
+    .dialog-actions {
+      padding: 16px 0 4px 0 !important;
+      gap: 8px;
+
+      button[mat-stroked-button] {
+        color: #FFFFFF !important;
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+      }
+    }
+    .confirm-btn {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: var(--cb-radius-pill) !important;
+      background: #FFFFFF !important;
+      color: #0F2342 !important;
+
+      &[color="warn"] {
+        background: #D92D20 !important;
+        color: #FFFFFF !important;
+      }
+    }
     .spin-icon { animation: spin 1s linear infinite; }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   `],

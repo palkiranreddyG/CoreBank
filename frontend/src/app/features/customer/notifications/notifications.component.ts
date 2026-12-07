@@ -110,11 +110,11 @@ import { ApiError, NotificationService } from '../../../core';
     .notif-list { display: flex; flex-direction: column; gap: 10px; }
     .notif-row {
       display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
-      &--unread { border-left: 3px solid var(--cb-primary); background: var(--cb-surface-tint); }
+      &--unread { border-left: 3px solid var(--cb-navy); background: var(--cb-pale-lilac); }
       &__body { flex: 1 1 280px; }
       &__top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
       &__title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      &__title { font-size: 15.5px; font-weight: 600; color: var(--cb-ink); }
+      &__title { font-size: 17px; font-weight: 600; color: var(--cb-ink); }
       &__msg { font-size: 14px; color: var(--cb-ink-secondary); margin-top: 6px; }
     }
     .unread-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--cb-primary); display: inline-block; }

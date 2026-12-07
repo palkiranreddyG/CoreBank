@@ -51,20 +51,21 @@ import { Component, ChangeDetectionStrategy, input } from '@angular/core';
     }
 
     .page-header__eyebrow {
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      line-height: 1.2;
       color: var(--cb-ink-muted);
       margin-bottom: 6px;
     }
 
     .page-header__title {
       font-family: var(--cb-font-display);
-      font-size: 30px;
+      font-size: 34px;
       font-weight: 500;
-      line-height: 1.15;
-      letter-spacing: -0.015em;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
       color: var(--cb-ink);
     }
 
@@ -77,7 +78,7 @@ import { Component, ChangeDetectionStrategy, input } from '@angular/core';
     }
 
     @media (max-width: 600px) {
-      .page-header__title { font-size: 25px; }
+      .page-header__title { font-size: 28px; }
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

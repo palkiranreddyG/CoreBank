@@ -41,9 +41,11 @@ import { AdminAuditItem, AdminPage } from '../../../core/api/admin.models';
     ErrorStateComponent,
   ],
   template: `
-    <app-page-header eyebrow="Admin" title="Audit Log" subtitle="Append-only record of all administrative and system actions" />
+    <div class="cb-page-enter">
+      <app-page-header eyebrow="Admin" title="Audit Log" subtitle="Append-only record of all administrative and system actions" />
 
-    <div class="cb-filter-row">
+      <div class="cb-filter-panel">
+        <div class="cb-filter-row" style="margin-bottom: 0;">
       <mat-form-field appearance="outline" class="cb-filter-field">
         <mat-label>Actor User ID</mat-label>
         <input matInput type="number" [(ngModel)]="actor" (ngModelChange)="onActorInput($event)" placeholder="User ID" />
@@ -59,11 +61,12 @@ import { AdminAuditItem, AdminPage } from '../../../core/api/admin.models';
         <input matInput type="date" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" />
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="cb-filter-field">
-        <mat-label>To date</mat-label>
-        <input matInput type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
-      </mat-form-field>
-    </div>
+          <mat-form-field appearance="outline" class="cb-filter-field">
+            <mat-label>To date</mat-label>
+            <input matInput type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
+          </mat-form-field>
+        </div>
+      </div>
 
     @if (loading()) {
       <app-loading-skeleton [rows]="8" />
@@ -135,16 +138,18 @@ import { AdminAuditItem, AdminPage } from '../../../core/api/admin.models';
         </div>
       </div>
     }
+    </div>
   `,
   styles: [`
-    .cb-action-badge { font-size:11px; font-family:monospace; background:var(--cb-surface-alt,#f0f0f0); padding:2px 6px; border-radius:3px; }
-    .cb-audit-row { cursor:default; }
-    .cb-details-row { height:0; }
-    .cb-details-cell { padding:0 !important; border-bottom:none !important; }
-    .cb-json-details { padding:12px 16px; background:#1e1e2e; border-radius:4px; margin:0 0 8px; overflow:auto; }
-    .cb-json-details pre { margin:0; font-size:12px; color:#cdd6f4; font-family:monospace; white-space:pre-wrap; word-break:break-all; }
-    .cb-muted { color:var(--cb-muted,#888); }
-    .cb-mono { font-family:monospace; font-size:13px; }
+    :host { display: block; }
+    .cb-action-badge { font-size: 11.5px; font-family: var(--cb-font-mono); font-weight: 600; background: var(--cb-mist-blue); color: var(--cb-deep-navy); border: 1px solid var(--cb-border); padding: 3px 8px; border-radius: var(--cb-radius-xs); }
+    .cb-audit-row { cursor: default; }
+    .cb-details-row { height: 0; }
+    .cb-details-cell { padding: 0 !important; border-bottom: none !important; }
+    .cb-json-details { padding: 14px 16px; background: var(--cb-deep-navy); border: 1px solid rgba(219, 229, 242, 0.22); border-radius: var(--cb-radius-sm); margin: 4px 12px 10px; overflow: auto; }
+    .cb-json-details pre { margin: 0; font-size: 12px; color: var(--cb-warm-paper); font-family: var(--cb-font-mono); white-space: pre-wrap; word-break: break-all; }
+    .cb-muted { color: var(--cb-ink-muted); }
+    .cb-mono { font-family: var(--cb-font-mono); font-size: 13px; }
   `],
 })
 export class AdminAuditComponent implements OnInit {

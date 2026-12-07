@@ -60,9 +60,9 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
       </div>
     </app-page-header>
 
-    <div class="kyc-admin-wrap">
+    <div class="kyc-admin-wrap cb-page-enter">
       @if (isReadOnlyTeller()) {
-        <div class="cb-banner cb-banner--info" role="status" style="margin-bottom: var(--cb-space-md);">
+        <div class="cb-banner cb-banner--info cb-glass-subtle" role="status" style="margin-bottom: var(--cb-space-md);">
           <mat-icon aria-hidden="true">visibility</mat-icon>
           <div>
             <strong>Read-Only Teller View</strong>
@@ -117,9 +117,9 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
             ? 'All pending KYC submissions have been reviewed.'
             : 'No KYC submissions match the selected status filter.'" />
       } @else {
-        <div class="kyc-list">
+        <div class="kyc-list cb-stagger">
           @for (sub of submissions(); track sub.id) {
-            <article class="cb-card kyc-item" [attr.aria-label]="'KYC submission ' + sub.id + ' for ' + sub.customerName">
+            <article class="cb-card cb-card--interactive kyc-item" [attr.aria-label]="'KYC submission ' + sub.id + ' for ' + sub.customerName">
               <div class="kyc-item__head">
                 <div>
                   <div class="kyc-item__name-row">
@@ -261,7 +261,7 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
     <!-- Document Preview Modal -->
     @if (previewTarget(); as target) {
       <div class="modal-backdrop" (click)="closePreview()" aria-hidden="true"></div>
-      <div class="preview-modal cb-card" role="dialog" aria-modal="true" aria-label="KYC Document Preview">
+      <div class="preview-modal cb-glass-strong" role="dialog" aria-modal="true" aria-label="KYC Document Preview">
         <div class="preview-modal__head">
           <div>
             <h2 class="preview-modal__title">{{ target.customerName }} — {{ target.documentFileName || 'Document' }}</h2>
@@ -297,7 +297,7 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
     <!-- Rejection Reason Modal -->
     @if (rejectTarget(); as target) {
       <div class="modal-backdrop" (click)="closeRejectModal()" aria-hidden="true"></div>
-      <div class="reject-modal cb-card" role="dialog" aria-modal="true" aria-label="Reject KYC Submission">
+      <div class="reject-modal cb-glass-strong" role="dialog" aria-modal="true" aria-label="Reject KYC Submission">
         <h2 class="preview-modal__title">Reject KYC for {{ target.customerName }}</h2>
         <p class="cb-hint" style="margin: 4px 0 14px;">
           Provide a clear reason (at least 5 characters). This reason will be emailed to the customer with resubmission instructions.
@@ -331,23 +331,39 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
   `,
   styles: [`
     :host { display: block; }
-    .kyc-admin-wrap { padding: 0 var(--cb-space-xl) var(--cb-space-xl); max-width: 1200px; margin: 0 auto; }
+    @keyframes kyc-modal-in {
+      from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .kyc-admin-wrap { padding: 0 0 var(--cb-space-xl); max-width: 1120px; margin: 0 auto; }
     .kyc-header-badge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .pending-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
-      border-radius: var(--cb-radius-full); background: var(--cb-status-pending-bg);
-      color: var(--cb-status-pending); font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+      border-radius: var(--cb-radius-full);
+      background: var(--cb-warning-bg);
+      border: 1px solid rgba(143, 92, 18, 0.28);
+      color: var(--cb-warning); font-size: 13px; font-weight: 600;
       mat-icon { font-size: 16px; width: 16px; height: 16px; }
     }
     .kyc-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--cb-space-lg); }
     .kyc-tab {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
       border-radius: var(--cb-radius-full); border: 1px solid var(--cb-border);
-      background: var(--cb-surface); color: var(--cb-ink-secondary); font-size: 13px; font-weight: 500; cursor: pointer;
-      &--active { background: var(--cb-primary); color: #fff; border-color: var(--cb-primary); }
+      background: rgba(255, 255, 255, 0.62);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      color: var(--cb-ink-secondary); font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color var(--cb-transition), color var(--cb-transition), border-color var(--cb-transition), transform var(--cb-transition);
+      &:hover { background: var(--cb-pale-lilac); color: var(--cb-ink); }
+      &:active { transform: scale(0.98); }
+      &--active {
+        background: var(--cb-deep-navy); color: var(--cb-warm-paper); border-color: var(--cb-deep-navy);
+        box-shadow: var(--cb-shadow-1);
+        &:hover { background: var(--cb-navy); color: var(--cb-warm-paper); }
+      }
       &__count {
-        padding: 1px 7px; border-radius: var(--cb-radius-full); font-size: 11px; font-weight: 700;
-        background: rgba(255,255,255,0.22);
+        padding: 1px 7px; border-radius: var(--cb-radius-full); font-size: 11.5px; font-weight: 700;
+        background: rgba(250, 247, 242, 0.22);
       }
     }
     .kyc-list { display: flex; flex-direction: column; gap: var(--cb-space-md); }
@@ -355,8 +371,8 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
       padding: var(--cb-space-lg);
       &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
       &__name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-      &__name { font-size: 17px; font-weight: 600; margin: 0; color: var(--cb-ink); }
-      &__meta { font-size: 13px; color: var(--cb-ink-secondary); margin: 4px 0 0; }
+      &__name { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; margin: 0; color: var(--cb-ink); }
+      &__meta { font-size: 13.5px; color: var(--cb-ink-muted); margin: 4px 0 0; }
       &__doc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       &__decisions {
         display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
@@ -364,32 +380,40 @@ const STATUS_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const;
       }
     }
     .kyc-details-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
-      padding: 12px; background: var(--cb-surface-tint); border-radius: var(--cb-radius-sm); border: 1px solid var(--cb-border);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px;
+      padding: 14px 16px; background: var(--cb-pale-lilac); border-radius: var(--cb-radius-sm); border: 1px solid var(--cb-border);
     }
     .kyc-detail {
-      display: flex; flex-direction: column; gap: 2px;
+      display: flex; flex-direction: column; gap: 3px;
       &--wide { grid-column: span 2; @media (max-width: 640px) { grid-column: span 1; } }
-      &__label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cb-ink-muted); }
+      &__label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cb-ink-muted); }
       &__val { font-size: 13.5px; color: var(--cb-ink); }
     }
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 900;
+      position: fixed; inset: 0; background: rgba(15, 35, 66, 0.44); z-index: 900;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+      animation: cb-fade-in 180ms var(--cb-ease) both;
     }
     .preview-modal {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: min(860px, 94vw); max-height: 90vh; z-index: 910;
       display: flex; flex-direction: column; padding: var(--cb-space-lg);
-      &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--cb-border); }
-      &__title { font-size: 18px; font-weight: 600; margin: 0; }
+      animation: kyc-modal-in 240ms var(--cb-ease) both;
+      &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(219, 229, 242, 0.18); }
+      &__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; color: var(--cb-warm-paper); margin: 0; }
       &__actions { display: flex; align-items: center; gap: 8px; }
-      &__body { flex: 1; overflow: auto; padding-top: 14px; display: flex; justify-content: center; align-items: center; min-height: 300px; }
+      &__body {
+        flex: 1; overflow: auto; margin-top: 14px; padding: var(--cb-space-md);
+        display: flex; justify-content: center; align-items: center; min-height: 300px;
+        background: var(--cb-warm-paper); border-radius: var(--cb-radius-sm); border: 1px solid rgba(219, 229, 242, 0.25);
+      }
     }
-    .preview-image { max-width: 100%; max-height: 70vh; border-radius: var(--cb-radius-sm); border: 1px solid var(--cb-border); }
-    .preview-frame { width: 100%; height: 70vh; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); }
+    .preview-image { max-width: 100%; max-height: 68vh; border-radius: var(--cb-radius-xs); border: 1px solid var(--cb-border); }
+    .preview-frame { width: 100%; height: 68vh; border: 1px solid var(--cb-border); border-radius: var(--cb-radius-xs); background: var(--cb-warm-paper); }
     .reject-modal {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: min(480px, 92vw); z-index: 910; padding: var(--cb-space-xl);
+      animation: kyc-modal-in 240ms var(--cb-ease) both;
       &__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     }
   `],
