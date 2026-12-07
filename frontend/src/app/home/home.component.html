@@ -1,20 +1,98 @@
-<main class="cb-page-container">
-  <header class="cb-header">
+<main class="cb-page-container cb-page-enter" id="main-content">
+  <header class="cb-header cb-glass-subtle">
     <div class="cb-brand-pill">
-      <span class="cb-brand-dot"></span>
+      <span class="cb-brand-mark" aria-hidden="true">C</span>
       <span class="cb-brand-text">CoreBank</span>
     </div>
-    <span class="cb-module-tag">Module M0 — Foundation</span>
+    <nav class="cb-header-actions" aria-label="Primary actions">
+      <a href="/login" class="cb-btn cb-btn--ghost cb-btn--sm">Sign in</a>
+      <a href="/register" class="cb-btn cb-btn--primary cb-btn--sm">Open an account</a>
+    </nav>
   </header>
 
-  <section class="cb-hero">
-    <h1 class="cb-hero-title">Banking Platform Foundation</h1>
-    <p class="cb-hero-lead">
-      Production modular monolith initialized with Java 21, Spring Boot 3.4, native PostgreSQL, and Angular.
-    </p>
+  <section class="cb-hero cb-glass-subtle" aria-labelledby="hero-title">
+    <div class="cb-hero__copy">
+      <span class="cb-eyebrow">Personal &amp; Institutional Banking</span>
+      <h1 id="hero-title" class="cb-hero-title">Calm, verifiable banking built on a double-entry ledger.</h1>
+      <p class="cb-hero-lead">
+        Manage Savings and Current accounts, verify recipients before every transfer, authorize payments with a 6-digit MPIN, and export running-balance statements.
+      </p>
+      <div class="cb-hero-cta">
+        <a href="/register" class="cb-btn cb-btn--primary">Open an account</a>
+        <a href="/login" class="cb-btn cb-btn--secondary">Sign in</a>
+      </div>
+    </div>
+
+    <div class="cb-hero__art" aria-hidden="true">
+      <div class="cb-hero-orb cb-hero-orb--a"></div>
+      <div class="cb-hero-orb cb-hero-orb--b"></div>
+      <div class="cb-hero-ring"></div>
+      <div class="cb-hero-card">
+        <span class="cb-hero-card__mark">CoreBank</span>
+      </div>
+    </div>
   </section>
 
-  <section class="cb-status-card" aria-labelledby="status-heading">
+  <section class="cb-section" aria-labelledby="features-heading">
+    <div class="cb-section-head">
+      <span class="cb-eyebrow">Capabilities</span>
+      <h2 id="features-heading" class="cb-section-title">Everything in one auditable portal</h2>
+    </div>
+    <div class="cb-grid-3 cb-stagger">
+      <article class="cb-card cb-card--interactive">
+        <h3 class="cb-feature-title">Savings &amp; Current Accounts</h3>
+        <p class="cb-feature-desc">Open Luhn-verified 12-digit accounts with automated monthly Average Daily Balance interest accruals on Savings.</p>
+      </article>
+      <article class="cb-card cb-card--interactive">
+        <h3 class="cb-feature-title">Recipient-Verified Transfers</h3>
+        <p class="cb-feature-desc">Confirm registered recipient names before sending, save trusted beneficiaries, and protect transfers with idempotency keys.</p>
+      </article>
+      <article class="cb-card cb-card--interactive">
+        <h3 class="cb-feature-title">Running-Balance Statements</h3>
+        <p class="cb-feature-desc">Filter transaction history, inspect signed receipts, and print or save official statements covering up to 366 days.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="cb-section" aria-labelledby="how-heading">
+    <div class="cb-section-head">
+      <span class="cb-eyebrow">How It Works</span>
+      <h2 id="how-heading" class="cb-section-title">From registration to verified transfers</h2>
+    </div>
+    <div class="cb-grid-3 cb-stagger">
+      <article class="cb-card">
+        <span class="cb-step-num cb-tabular">01</span>
+        <h3 class="cb-feature-title">Register &amp; Verify Email</h3>
+        <p class="cb-feature-desc">Create your customer profile and confirm your email address using a 6-digit one-time verification passcode.</p>
+      </article>
+      <article class="cb-card">
+        <span class="cb-step-num cb-tabular">02</span>
+        <h3 class="cb-feature-title">Complete KYC Review</h3>
+        <p class="cb-feature-desc">Submit occupation, residential address, PAN or Form 60, and an officially valid document for review.</p>
+      </article>
+      <article class="cb-card">
+        <span class="cb-step-num cb-tabular">03</span>
+        <h3 class="cb-feature-title">Set MPIN &amp; Transact</h3>
+        <p class="cb-feature-desc">Configure your 6-digit transaction MPIN to authorize outgoing transfers across your active accounts.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="cb-section cb-glass-strong cb-security-band" aria-labelledby="security-heading">
+    <div>
+      <span class="cb-eyebrow">Security Architecture</span>
+      <h2 id="security-heading" class="cb-security-title">Immutable Double-Entry Ledger &amp; MPIN Controls</h2>
+      <p class="cb-security-desc">
+        Every debit and credit is balanced in PostgreSQL, locked deterministically to prevent concurrency drift, and verified by BCrypt-hashed MPIN authorization.
+      </p>
+    </div>
+    <div class="cb-security-actions">
+      <a href="/register" class="cb-btn cb-btn--secondary">Open an account</a>
+      <a href="/login" class="cb-btn cb-btn--primary">Sign in</a>
+    </div>
+  </section>
+
+  <section class="cb-status-card cb-card" aria-labelledby="status-heading">
     <div class="cb-card-header">
       <h2 id="status-heading" class="cb-card-title">Backend Gateway Status</h2>
       <button
@@ -66,5 +144,12 @@
       </div>
     </div>
   </section>
-</main>
 
+  <footer class="cb-home-footer">
+    <span class="cb-hint">CoreBank · Double-Entry Retail Banking Platform</span>
+    <div class="cb-home-footer__links">
+      <a href="/login">Sign in</a>
+      <a href="/register">Open an account</a>
+    </div>
+  </footer>
+</main>
