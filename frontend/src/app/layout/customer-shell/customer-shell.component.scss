@@ -55,36 +55,15 @@
 }
 
 .shell-user-btn {
-  max-width: 220px;
+  max-width: 240px;
   border-radius: var(--cb-radius-full) !important;
+  padding: 0 12px 0 6px !important;
 
   &__email {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     @media (max-width: 600px) { display: none; }
-  }
-}
-
-.notif-bell-btn {
-  position: relative;
-  border-radius: var(--cb-radius-full);
-
-  &__dot {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 4px;
-    border-radius: var(--cb-radius-full);
-    background: var(--cb-error);
-    color: #FFFFFF;
-    font-size: 10px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
 }
 

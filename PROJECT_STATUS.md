@@ -418,4 +418,5 @@
 - **Checkpoint:**
   - Done: Part A Visual Audit (`docs/design/before/`, `docs/design/DESIGN_DIRECTION.md`); Part B Design System (`DESIGN.md`, `styles.scss`, `@fontsource-variable/source-serif-4`, rebuilt shared components, `StepperComponent`, `MpinInputComponent`, `BalanceVisibilityService`, v2 core API services + 2 backend defect fixes verified 165/165); CR-02 onboarding/KYC/SMTP/Admin/Branch Operations integration verified (`168/168` backend, `249/249` frontend, Playwright E2E).
   - UI Liquid-Glass Foundation: Self-hosted Plus Jakarta Sans + Source Serif 4 fonts, warm-paper/navy-glass tokens, fixed orb/wave backdrop, elevation/motion utilities, `npx ng build` clean.
-  - Pending: Customer & Admin shells, Dashboard replication, customer/auth/home/admin pages, final verification & screenshots.
+  - UI Shells: Customer & Admin strong-navy wave-glass sidebars with frosted active items, MPIN trust footer card, subtle-glass topbars, and initials avatars.
+  - Pending: Dashboard replication, customer/auth/home/admin pages, final verification & screenshots.

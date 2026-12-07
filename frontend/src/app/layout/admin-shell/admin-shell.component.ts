@@ -80,6 +80,18 @@ const ADMIN_NAV: NavItem[] = [
         role="navigation"
         aria-label="Admin navigation">
 
+        <svg class="rail-wave" viewBox="0 0 248 800" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cb-admin-rail-wave" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#dbe5f2" stop-opacity="0.16" />
+              <stop offset="60%" stop-color="#3d5f91" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#0f2342" stop-opacity="0.05" />
+            </linearGradient>
+          </defs>
+          <path d="M-20 180 C 60 120, 160 260, 268 170 L 268 480 C 170 400, 70 520, -20 430 Z" fill="url(#cb-admin-rail-wave)" />
+          <path d="M-20 560 C 80 480, 170 640, 268 540 L 268 820 L -20 820 Z" fill="url(#cb-admin-rail-wave)" />
+        </svg>
+
         <!-- Brand -->
         <div class="sidenav-brand">
           <span class="sidenav-brand__dot" aria-hidden="true"></span>
@@ -155,7 +167,7 @@ const ADMIN_NAV: NavItem[] = [
               [matMenuTriggerFor]="userMenu"
               class="shell-topbar__user-btn"
               aria-label="Admin user menu">
-              <mat-icon>admin_panel_settings</mat-icon>
+              <span class="shell-user-avatar" aria-hidden="true">{{ (currentUser()?.email || 'AD').slice(0, 2).toUpperCase() }}</span>
               <span class="shell-topbar__user-label">{{ currentUser()?.email || 'Admin' }}</span>
               <mat-icon>arrow_drop_down</mat-icon>
             </button>
