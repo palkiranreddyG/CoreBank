@@ -7,8 +7,8 @@ import { MatButtonModule } from '@angular/material/button';
   standalone: true,
   imports: [RouterLink, MatButtonModule],
   template: `
-    <div class="not-found">
-      <div class="not-found__content">
+    <div class="not-found cb-page-enter">
+      <div class="not-found__content cb-card">
         <span class="not-found__code" aria-hidden="true">404</span>
         <h1 class="not-found__title">Page not found</h1>
         <p class="not-found__description">
@@ -35,9 +35,8 @@ import { MatButtonModule } from '@angular/material/button';
       flex-direction: column;
       align-items: center;
       gap: var(--cb-space-md);
-      max-width: 420px;
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
+      max-width: 440px;
+      width: 100%;
       border-radius: var(--cb-radius-lg);
       padding: var(--cb-space-xxl);
       box-shadow: var(--cb-shadow-2);
@@ -47,19 +46,23 @@ import { MatButtonModule } from '@angular/material/button';
       font-size: 72px;
       font-weight: 500;
       line-height: 1;
-      color: var(--cb-primary);
-      letter-spacing: -2px;
+      color: var(--cb-deep-navy);
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
       display: block;
     }
     .not-found__title {
-      font-size: 28px;
-      font-weight: 480;
+      font-family: var(--cb-font-display);
+      font-size: 34px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
       color: var(--cb-ink);
+      margin: 0;
     }
     .not-found__description {
-      font-size: 16px;
-      line-height: 1.5;
-      color: var(--cb-ink-secondary);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--cb-ink-muted);
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

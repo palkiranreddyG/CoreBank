@@ -51,9 +51,10 @@ function todayOrLaterValidator(control: AbstractControl): ValidationErrors | nul
     ErrorStateComponent,
   ],
   template: `
+    <div class="cb-page-enter">
     <app-page-header eyebrow="Admin" title="Interest Management" subtitle="Configure rates, run monthly accruals, and view reports" />
 
-    <div class="cb-interest-note">
+    <div class="cb-interest-note cb-glass-subtle">
       <mat-icon>info</mat-icon>
       <span>Interest uses the <strong>average daily balance</strong> method: total of each day's end-of-day balance ÷ days in month × annual rate ÷ 12. Rounded once to 2 decimal places. Safe to re-run — accounts already credited are skipped.</span>
     </div>
@@ -78,6 +79,7 @@ function todayOrLaterValidator(control: AbstractControl): ValidationErrors | nul
 
             <div class="cb-rate-history">
               <h3 class="cb-section-label">Rate History</h3>
+              <div class="cb-table-wrapper">
               <table mat-table [dataSource]="configs()" class="cb-admin-table cb-admin-table--compact">
                 <ng-container matColumnDef="effectiveFrom">
                   <th mat-header-cell *matHeaderCellDef>Effective From</th>
@@ -94,6 +96,7 @@ function todayOrLaterValidator(control: AbstractControl): ValidationErrors | nul
                 <tr mat-header-row *matHeaderRowDef="configColumns"></tr>
                 <tr mat-row *matRowDef="let row; columns: configColumns;"></tr>
               </table>
+              </div>
             </div>
 
             <div class="cb-set-rate-form">
@@ -193,6 +196,7 @@ function todayOrLaterValidator(control: AbstractControl): ValidationErrors | nul
               <span>Failed: <strong>{{ report()!.totals?.failedCount ?? report()!.failedCount ?? 0 }}</strong></span>
               <span>Total Interest: <strong class="cb-tabular">{{ (report()!.totals?.totalInterest ?? report()!.totalInterest ?? 0) | currency:'INR':'symbol':'1.2-2' }}</strong></span>
             </div>
+            <div class="cb-table-wrapper">
             <table mat-table [dataSource]="reportItems()" class="cb-admin-table">
               <ng-container matColumnDef="accountNumber">
                 <th mat-header-cell *matHeaderCellDef>Account</th>
@@ -223,29 +227,33 @@ function todayOrLaterValidator(control: AbstractControl): ValidationErrors | nul
               <tr mat-header-row *matHeaderRowDef="reportColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: reportColumns;"></tr>
             </table>
+            </div>
           }
         </div>
       </mat-tab>
     </mat-tab-group>
+    </div>
   `,
   styles: [`
-    .cb-interest-note { display:flex; align-items:flex-start; gap:8px; padding:12px 16px; background:var(--cb-surface); border:1px solid var(--cb-border); border-left:3px solid var(--cb-primary); border-radius:var(--cb-radius-sm); margin-bottom:24px; font-size:13px; }
-    .cb-interest-note mat-icon { font-size:18px; color:var(--cb-primary); flex-shrink:0; margin-top:2px; }
+    :host { display: block; }
+    .cb-interest-note { display:flex; align-items:flex-start; gap:10px; padding:14px 18px; border-left:4px solid var(--cb-primary); border-radius:var(--cb-radius-md); margin-bottom:24px; font-size:13.5px; line-height:1.5; color:var(--cb-ink); }
+    .cb-interest-note mat-icon { font-size:20px; width:20px; height:20px; color:var(--cb-primary); flex-shrink:0; margin-top:2px; }
     .cb-tab-content { padding:24px 0; }
-    .cb-current-rate { display:flex; align-items:center; gap:16px; margin-bottom:24px; padding:16px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-sm); }
-    .cb-rate-value { font-size:28px; font-weight:600; color:var(--cb-primary); font-variant-numeric:tabular-nums; }
-    .cb-label { font-size:12px; color:var(--cb-ink-muted); }
-    .cb-section-label { font-size:14px; font-weight:600; margin-bottom:12px; }
+    .cb-current-rate { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:24px; padding:20px 24px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-md); box-shadow:var(--cb-shadow-1); }
+    .cb-rate-value { font-family:var(--cb-font-display); font-size:44px; line-height:1.05; letter-spacing:-0.02em; font-weight:500; color:var(--cb-deep-navy); font-variant-numeric:tabular-nums; }
+    .cb-label { font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--cb-ink-muted); }
+    .cb-section-label { font-family:var(--cb-font-display); font-size:22px; font-weight:500; letter-spacing:-0.015em; color:var(--cb-ink); margin:0 0 12px; }
     .cb-form-row { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:24px; }
-    .cb-run-result { margin-top:16px; padding:16px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-sm); }
-    .cb-stat-row { display:flex; gap:24px; flex-wrap:wrap; margin-top:12px; }
-    .cb-mini-stat { display:flex; flex-direction:column; gap:4px; }
-    .cb-mini-stat__label { font-size:12px; color:var(--cb-ink-muted); letter-spacing:.01em; }
-    .cb-mini-stat__value { font-size:20px; font-weight:600; }
-    .cb-report-totals { display:flex; gap:24px; flex-wrap:wrap; padding:12px 16px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-sm); margin-bottom:16px; font-size:14px; }
-    .cb-success-banner { margin-top:12px; padding:12px 16px; background:var(--cb-success-bg); color:var(--cb-success); border-radius:var(--cb-radius-xs); font-size:13px; }
-    .cb-error-banner { margin-top:12px; padding:12px 16px; background:var(--cb-error-bg); color:var(--cb-error); border-radius:var(--cb-radius-xs); font-size:13px; }
-    .cb-hint { font-size:13px; color:var(--cb-ink-muted); margin-bottom:16px; }
+    .cb-set-rate-form { background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-md); padding:20px 24px; box-shadow:var(--cb-shadow-1); }
+    .cb-run-result { margin-top:16px; padding:20px 24px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-md); box-shadow:var(--cb-shadow-1); }
+    .cb-stat-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:16px; margin-top:12px; }
+    .cb-mini-stat { display:flex; flex-direction:column; gap:4px; padding:12px 14px; background:var(--cb-pale-lilac); border:1px solid var(--cb-border); border-radius:var(--cb-radius-sm); }
+    .cb-mini-stat__label { font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--cb-ink-muted); }
+    .cb-mini-stat__value { font-family:var(--cb-font-display); font-size:22px; font-weight:500; color:var(--cb-ink); }
+    .cb-report-totals { display:flex; gap:24px; flex-wrap:wrap; padding:14px 18px; background:var(--cb-surface); border:1px solid var(--cb-border); border-radius:var(--cb-radius-md); box-shadow:var(--cb-shadow-1); margin-bottom:16px; font-size:14px; color:var(--cb-ink); }
+    .cb-success-banner { margin-top:12px; padding:12px 16px; background:var(--cb-success-bg); color:var(--cb-success); border:1px solid rgba(21,117,87,0.28); border-radius:var(--cb-radius-sm); font-size:13.5px; }
+    .cb-error-banner { margin-top:12px; padding:12px 16px; background:var(--cb-error-bg); color:var(--cb-error); border:1px solid rgba(179,38,30,0.28); border-radius:var(--cb-radius-sm); font-size:13.5px; }
+    .cb-hint { font-size:13.5px; color:var(--cb-ink-muted); margin-bottom:16px; }
     .cb-rate-history { margin-bottom:32px; }
   `],
 })

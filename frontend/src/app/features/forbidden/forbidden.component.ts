@@ -9,8 +9,8 @@ import { AuthService } from '../../core';
   standalone: true,
   imports: [RouterLink, MatButtonModule, MatIconModule],
   template: `
-    <div class="forbidden-page">
-      <div class="forbidden-card">
+    <div class="forbidden-page cb-page-enter">
+      <div class="forbidden-card cb-card">
         <div class="forbidden-card__icon-wrapper">
           <mat-icon class="forbidden-card__icon">lock</mat-icon>
         </div>
@@ -38,10 +38,8 @@ import { AuthService } from '../../core';
       padding: var(--cb-space-xl);
     }
     .forbidden-card {
-      background: var(--cb-surface);
       border-radius: var(--cb-radius-lg);
       padding: var(--cb-space-xxl);
-      border: 1px solid var(--cb-border);
       box-shadow: var(--cb-shadow-2);
       width: 100%;
       max-width: 480px;
@@ -68,21 +66,24 @@ import { AuthService } from '../../core';
       height: 28px;
     }
     .forbidden-card__code {
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
-      color: var(--cb-ink-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cb-ink-muted);
     }
     .forbidden-card__title {
-      font-size: 24px;
-      font-weight: 600;
+      font-family: var(--cb-font-display);
+      font-size: 34px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
       color: var(--cb-ink);
       margin: 0;
     }
     .forbidden-card__desc {
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--cb-ink-secondary);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--cb-ink-muted);
       margin: 0;
     }
     .forbidden-card__actions {

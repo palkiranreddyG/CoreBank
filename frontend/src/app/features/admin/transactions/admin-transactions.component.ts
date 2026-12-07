@@ -42,9 +42,11 @@ import { AdminTransactionItem, AdminPage } from '../../../core/api/admin.models'
     ErrorStateComponent,
   ],
   template: `
-    <app-page-header eyebrow="Admin" title="Transactions" subtitle="Inspect all transactions across all accounts" />
+    <div class="cb-page-enter">
+      <app-page-header eyebrow="Admin" title="Transactions" subtitle="Inspect all transactions across all accounts" />
 
-    <div class="cb-filter-row">
+      <div class="cb-filter-panel">
+        <div class="cb-filter-row" style="margin-bottom: 0;">
       <mat-form-field appearance="outline" class="cb-filter-field">
         <mat-label>Account Number</mat-label>
         <input matInput [(ngModel)]="accountNumber" (ngModelChange)="onAccountInput($event)" placeholder="12-digit account" />
@@ -62,16 +64,17 @@ import { AdminTransactionItem, AdminPage } from '../../../core/api/admin.models'
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="cb-filter-field">
-        <mat-label>From date</mat-label>
-        <input matInput type="date" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" />
-      </mat-form-field>
+          <mat-form-field appearance="outline" class="cb-filter-field">
+            <mat-label>From date</mat-label>
+            <input matInput type="date" [(ngModel)]="fromDate" (ngModelChange)="onFilterChange()" />
+          </mat-form-field>
 
-      <mat-form-field appearance="outline" class="cb-filter-field">
-        <mat-label>To date</mat-label>
-        <input matInput type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
-      </mat-form-field>
-    </div>
+          <mat-form-field appearance="outline" class="cb-filter-field">
+            <mat-label>To date</mat-label>
+            <input matInput type="date" [(ngModel)]="toDate" (ngModelChange)="onFilterChange()" />
+          </mat-form-field>
+        </div>
+      </div>
 
     @if (loading()) {
       <app-loading-skeleton [rows]="8" />
@@ -131,7 +134,11 @@ import { AdminTransactionItem, AdminPage } from '../../../core/api/admin.models'
         </div>
       </div>
     }
+    </div>
   `,
+  styles: [`
+    :host { display: block; }
+  `],
 })
 export class AdminTransactionsComponent implements OnInit {
   private readonly adminService = inject(AdminService);

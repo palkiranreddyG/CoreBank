@@ -422,4 +422,5 @@
   - UI Dashboard: Replicated target layout with subtle-glass hero wave card, decorative glass artwork panel, solid accounts/activity/quick-actions cards, and dark strong-glass 30-day cashflow panel.
   - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
   - UI Admin Shell Fix: Fixed admin/teller sidebar viewport positioning, topbar user chip spacing/truncation, C brand mark + role overline, and rail sign-out (`repro` verified at 1440x900).
-  - Pending: Admin/teller & status pages redesign, final verification & screenshots.
+  - UI Admin & Status Pages: Restyled admin dashboard, KYC queue & strong-glass document/rejection modals, branch operations, customers, customer detail, accounts, transactions, interest, audit, reconciliation, forbidden, and not-found with warm-paper cards, pale-tinted Material/native controls, Source Serif 4 hierarchy, and CSS-only stagger motion.
+  - Pending: Final tests, emoji/diff checks, and 1440/390 Playwright screenshots.

@@ -452,6 +452,10 @@ body {
 .cb-stagger>*:nth-child(2) { animation-delay: 60ms; }
 .cb-stagger>*:nth-child(3) { animation-delay: 120ms; }
 .cb-stagger>*:nth-child(4) { animation-delay: 180ms; }
+.cb-stagger>*:nth-child(5) { animation-delay: 240ms; }
+.cb-stagger>*:nth-child(6) { animation-delay: 300ms; }
+.cb-stagger>*:nth-child(7) { animation-delay: 360ms; }
+.cb-stagger>*:nth-child(8) { animation-delay: 420ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -533,6 +537,52 @@ body {
   .cb-eyebrow,
   .cb-hint {
     color: var(--cb-on-glass-strong-muted);
+  }
+
+  .cb-label {
+    color: var(--cb-on-glass-strong);
+  }
+
+  .cb-input,
+  .cb-textarea,
+  .cb-select {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(219, 229, 242, 0.28);
+    color: var(--cb-warm-paper);
+
+    &::placeholder {
+      color: rgba(219, 229, 242, 0.65);
+    }
+
+    &:focus {
+      border-color: var(--cb-mist-blue);
+      box-shadow: 0 0 0 3px rgba(219, 229, 242, 0.24);
+    }
+  }
+
+  .cb-icon-btn {
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(219, 229, 242, 0.24);
+    color: var(--cb-on-glass-strong);
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.18);
+      color: var(--cb-warm-paper);
+    }
+  }
+
+  .cb-btn--secondary {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(219, 229, 242, 0.26);
+    color: var(--cb-warm-paper);
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.20);
+    }
+  }
+
+  .cb-error-text {
+    color: #fca5a5;
   }
 
   .cb-credit {
@@ -1229,6 +1279,112 @@ body {
 
 .mat-sidenav {
   border-right: none !important;
+}
+
+.cb-filter-panel {
+  background: var(--cb-glass-subtle-surface);
+  -webkit-backdrop-filter: var(--cb-glass-subtle-filter);
+  backdrop-filter: var(--cb-glass-subtle-filter);
+  border: var(--cb-glass-subtle-border);
+  box-shadow: var(--cb-glass-subtle-highlight), var(--cb-shadow-1);
+  border-radius: var(--cb-radius-md);
+  padding: var(--cb-space-md) var(--cb-space-lg);
+  margin-bottom: var(--cb-space-lg);
+}
+
+.mat-mdc-form-field {
+  --mdc-outlined-text-field-container-shape: var(--cb-radius-sm);
+  --mdc-outlined-text-field-outline-color: var(--cb-border-strong);
+  --mdc-outlined-text-field-hover-outline-color: var(--cb-slate-blue);
+  --mdc-outlined-text-field-focus-outline-color: var(--cb-primary);
+  --mdc-outlined-text-field-label-text-color: var(--cb-ink-secondary);
+  --mdc-outlined-text-field-focus-label-text-color: var(--cb-primary);
+  --mdc-outlined-text-field-input-text-color: var(--cb-ink);
+  --mat-select-enabled-trigger-text-color: var(--cb-ink);
+  --mat-select-enabled-arrow-color: var(--cb-ink-secondary);
+  font-family: var(--cb-font-sans);
+
+  .mdc-text-field--outlined {
+    background: rgba(234, 239, 248, 0.72);
+    border-radius: var(--cb-radius-sm);
+  }
+}
+
+.mat-mdc-select-panel {
+  background: var(--cb-warm-paper) !important;
+  border: 1px solid var(--cb-border-strong) !important;
+  border-radius: var(--cb-radius-sm) !important;
+  box-shadow: var(--cb-shadow-2) !important;
+}
+
+.mat-mdc-option {
+  font-family: var(--cb-font-sans) !important;
+  font-size: 13.5px !important;
+  color: var(--cb-ink) !important;
+
+  &:hover:not(.mdc-list-item--disabled),
+  &.mat-mdc-option-active {
+    background: var(--cb-pale-lilac) !important;
+  }
+}
+
+.mat-mdc-table {
+  background: transparent !important;
+  font-family: var(--cb-font-sans) !important;
+
+  .mat-mdc-header-row {
+    background: var(--cb-pale-lilac) !important;
+  }
+
+  .mat-mdc-row {
+    background: transparent !important;
+    transition: background-color var(--cb-transition);
+
+    &:hover {
+      background: var(--cb-surface-tint) !important;
+    }
+  }
+}
+
+.mat-mdc-tab-group {
+  --mat-tab-header-active-label-text-color: var(--cb-deep-navy);
+  --mat-tab-header-inactive-label-text-color: var(--cb-ink-muted);
+  --mat-tab-header-active-focus-label-text-color: var(--cb-deep-navy);
+  --mat-tab-header-active-hover-label-text-color: var(--cb-deep-navy);
+  --mat-tab-header-inactive-hover-label-text-color: var(--cb-ink);
+  --mdc-tab-indicator-active-indicator-color: var(--cb-deep-navy);
+  --mat-tab-header-divider-color: var(--cb-border);
+  font-family: var(--cb-font-sans);
+}
+
+.mat-mdc-flat-button.mat-primary,
+.mat-mdc-flat-button.mat-accent {
+  background-color: var(--cb-primary) !important;
+  color: var(--cb-warm-paper) !important;
+  box-shadow: var(--cb-shadow-1);
+  transition: transform var(--cb-transition), background-color var(--cb-transition), box-shadow var(--cb-transition);
+
+  &:hover:not(:disabled) {
+    background-color: var(--cb-deep-navy) !important;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+.mat-mdc-outlined-button:not(.mat-warn) {
+  border-color: var(--cb-border-strong) !important;
+  background: var(--cb-pale-lilac) !important;
+  color: var(--cb-ink) !important;
+
+  &:hover:not(:disabled) {
+    background: var(--cb-mist-blue) !important;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
 // ── 11. Material Symbols Outlined Normalization ─────────────
