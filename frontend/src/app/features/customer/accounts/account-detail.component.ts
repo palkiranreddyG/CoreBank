@@ -93,7 +93,7 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
           </div>
         }
 
-        <section class="cb-card account-summary" aria-label="Account Overview">
+        <section class="cb-card cb-glass-subtle account-summary" aria-label="Account Overview">
           <div class="account-summary__top">
             <div>
               <span class="cb-eyebrow">{{ acc.type }} Account · {{ acc.currency }}</span>
@@ -205,7 +205,7 @@ import { AccountsService, Account, TransactionItem } from '../../../core/api';
     .metric-val { font-size: 14.5px; font-weight: 500; margin-top: 6px; }
     .mini-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: var(--cb-space-md); flex-wrap: wrap; }
     .statement-card__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; }
+    .section-title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

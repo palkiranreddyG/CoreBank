@@ -555,7 +555,8 @@ function ovdNumberValidator(control: AbstractControl): ValidationErrors | null {
     }
     .onboarding-modal {
       width: 100%;
-      box-shadow: var(--cb-shadow-2);
+      background: var(--cb-surface-solid);
+      box-shadow: var(--cb-shadow-3);
       &--compact { max-width: 540px; text-align: center; padding: var(--cb-space-xl); }
       &--form { max-width: 780px; padding: var(--cb-space-xl); }
       &__icon-wrap {
@@ -590,8 +591,9 @@ function ovdNumberValidator(control: AbstractControl): ValidationErrors | null {
     .kyc-form { display: flex; flex-direction: column; gap: var(--cb-space-lg); }
     .kyc-section {
       border: 1px solid var(--cb-border); border-radius: var(--cb-radius-md);
+      background: rgba(234, 239, 248, 0.32);
       padding: var(--cb-space-md); margin: 0; display: flex; flex-direction: column; gap: var(--cb-space-md);
-      &__legend { font-weight: 600; font-size: 14px; color: var(--cb-ink); padding: 0 6px; }
+      &__legend { font-weight: 600; font-size: 15px; color: var(--cb-ink); padding: 0 6px; }
     }
     .kyc-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: var(--cb-space-md);

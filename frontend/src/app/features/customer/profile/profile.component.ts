@@ -184,13 +184,13 @@ import { NotificationService } from '../../../core/services/notification.service
   styles: [`
     :host { display: block; }
     .profile-layout { display: grid; grid-template-columns: 320px 1fr; gap: var(--cb-space-xl); align-items: start; @media (max-width: 820px) { grid-template-columns: 1fr; } }
-    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin-bottom: 14px; }
+    .section-title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; margin-bottom: 14px; }
     .profile-dl { margin: 0; }
     .profile-dl__row {
       display: flex; flex-direction: column; gap: 4px;
       padding: 12px 0; border-bottom: 1px solid var(--cb-border);
       &:last-child { border-bottom: none; }
-      dt { font-size: 12px; font-weight: 500; color: var(--cb-ink-muted); letter-spacing: 0.01em; }
+      dt { font-size: 11.5px; font-weight: 600; color: var(--cb-ink-muted); text-transform: uppercase; letter-spacing: 0.08em; }
       dd { font-size: 14px; color: var(--cb-ink); margin: 0; word-break: break-word; }
     }
     .profile-form { display: flex; flex-direction: column; gap: var(--cb-space-md); }

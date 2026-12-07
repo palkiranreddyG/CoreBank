@@ -160,7 +160,7 @@ type TxType = 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER' | 'INTEREST' | '';
           <div class="hist-cards">
             @for (tx of transactions(); track tx.transactionId) {
               @let credit = isCredit(tx.direction);
-              <article class="cb-card hist-card">
+              <article class="cb-card cb-card--interactive hist-card">
                 <div class="hist-card__top">
                   <span class="type-chip type-chip--{{ tx.type.toLowerCase() }}">{{ tx.type }}</span>
                   <span class="cb-tabular" [class.cb-credit]="credit" [class.cb-debit]="!credit">

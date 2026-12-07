@@ -110,7 +110,7 @@ import { validateLuhn } from '../../../shared/utils/luhn.validator';
       } @else {
         <div class="ben-grid" role="list" aria-label="Saved beneficiaries">
           @for (b of items(); track b.id) {
-            <article class="cb-card ben-card" role="listitem">
+            <article class="cb-card cb-card--interactive ben-card" role="listitem">
               <div class="ben-card__top">
                 <div>
                   <h2 class="ben-card__nick">{{ b.nickname }}</h2>
@@ -145,7 +145,7 @@ import { validateLuhn } from '../../../shared/utils/luhn.validator';
   styles: [`
     :host { display: block; }
     .add-ben-card { margin-bottom: var(--cb-space-xl); }
-    .section-title { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+    .section-title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; margin-bottom: 4px; }
     .add-ben-row { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; flex-wrap: wrap; }
     .verified-preview {
       margin-top: 14px; padding: 14px; background: var(--cb-success-bg);

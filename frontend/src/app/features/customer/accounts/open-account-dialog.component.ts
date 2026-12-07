@@ -298,14 +298,14 @@ import { AccountsService, AccountType, Account } from '../../../core/api';
       gap: var(--cb-space-xs);
 
       button[mat-stroked-button] {
-        color: #FFFFFF !important;
-        border-color: rgba(255, 255, 255, 0.28) !important;
+        color: var(--cb-warm-paper) !important;
+        border-color: rgba(219, 229, 242, 0.28) !important;
         background: rgba(255, 255, 255, 0.08) !important;
       }
 
       button[mat-flat-button] {
-        background: #FFFFFF !important;
-        color: #0F2342 !important;
+        background: var(--cb-warm-paper) !important;
+        color: var(--cb-deep-navy) !important;
       }
     }
   `],

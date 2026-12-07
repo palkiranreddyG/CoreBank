@@ -68,7 +68,7 @@ export interface ConfirmDialogData {
       font-family: var(--cb-font-display);
       font-size: 22px;
       font-weight: 500;
-      color: #FFFFFF;
+      color: var(--cb-warm-paper);
       margin-bottom: var(--cb-space-xs);
     }
 
@@ -84,20 +84,20 @@ export interface ConfirmDialogData {
     }
 
     .confirm-dialog__cancel {
-      color: #FFFFFF !important;
+      color: var(--cb-warm-paper) !important;
       background: rgba(255, 255, 255, 0.10) !important;
-      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      border: 1px solid rgba(219, 229, 242, 0.24) !important;
     }
 
     .confirm-dialog__confirm {
       min-width: 100px;
-      background: #FFFFFF !important;
-      color: #0F2342 !important;
+      background: var(--cb-warm-paper) !important;
+      color: var(--cb-deep-navy) !important;
       mat-spinner { display: inline-block; margin: 0 auto; }
 
       &[color="warn"] {
-        background: #D92D20 !important;
-        color: #FFFFFF !important;
+        background: var(--cb-error) !important;
+        color: var(--cb-warm-paper) !important;
       }
     }
   `],

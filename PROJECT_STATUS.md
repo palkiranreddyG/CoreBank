@@ -420,4 +420,5 @@
   - UI Liquid-Glass Foundation: Self-hosted Plus Jakarta Sans + Source Serif 4 fonts, warm-paper/navy-glass tokens, fixed orb/wave backdrop, elevation/motion utilities, `npx ng build` clean.
   - UI Shells: Customer & Admin strong-navy wave-glass sidebars with frosted active items, MPIN trust footer card, subtle-glass topbars, and initials avatars.
   - UI Dashboard: Replicated target layout with subtle-glass hero wave card, decorative glass artwork panel, solid accounts/activity/quick-actions cards, and dark strong-glass 30-day cashflow panel.
-  - Pending: Customer/auth/home/admin pages, final verification & screenshots.
+  - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
+  - Pending: Auth & home pages, admin/teller pages, final verification & screenshots.

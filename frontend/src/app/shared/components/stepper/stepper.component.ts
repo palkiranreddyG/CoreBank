@@ -96,8 +96,11 @@ export interface StepItem {
       grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
       gap: var(--cb-space-xs);
       padding: 12px 16px;
-      background: var(--cb-surface-subtle);
-      border: 1px solid var(--cb-border);
+      background: var(--cb-glass-subtle-surface);
+      -webkit-backdrop-filter: var(--cb-glass-subtle-filter);
+      backdrop-filter: var(--cb-glass-subtle-filter);
+      border: var(--cb-glass-subtle-border);
+      box-shadow: var(--cb-glass-subtle-highlight), var(--cb-shadow-1);
       border-radius: var(--cb-radius-md);
     }
 
@@ -119,7 +122,7 @@ export interface StepItem {
       font-weight: 600;
       flex-shrink: 0;
       border: 1px solid var(--cb-border-strong);
-      background: var(--cb-surface);
+      background: var(--cb-warm-paper);
       color: var(--cb-ink-muted);
       transition: background-color var(--cb-transition), color var(--cb-transition), border-color var(--cb-transition);
 

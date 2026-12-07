@@ -42,7 +42,7 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
       </aside>
 
       <main class="auth-layout__main" id="main-content">
-        <div class="verify-card cb-page-enter">
+        <div class="verify-card cb-glass-subtle cb-page-enter">
           <div class="verify-card__mobile-brand">
             <span class="brand-panel__mark" aria-hidden="true">C</span>
             <span class="brand-panel__name">CoreBank</span>
@@ -162,11 +162,7 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
       display: flex;
       flex-direction: column;
       gap: var(--cb-space-lg);
-      background: var(--cb-surface);
-      border: 1px solid var(--cb-border);
-      border-radius: var(--cb-radius-lg);
       padding: var(--cb-space-xxl);
-      box-shadow: var(--cb-shadow-2);
 
       @media (max-width: 600px) {
         padding: var(--cb-space-xl);
@@ -180,8 +176,10 @@ import { OnboardingStateService } from '../../core/services/onboarding-state.ser
       }
       &__title {
         font-family: var(--cb-font-display);
-        font-size: 30px;
+        font-size: 34px;
         font-weight: 500;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
         color: var(--cb-ink);
         margin-top: 4px;
       }

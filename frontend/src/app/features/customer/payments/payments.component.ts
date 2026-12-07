@@ -504,24 +504,25 @@ export type TransferResultState = 'NONE' | 'PROCESSING' | 'SUCCESS' | 'REJECTED'
     .transfer-shell { max-width: 720px; display: flex; flex-direction: column; gap: var(--cb-space-lg); }
     .step-card__title { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; margin-bottom: 4px; }
     .step-form { display: flex; flex-direction: column; gap: var(--cb-space-md); margin-top: var(--cb-space-md); }
-    .saved-bens { margin-top: var(--cb-space-md); padding: 12px; background: var(--cb-surface-subtle); border-radius: var(--cb-radius-sm); }
+    .saved-bens { margin-top: var(--cb-space-md); padding: 14px; background: var(--cb-pale-lilac); border: 1px solid var(--cb-border); border-radius: var(--cb-radius-sm); }
     .saved-bens__grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .ben-pill {
       display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px;
-      min-height: 44px; padding: 6px 12px; border-radius: var(--cb-radius-sm);
-      border: 1px solid var(--cb-border-strong); background: var(--cb-surface); cursor: pointer;
+      min-height: 44px; padding: 8px 12px; border-radius: var(--cb-radius-sm);
+      border: 1px solid var(--cb-border-strong); background: var(--cb-warm-paper); cursor: pointer;
       font-size: 13px; color: var(--cb-ink);
-      &:hover { border-color: var(--cb-primary); }
+      transition: border-color var(--cb-transition), background-color var(--cb-transition);
+      &:hover { border-color: var(--cb-navy); background: var(--cb-mist-blue); }
     }
     .verify-row { display: flex; gap: 8px; flex-wrap: wrap; input { flex: 1 1 220px; } }
     .verified-box {
       margin-top: var(--cb-space-md); padding: var(--cb-space-md);
-      background: var(--cb-success-bg); border: 1px solid rgba(19, 111, 70, 0.25); border-radius: var(--cb-radius-sm);
+      background: var(--cb-success-bg); border: 1px solid rgba(29, 138, 104, 0.28); border-radius: var(--cb-radius-sm);
       &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
       &__badge { display: flex; align-items: flex-start; gap: 10px; mat-icon { color: var(--cb-success); } }
-      &__name { font-family: var(--cb-font-display); font-size: 20px; font-weight: 500; }
+      &__name { font-family: var(--cb-font-display); font-size: 22px; font-weight: 500; }
     }
-    .token-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: var(--cb-radius-full); background: var(--cb-surface); color: var(--cb-success); }
+    .token-chip { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: var(--cb-radius-full); background: var(--cb-warm-paper); color: var(--cb-success); border: 1px solid rgba(29, 138, 104, 0.22); }
     .save-ben-row { margin-top: 12px; }
     .save-ben-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 360px; input { flex: 1 1 180px; min-width: 0; } }
     .recipient-summary-pill {
