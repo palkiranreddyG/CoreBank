@@ -320,7 +320,7 @@ export class AdminDashboardComponent implements OnInit {
   ngOnInit(): void {
     this.loadData();
     if (typeof this.adminService.getPendingKycCount === 'function') {
-      this.adminService.getPendingKycCount().subscribe({ error: () => {} });
+      this.adminService.getPendingKycCount().subscribe({ error: () => { } });
     }
   }
 

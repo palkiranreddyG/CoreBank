@@ -423,4 +423,10 @@
   - UI Customer Pages: Restyled accounts, account detail, payments stepper/MPIN, beneficiaries, history, statements, notifications, security, profile, onboarding/KYC, verify-email, and strong-glass dialogs.
   - UI Admin Shell Fix: Fixed admin/teller sidebar viewport positioning, topbar user chip spacing/truncation, C brand mark + role overline, and rail sign-out (`repro` verified at 1440x900).
   - UI Admin & Status Pages: Restyled admin dashboard, KYC queue & strong-glass document/rejection modals, branch operations, customers, customer detail, accounts, transactions, interest, audit, reconciliation, forbidden, and not-found with warm-paper cards, pale-tinted Material/native controls, Source Serif 4 hierarchy, and CSS-only stagger motion.
-  - Pending: Final tests, emoji/diff checks, and 1440/390 Playwright screenshots.
+  - UI Home Landing (Step 1): Rebuilt `/` landing page (`HomeComponent`, `hero.webp`/`hero.png`, navbar, hero, 4 feature cards, 3-step onboarding, security panel, footer, responsive layout, `ng build` clean).
+  - UI Home Landing (Verified): Completed 3 visual diff passes against `home-target.png` (`1672x941`, `1440x900`, `1280x800`, `390x844` in `screenshots/home/`), click/scroll/contrast checks, emoji scan (0 hits), `ng build` clean, `npm test` 253/253 passed.
+  - UI Login Page (Step 1): Restyled `/login` (`login.component.html`/`.scss`, `login-bg.webp`/`login-bg.png`, full-bleed backdrop + left overview + right liquid-glass card, `ng build` clean).
+  - UI Login Page (Step 2): Completed 3 visual diff passes against `login-target.png` (`1672x941`, `1440x900`, `1280x800`, `390x844` in `screenshots/login/`), contrast `14.33:1` / `7.23:1`, `ng build` clean.
+  - UI Register Page (Step 1): Restyled `/register` (`register.component.html`/`.scss`, full-bleed backdrop + sticky onboarding column + liquid-glass form card, `ng build` clean).
+  - UI Register Page (Verified): Completed 3 visual passes at `1802x873`, `1440x900`, `1280x800`, `390x844` (`screenshots/register/`; `register-target.png` absent on disk, matched prompt `1802x873` specs), live backend click-tests for `/login` & `/register` (customer/admin/teller, validation, checklist, eye toggles, DOB, `/verify-email`), emoji scan (0 hits), `ng build` clean, `npm test` 253/253 passed.
+  - Pending: None for Home, Login, and Register.

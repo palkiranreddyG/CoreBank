@@ -1,9 +1,7 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, HostListener, signal, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 
 export interface PingResponse {
   status: string;
@@ -13,14 +11,10 @@ export interface PingResponse {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule,
-    MatCardModule,
-    MatProgressSpinnerModule
-  ],
+  imports: [CommonModule, RouterLink],
   templateUrl: './home.component.html',
-  styleUrls: ['./home.component.scss']
+  styleUrls: ['./home.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HomeComponent implements OnInit {
   private readonly http = inject(HttpClient);
@@ -30,8 +24,47 @@ export class HomeComponent implements OnInit {
   readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
 
+  readonly scrolled = signal<boolean>(false);
+  readonly mobileMenuOpen = signal<boolean>(false);
+
   ngOnInit(): void {
     this.checkHealth();
+    this.updateScrolledState();
+  }
+
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    this.updateScrolledState();
+  }
+
+  private updateScrolledState(): void {
+    if (typeof window !== 'undefined') {
+      this.scrolled.set(window.scrollY > 18);
+    }
+  }
+
+  toggleMobileMenu(): void {
+    this.mobileMenuOpen.update(open => !open);
+  }
+
+  closeMobileMenu(): void {
+    this.mobileMenuOpen.set(false);
+  }
+
+  scrollTo(event: Event, sectionId: string): void {
+    event.preventDefault();
+    this.closeMobileMenu();
+    if (typeof document === 'undefined') return;
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      block: 'start',
+    });
   }
 
   checkHealth(): void {
@@ -51,4 +84,3 @@ export class HomeComponent implements OnInit {
     });
   }
 }
-

@@ -5,8 +5,14 @@ import { roleGuard } from './core/guards/role.guard';
 import { customerGuard } from './core/guards/customer.guard';
 
 export const routes: Routes = [
-  // Default redirect
-  { path: '', redirectTo: '/app/dashboard', pathMatch: 'full' },
+  // Public landing page (redirects authenticated users to their portal)
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./home/home.component').then(m => m.HomeComponent),
+  },
 
   // Auth routes (guest only)
   {

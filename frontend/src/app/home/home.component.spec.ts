@@ -1,6 +1,7 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent', () => {
@@ -12,6 +13,7 @@ describe('HomeComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting()
       ]
@@ -51,5 +53,33 @@ describe('HomeComponent', () => {
     expect(compiled.querySelector('[data-testid="status-badge"]')?.textContent?.trim()).toContain('ok');
     expect(compiled.querySelector('[data-testid="correlation-id"]')?.textContent?.trim()).toBe('test-uuid-correlation-123');
   });
-});
 
+  it('renders hero, feature cards, onboarding steps, security panel, and auth links', () => {
+    fixture.detectChanges();
+    const req = httpMock.expectOne('/api/v1/ping');
+    req.flush({ status: 'ok', service: 'corebank' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent).toContain('Bank Smarter.');
+    expect(el.querySelectorAll('.feature-card').length).toBe(4);
+    expect(el.querySelectorAll('.how-step').length).toBe(3);
+    expect(el.querySelector('#security')?.textContent).toContain('Your Security');
+    expect(el.querySelector('a[href="/register"]')).toBeTruthy();
+    expect(el.querySelector('a[href="/login"]')).toBeTruthy();
+    expect(el.querySelector('#about')?.textContent).toContain('Demonstration banking environment');
+  });
+
+  it('toggles and closes the mobile menu', () => {
+    fixture.detectChanges();
+    const req = httpMock.expectOne('/api/v1/ping');
+    req.flush({ status: 'ok', service: 'corebank' });
+    fixture.detectChanges();
+
+    expect(component.mobileMenuOpen()).toBe(false);
+    component.toggleMobileMenu();
+    expect(component.mobileMenuOpen()).toBe(true);
+    component.closeMobileMenu();
+    expect(component.mobileMenuOpen()).toBe(false);
+  });
+});
