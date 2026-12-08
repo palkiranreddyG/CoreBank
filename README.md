@@ -1,110 +1,146 @@
 # CoreBank
 
-A production-grade, highly resilient core banking modular monolith built with Java 21, Spring Boot 3.x, PostgreSQL, and Angular.
+CoreBank is a modular-monolith core banking application built with Spring Boot 3, Java 21, PostgreSQL, Flyway, and Angular. It implements double-entry immutable ledger accounting, strict ACID transactions with pessimistic locking, and role-based access controls.
 
-## Overview
+> **Demonstration Environment:** CoreBank is a local demonstration application. Email OTP delivery and KYC verification are simulated, and no real money or external payment rails are connected.
 
-CoreBank implements double-entry immutable ledger accounting, multi-currency isolation (primary INR), strict ACID transactions with pessimistic locking, and least-privilege security controls designed for mission-critical financial workloads.
+## Key Features
+
+- **Customer Onboarding & Email OTP:** Self-registration with 6-digit email OTP verification, profile completion, and simulated KYC document submission (including Indian KYC document types and PAN/Form 60 fields).
+- **Admin KYC Review & Auto-Account Creation:** Admins review pending KYC submissions and approve or reject with reasons; KYC approval automatically opens the customer's first Savings account.
+- **Branch Operations (Teller & Admin):** Teller and Admin users can post branch deposits and withdrawals (cash, cheque, or DD) with receipt tracking.
+- **MPIN-Secured Transfers & Recipient Verification:** Customers set a 6-digit MPIN, verify recipient account details via rate-limited verification tokens, and execute idempotent double-entry transfers.
+- **Beneficiaries, Notifications & Receipts:** Saved beneficiary management, in-app notifications (plus live updates), and printable/structured transaction receipts.
+- **Statements, Interest, Audit & Reconciliation:** Paginated transaction history and account statements, configurable savings interest accrual/payout runs, immutable audit logging, and double-entry balance reconciliation.
+
+## Tech Stack & Architecture
+
+- **Backend:** Java 21, Spring Boot 3.4, Spring Security, Spring Data JPA / JDBC, Spring Mail, Springdoc OpenAPI
+- **Database & Migrations:** PostgreSQL with least-privilege roles (`corebank_owner` for schema migrations, `corebank_app` for runtime) and Flyway migrations (`V0`–`V7`)
+- **Frontend:** Angular 21 standalone components, Angular Material, SCSS design tokens, dev proxy to `/api` and `/actuator`
+- **Authentication:** Stateless JWT access tokens (`Authorization: Bearer`) paired with `HttpOnly` rotating refresh token cookies (`/api/v1/auth/refresh`)
+
+## Prerequisites
+
+- Java JDK 21
+- Node.js 22 LTS and npm 10+
+- PostgreSQL 16+ (with `psql` available on `PATH`)
+- Git
+
+## Environment Setup (`.env`)
+
+Copy `.env.example` to `.env` (or let `.\scripts\setup-local-db.ps1` generate database and JWT secrets) and configure values locally. Never commit real credentials.
+
+Key variables defined in `.env.example`:
+
+- **Database:** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_OWNER_USER`, `DB_OWNER_PASSWORD`
+- **Auth & Admin Seed:** `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+- **CORS & Profile:** `CORS_ALLOWED_ORIGINS`, `SPRING_PROFILES_ACTIVE`
+- **SMTP Email:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`, `SMTP_AUTH`, `SMTP_STARTTLS`, `SMTP_STARTTLS_REQUIRED`
+
+## Running Locally
+
+1. **Initialize PostgreSQL roles, databases (`corebank_dev`, `corebank_test`), and `.env`:**
+   ```powershell
+   $env:PGADMIN_PASSWORD = "your_postgres_superuser_password"
+   .\scripts\setup-local-db.ps1
+   ```
+   If using SMTP mail in `dev`, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `MAIL_FROM` in `.env`.
+
+2. **Seed demo data (runs the `demo` profile and exits):**
+   ```powershell
+   .\scripts\seed-demo.ps1
+   ```
+
+3. **Start the backend API:**
+   ```powershell
+   .\scripts\run-backend.ps1
+   ```
+
+4. **Start the frontend dev server (in a separate terminal):**
+   ```powershell
+   cd frontend
+   npm install
+   npm start
+   ```
+
+5. **Local URLs:**
+   - Frontend App: `http://localhost:4200`
+   - Backend API: `http://localhost:8080`
+   - Ping Endpoint: `http://localhost:8080/api/v1/ping`
+   - Health Endpoint: `http://localhost:8080/actuator/health`
+   - Swagger UI (`dev` profile): `http://localhost:8080/swagger-ui.html`
+
+## Demo Logins & Roles
+
+Demo credentials below are seeded by `.\scripts\seed-demo.ps1` (`DemoDataRunner`) for local testing only:
+
+| Role | Name | Email | Password | MPIN | Notes |
+|------|------|-------|----------|------|-------|
+| `ADMIN` | Administrator | `admin@corebank.local` | *(from `.env` `ADMIN_PASSWORD`)* | — | Full backoffice access |
+| `TELLER` | Branch Teller | `teller@demo.corebank.local` | `DemoTeller@2024` | — | Branch counter operations |
+| `CUSTOMER` | Alice Sharma | `alice@demo.corebank.local` | `DemoAlice@2024` | `482916` | `KYC_APPROVED`, Savings + Current |
+| `CUSTOMER` | Bob Mehta | `bob@demo.corebank.local` | `DemoBob@2024` | `739284` | `KYC_APPROVED`, Savings |
+| `CUSTOMER` | Carol Nair | `carol@demo.corebank.local` | `DemoCarol@2024` | `258369` | `KYC_APPROVED`, Savings |
+| `CUSTOMER` | Dave Patel | `dave@demo.corebank.local` | `DemoDave@2024` | `619473` | `KYC_APPROVED`, Savings + Frozen Current |
+| `CUSTOMER` | Eve Verma | `eve@demo.corebank.local` | `DemoEve@2024` | — | `KYC_PENDING` |
+| `CUSTOMER` | Frank Rao | `frank@demo.corebank.local` | `DemoFrank@2024` | — | `KYC_REJECTED` |
+
+### Role Capabilities
+
+- **`CUSTOMER`:** Register and verify email via OTP, complete profile and submit KYC, open accounts, set/change MPIN, verify recipients and make MPIN-secured transfers, manage beneficiaries, and view transaction history, receipts, statements, and notifications.
+- **`TELLER`:** Post branch deposits and withdrawals, and view the KYC queue, customers, accounts, and transactions (read-only).
+- **`ADMIN`:** All teller capabilities plus approve/reject KYC, freeze/unfreeze/close accounts, view admin dashboard metrics, configure and run interest payouts, inspect audit logs, and run double-entry reconciliation.
+
+## Testing & Verification
+
+- **Backend tests (against `corebank_test`):**
+  ```powershell
+  .\scripts\test-backend.ps1
+  ```
+- **Frontend unit tests (Vitest):**
+  ```powershell
+  cd frontend
+  npm test
+  ```
+- **Frontend production build check:**
+  ```powershell
+  cd frontend
+  npx ng build
+  ```
+- **Playwright E2E tests (requires running frontend and backend):**
+  ```powershell
+  cd frontend
+  npx playwright test --config=e2e/playwright.config.ts
+  ```
+- **Negative API security checks (requires running backend on `:8080` with demo data):**
+  ```powershell
+  .\scripts\negative-tests.ps1
+  ```
+- **Workspace validators:**
+  ```powershell
+  .\scripts\validate-all.ps1
+  ```
 
 ## Project Structure
 
 ```text
 CoreBank/
-├── backend/                  # Spring Boot 3.x backend application
-├── frontend/                 # Angular standalone frontend application
-├── database/                 # Migrations and database schema management
-├── infrastructure/           # Cloud and local environment provisioning
-├── scripts/                  # Automation scripts for database setup, test, and run
-├── docs/                     # Architectural guides and playbooks
-└── .github/workflows/        # Continuous integration workflows
+├── backend/                  # Spring Boot 3 (Java 21) modular monolith & Flyway V0-V7
+├── frontend/                 # Angular 21 standalone app, Vitest, and Playwright E2E specs
+├── database/                 # PostgreSQL initialization and schema scripts
+├── scripts/                  # Local setup, demo seed, test runners, and validators
+└── docs/                     # Operational runbooks and design references
 ```
 
-## Documentation Index
+## Documentation
 
-- [AGENT_RULES.md](AGENT_RULES.md): Engineering standards, architectural rules, safety boundaries, and workflow protocols.
-- [PROJECT_STATUS.md](PROJECT_STATUS.md): Milestone tracker (M0 through M13), verification records, and known issues.
-- [ARCHITECTURE.md](ARCHITECTURE.md): System architecture, modular monolith design, transaction flows, and sequence diagrams.
-- [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): Architectural Decision Records (ADRs) detailing technology choices and rationales.
-- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): OpenAPI specification, endpoint contracts, and status endpoints.
-- [DATABASE_DESIGN.md](DATABASE_DESIGN.md): PostgreSQL role architecture, database schema, and permission boundaries.
-- [SECURITY_DOCUMENTATION.md](SECURITY_DOCUMENTATION.md): Security model, secrets management, CORS, and role privileges.
-- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): Local environment setup, database provisioning, and run instructions.
-- [LEARNING_GUIDE.md](LEARNING_GUIDE.md): Educational breakdown of banking concepts, flows, and implementation details.
-- [DESIGN.md](DESIGN.md): Mercury fintech design system tokens, typography, and color palette.
-
-## Getting Started
-
-Refer to [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for full instructions on provisioning PostgreSQL, setting up the backend, and running the frontend.
-
-## Demo Environment & Seed Data
-
-> [!CAUTION]
-> **DEMO-ONLY CREDENTIALS:** The accounts below are strictly for local development and demonstration testing. Never use these credentials in a staging or production deployment.
-
-### Running Demo Seed
-To populate the database with realistic test customers, accounts, balanced double-entry transactions, and a frozen account:
-
-```powershell
-.\scripts\seed-demo.ps1
-```
-
-### Pre-Configured Demo Credentials (Local Dev / Demo Only)
-
-| Role | Name | Email | Password | Demo MPIN | Details |
-|------|------|-------|----------|-----------|---------|
-| **Admin** | Administrator | `admin@corebank.local` | *(from `.env` `ADMIN_PASSWORD`)* | — | Full backoffice search, KYC approve/reject, reports, reconciliation |
-| **Teller** | Branch Teller | `teller@demo.corebank.local` | `DemoTeller@2024` | — | Branch deposits/withdrawals, customer/account/KYC queue view |
-| **Customer** | Alice Sharma | `alice@demo.corebank.local` | `DemoAlice@2024` | `482916` | `KYC_APPROVED`, 1 Savings + 1 Current account |
-| **Customer** | Bob Mehta | `bob@demo.corebank.local` | `DemoBob@2024` | `739284` | `KYC_APPROVED`, 1 Savings account |
-| **Customer** | Carol Nair | `carol@demo.corebank.local` | `DemoCarol@2024` | `258369` | `KYC_APPROVED`, 1 Savings account |
-| **Customer** | Dave Patel | `dave@demo.corebank.local` | `DemoDave@2024` | `619473` | `KYC_APPROVED`, 1 Savings + 1 Frozen Current account |
-| **Customer** | Eve Verma | `eve@demo.corebank.local` | `DemoEve@2024` | — | `KYC_PENDING` (awaiting admin approval) |
-| **Customer** | Frank Rao | `frank@demo.corebank.local` | `DemoFrank@2024` | — | `KYC_REJECTED` (eligible for resubmission) |
-
-### Automated Negative Security Tests
-To run client-side negative tests against a running backend with demo data:
-
-```powershell
-.\scripts\negative-tests.ps1
-```
-
-## Testing Guide
-
-### 1. Backend Automated Tests (JUnit 5 & Integration Tests)
-Backend tests execute against the local PostgreSQL test database `corebank_test` loading credentials from `.env`:
-
-```powershell
-.\scripts\test-backend.ps1
-```
-Or directly from the backend directory:
-```powershell
-cd backend
-.\mvnw.cmd test
-```
-
-### 2. Frontend Automated Tests (Vitest)
-Single-run unit and component tests verifying services, components, guards, pipes, and forms:
-
-```powershell
-cd frontend
-$env:NODE_OPTIONS = "--max-old-space-size=2048"
-npm test
-```
-
-To build the production bundle with strict asset budgets and no leaking sourcemaps:
-```powershell
-cd frontend
-$env:NODE_OPTIONS = "--max-old-space-size=2048"
-npm run build
-```
-
-### 3. End-to-End Tests (Playwright)
-End-to-end integration specifications located in `frontend/e2e/banking-flow.spec.ts` covering complete user and admin lifecycle flows (customer deposit, transfer, history, statement verification, admin account freeze/unfreeze, and double-entry reconciliation):
-
-```powershell
-cd frontend
-npx playwright test --config=e2e/playwright.config.ts
-```
-
-
-
+- [ARCHITECTURE.md](ARCHITECTURE.md): System architecture, modular monolith design, and transaction flows.
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): REST API endpoint contracts and schemas.
+- [DATABASE_DESIGN.md](DATABASE_DESIGN.md): PostgreSQL roles, schema design, and ledger constraints.
+- [SECURITY_DOCUMENTATION.md](SECURITY_DOCUMENTATION.md): Authentication, JWT/cookie security, and role boundaries.
+- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): Local environment setup, database provisioning, and container run guide.
+- [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md): Architectural Decision Records (ADRs).
+- [DESIGN.md](DESIGN.md): UI design system tokens, typography, and palette.
+- [LEARNING_GUIDE.md](LEARNING_GUIDE.md): Walkthrough of core banking concepts and implementation details.
+- [LICENSE](LICENSE): Project license.
