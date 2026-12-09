@@ -8,7 +8,7 @@ Built by **Your Full Name** as part of the Incedo internship project, 2026.
 
 ## Screenshots
 
-### Home Page
+### CoreBank Landing Page
 
 ![CoreBank Landing Page](docs/assets/home.png)
 
