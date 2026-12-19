@@ -2,6 +2,9 @@
 
 CoreBank is a modular-monolith core banking application built with Spring Boot 3, Java 21, PostgreSQL, Flyway, and Angular. It implements double-entry immutable ledger accounting, strict ACID transactions with pessimistic locking, and role-based access controls.
 
+## Demo Video
+
+### **[Watch Full Project Demo](https://drive.google.com/drive/folders/1UtaqCv5qctJrPFNDrPOrI0t-AMFxrWYe?usp=sharing)**
 
 > **Demonstration Environment:** CoreBank is a local demonstration application. KYC verification is simulated, and no real money or external payment rails are connected. Registration OTPs and KYC decision emails are sent through the SMTP account you configure in `.env`.
 
@@ -23,7 +26,9 @@ CoreBank is a modular-monolith core banking application built with Spring Boot 3
 
 ![Teller branch operations](docs/assets/teller-branch-operations.png)
 
-Demo Video: [Watch Full Project Demo](https://drive.google.com/drive/folders/1UtaqCv5qctJrPFNDrPOrI0t-AMFxrWYe?usp=sharing)
+## Demo Video
+
+### **[Watch Full Project Demo](https://drive.google.com/drive/folders/1UtaqCv5qctJrPFNDrPOrI0t-AMFxrWYe?usp=sharing)**
 
 ## Key Features
 
