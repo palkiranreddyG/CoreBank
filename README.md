@@ -23,7 +23,7 @@ CoreBank is a modular-monolith core banking application built with Spring Boot 3
 
 ![Teller branch operations](docs/assets/teller-branch-operations.png)
 
-Demo video: <link to be added>
+Demo Video: [Watch Full Project Demo](https://drive.google.com/drive/folders/1UtaqCv5qctJrPFNDrPOrI0t-AMFxrWYe?usp=sharing)
 
 ## Key Features
 
